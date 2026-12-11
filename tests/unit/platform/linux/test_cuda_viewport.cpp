@@ -2,7 +2,7 @@
  * @file tests/unit/platform/linux/test_cuda_viewport.cpp
  * @brief Test where the CUDA converter places a captured image in the output frame.
  */
-#ifdef SUNSHINE_BUILD_CUDA
+#ifdef SKYLIGHT_BUILD_CUDA
   // test includes
   #include "../../../tests_common.h"
 

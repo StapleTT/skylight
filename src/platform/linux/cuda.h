@@ -7,7 +7,7 @@
 // standard includes
 #include <cstdint>
 
-#if defined(SUNSHINE_BUILD_CUDA)
+#if defined(SKYLIGHT_BUILD_CUDA)
   // standard includes
   #include <array>
   #include <cmath>
@@ -22,10 +22,10 @@
 
   // lib includes
   #include <ffnvcodec/dynlink_cuda.h>
-  #if defined(SUNSHINE_TESTS) && !defined(__CUDACC__)
+  #if defined(SKYLIGHT_TESTS) && !defined(__CUDACC__)
     #include <NvFBC.h>
   #endif
-  #ifdef SUNSHINE_BUILD_VULKAN
+  #ifdef SKYLIGHT_BUILD_VULKAN
     #include <vulkan/vulkan.h>
   #endif
 
@@ -53,7 +53,7 @@ namespace cuda::nvfbc {
   }
 }  // namespace cuda::nvfbc
 
-#if defined(SUNSHINE_BUILD_CUDA)
+#if defined(SKYLIGHT_BUILD_CUDA)
 namespace platf {
   struct avcodec_encode_device_t;
   enum class capture_e : int;
@@ -173,7 +173,7 @@ namespace cuda {
    */
   std::optional<shared_plane_format_t> shared_plane_format(std::uint32_t internal_format);
 
-  #ifdef SUNSHINE_BUILD_VULKAN
+  #ifdef SKYLIGHT_BUILD_VULKAN
   /**
    * @brief Find the Vulkan format of a shared plane.
    *
@@ -233,7 +233,7 @@ namespace cuda {
    */
   std::unique_ptr<shared_memory_driver_t> make_shared_memory_driver();
 
-  #ifdef SUNSHINE_BUILD_VULKAN
+  #ifdef SKYLIGHT_BUILD_VULKAN
   /**
    * @brief Vulkan entry points used to allocate shared memory.
    */
@@ -667,7 +667,7 @@ namespace cuda {
     int convert_yuv444(std::uint8_t *Y, std::uint8_t *U, std::uint8_t *V, std::uint32_t pitch, cudaTextureObject_t texture, stream_t::pointer stream);
     int convert_yuv444(std::uint8_t *Y, std::uint8_t *U, std::uint8_t *V, std::uint32_t pitch, cudaTextureObject_t texture, stream_t::pointer stream, const viewport_t &viewport);
 
-    void apply_colorspace(const video::sunshine_colorspace_t &colorspace);
+    void apply_colorspace(const video::skylight_colorspace_t &colorspace);
 
     int load_ram(platf::img_t &img, cudaArray_t array);
 
@@ -680,7 +680,7 @@ namespace cuda {
     float scale;
   };
 
-  #ifdef SUNSHINE_TESTS
+  #ifdef SKYLIGHT_TESTS
   namespace test {
     /**
      * @brief NV12 planes copied back from the GPU.
@@ -704,7 +704,7 @@ namespace cuda {
      * @param colorspace Colorspace to apply before the conversion.
      * @return The converted planes, or `std::nullopt` when the input is invalid or a CUDA call fails.
      */
-    std::optional<nv12_planes_t> convert_to_nv12(const std::vector<std::uint8_t> &bgra, int width, int height, const video::sunshine_colorspace_t &colorspace);
+    std::optional<nv12_planes_t> convert_to_nv12(const std::vector<std::uint8_t> &bgra, int width, int height, const video::skylight_colorspace_t &colorspace);
     #if !defined(__CUDACC__)
     /**
      * @brief Run NvFBC display session reinitialization against an injected function table.

@@ -2,7 +2,7 @@
  * @file tests/unit/platform/linux/test_portalgrab.cpp
  * @brief Test XDG portal request handling against a fake portal on a private D-Bus.
  */
-#ifdef SUNSHINE_BUILD_PORTAL
+#ifdef SKYLIGHT_BUILD_PORTAL
   // test includes
   #include "../../../tests_common.h"
 
@@ -45,7 +45,7 @@ namespace {
   constexpr const char *PORTAL_PATH = "/org/freedesktop/portal/desktop";
 
   /**
-   * @brief Portal methods used by Sunshine to set up a RemoteDesktop session.
+   * @brief Portal methods used by skylight to set up a RemoteDesktop session.
    */
   constexpr const char *PORTAL_XML = R"(
 <node>
@@ -344,7 +344,7 @@ namespace {
         GTEST_SKIP() << "dbus-daemon is required for a private test bus";
       }
 
-      auto directory_template = (std::filesystem::temp_directory_path() / "sunshine-portal-bus-XXXXXX").string();  // NOSONAR(cpp:S5443): mkdtemp creates a private unique directory.
+      auto directory_template = (std::filesystem::temp_directory_path() / "skylight-portal-bus-XXXXXX").string();  // NOSONAR(cpp:S5443): mkdtemp creates a private unique directory.
       ASSERT_NE(mkdtemp(directory_template.data()), nullptr);
       bus_directory_ = directory_template;
       token_path_ = bus_directory_ / "portal_token.test";

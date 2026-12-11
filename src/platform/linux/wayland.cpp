@@ -418,7 +418,7 @@ namespace wl {
 
     destroy_shm();
 
-    shm.fd = memfd_create("sunshine-shm", 0);
+    shm.fd = memfd_create("skylight-shm", 0);
     if (shm.fd < 0) {
       BOOST_LOG(error) << "[wayland] memfd_create failed: "sv << strerror(errno);
       return false;

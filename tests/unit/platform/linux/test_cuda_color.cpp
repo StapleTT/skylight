@@ -22,7 +22,7 @@
   #include "src/platform/linux/cuda_color.h"
   #include "src/video_colorspace.h"
 
-  #ifdef SUNSHINE_BUILD_CUDA
+  #ifdef SKYLIGHT_BUILD_CUDA
     #include "src/platform/linux/cuda.h"
   #endif
 
@@ -60,12 +60,12 @@ namespace {
    * @brief Every 8-bit colorspace the NV12 kernel can be given.
    */
   constexpr std::array nv12_colorspaces {
-    video::sunshine_colorspace_t {video::colorspace_e::rec601, false, 8},
-    video::sunshine_colorspace_t {video::colorspace_e::rec601, true, 8},
-    video::sunshine_colorspace_t {video::colorspace_e::rec709, false, 8},
-    video::sunshine_colorspace_t {video::colorspace_e::rec709, true, 8},
-    video::sunshine_colorspace_t {video::colorspace_e::bt2020sdr, false, 8},
-    video::sunshine_colorspace_t {video::colorspace_e::bt2020sdr, true, 8},
+    video::skylight_colorspace_t {video::colorspace_e::rec601, false, 8},
+    video::skylight_colorspace_t {video::colorspace_e::rec601, true, 8},
+    video::skylight_colorspace_t {video::colorspace_e::rec709, false, 8},
+    video::skylight_colorspace_t {video::colorspace_e::rec709, true, 8},
+    video::skylight_colorspace_t {video::colorspace_e::bt2020sdr, false, 8},
+    video::skylight_colorspace_t {video::colorspace_e::bt2020sdr, true, 8},
   };
 
   /**
@@ -75,7 +75,7 @@ namespace {
    * @param color The pixel.
    * @return Normalized U and V.
    */
-  std::array<float, 2> unorm_chroma(const video::sunshine_colorspace_t &colorspace, rgb8_t color) {
+  std::array<float, 2> unorm_chroma(const video::skylight_colorspace_t &colorspace, rgb8_t color) {
     const auto &m = *video::color_vectors_from_colorspace(colorspace, true);
     const float r = color.r / 255.0f;
     const float g = color.g / 255.0f;
@@ -92,7 +92,7 @@ namespace {
    * @param color The color.
    * @return U and V in 8-bit code values.
    */
-  std::array<int, 2> reference_chroma(const video::sunshine_colorspace_t &colorspace, rgb8_t color) {
+  std::array<int, 2> reference_chroma(const video::skylight_colorspace_t &colorspace, rgb8_t color) {
     double kr = 0.2126;
     double kb = 0.0722;
     if (colorspace.colorspace == video::colorspace_e::rec601) {
@@ -120,7 +120,7 @@ namespace {
    * @param color The color of all four pixels.
    * @return U and V as written to the chroma plane.
    */
-  std::array<int, 2> solid_block_chroma(const video::sunshine_colorspace_t &colorspace, rgb8_t color) {
+  std::array<int, 2> solid_block_chroma(const video::skylight_colorspace_t &colorspace, rgb8_t color) {
     const auto [u, v] = unorm_chroma(colorspace, color);
     return {cuda::nv12_chroma_sample(u, u, u, u), cuda::nv12_chroma_sample(v, v, v, v)};
   }
@@ -132,7 +132,7 @@ namespace {
    * @param color The color.
    * @return A description such as "SDR (Rec. 709) full #ff0000".
    */
-  std::string describe(const video::sunshine_colorspace_t &colorspace, rgb8_t color) {
+  std::string describe(const video::skylight_colorspace_t &colorspace, rgb8_t color) {
     char hex[8];
     std::snprintf(hex, sizeof(hex), "#%02x%02x%02x", color.r, color.g, color.b);
     return std::string(video::colorspace_to_string(colorspace.colorspace)) + (colorspace.full_range ? " full " : " limited ") + hex;
@@ -222,7 +222,7 @@ TEST(CudaColorTest, LimitedRangeChromaStaysInRange) {
  * @brief A block's chroma is the average of its four pixels, wherever each pixel is.
  */
 TEST(CudaColorTest, Nv12ChromaAveragesTheFourPixels) {
-  const video::sunshine_colorspace_t colorspace {video::colorspace_e::rec709, true, 8};
+  const video::skylight_colorspace_t colorspace {video::colorspace_e::rec709, true, 8};
   const float red = unorm_chroma(colorspace, pure_red)[1];
   const float black = unorm_chroma(colorspace, {0x00, 0x00, 0x00})[1];
 
@@ -241,7 +241,7 @@ TEST(CudaColorTest, Nv12ChromaAveragesTheFourPixels) {
   EXPECT_LT(static_cast<int>(cuda::nv12_chroma_sample(red, red, red, black)), 255);
 }
 
-  #ifdef SUNSHINE_BUILD_CUDA
+  #ifdef SKYLIGHT_BUILD_CUDA
 namespace {
   /**
    * @brief A frame filled with one color, in the B, G, R, A byte order of the CUDA texture.
@@ -303,7 +303,7 @@ TEST(CudaNv12KernelTest, KeepsFullRangePureRedAndBlue) {
 
   constexpr int width = 16;
   constexpr int height = 8;
-  const video::sunshine_colorspace_t colorspace {video::colorspace_e::rec709, true, 8};
+  const video::skylight_colorspace_t colorspace {video::colorspace_e::rec709, true, 8};
 
   const auto red = cuda::test::convert_to_nv12(solid_bgra_frame(pure_red, width, height), width, height, colorspace);
   ASSERT_TRUE(red.has_value());

@@ -1,6 +1,6 @@
 /**
  * @file src/main.cpp
- * @brief Definitions for the main entry point for Sunshine.
+ * @brief Definitions for the main entry point for skylight.
  */
 // standard includes
 #include <cerrno>
@@ -51,7 +51,7 @@ using namespace std::literals;
 std::map<int, std::function<void()>> signal_handlers;  ///< Signal handlers.
 
 /**
- * @brief Forward a POSIX signal to the registered Sunshine handler.
+ * @brief Forward a POSIX signal to the registered skylight handler.
  *
  * @param sig Native signal number being handled.
  */
@@ -114,7 +114,7 @@ LRESULT CALLBACK SessionMonitorWindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, L
       {
         // Terminate ourselves with a blocking exit call
         std::cout << "Received WM_ENDSESSION"sv << std::endl;
-        lifetime::exit_sunshine(0, false);
+        lifetime::exit_skylight(0, false);
         return 0;
       }
     default:
@@ -131,20 +131,20 @@ LRESULT CALLBACK SessionMonitorWindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, L
 WINAPI BOOL ConsoleCtrlHandler(DWORD type) {
   if (type == CTRL_CLOSE_EVENT) {
     BOOST_LOG(info) << "Console closed handler called";
-    lifetime::exit_sunshine(0, false);
+    lifetime::exit_skylight(0, false);
   }
   return FALSE;
 }
 #endif
 
-#if defined SUNSHINE_TRAY && SUNSHINE_TRAY >= 1
+#if defined SKYLIGHT_TRAY && SKYLIGHT_TRAY >= 1
 constexpr bool tray_is_enabled = true;  ///< Compile-time flag indicating tray support is enabled.
 #else
 constexpr bool tray_is_enabled = false;
 #endif
 
 /**
- * @brief Run the main event loop until Sunshine is asked to exit.
+ * @brief Run the main event loop until skylight is asked to exit.
  *
  * @param shutdown_event Shutdown event.
  */
@@ -153,7 +153,7 @@ void mainThreadLoop(const std::shared_ptr<safe::event_t<bool>> &shutdown_event) 
 
   // Conditions that would require the main thread event loop
 #ifndef _WIN32
-  run_loop = tray_is_enabled && config::sunshine.system_tray;  // On Windows, tray runs in separate thread, so no main loop needed for tray
+  run_loop = tray_is_enabled && config::skylight.system_tray;  // On Windows, tray runs in separate thread, so no main loop needed for tray
 #endif
 
   if (!run_loop) {
@@ -165,7 +165,7 @@ void mainThreadLoop(const std::shared_ptr<safe::event_t<bool>> &shutdown_event) 
 
   // Main thread event loop
   BOOST_LOG(info) << "Starting main loop"sv;
-#if defined SUNSHINE_TRAY && SUNSHINE_TRAY >= 1
+#if defined SKYLIGHT_TRAY && SKYLIGHT_TRAY >= 1
   system_tray::run_tray_until_exit(shutdown_event);
 #endif
   BOOST_LOG(info) << "Main loop has exited"sv;
@@ -210,7 +210,7 @@ int main(int argc, char *argv[]) {
   // We ensure the privileged worker starts while capabilities are still held,
   // and then immediately strip global privileges from the main thread and future tasks.
   // Please ensure that these calls remain ordered as early as possible in startup initialization.
-  #if defined(SUNSHINE_BUILD_DRM)
+  #if defined(SKYLIGHT_BUILD_DRM)
   platf::kms::ensure_privileged_drm_worker_started();
   #endif
   // Check and drop capabilities but use 'false' to retain CAP_SYS_NICE for EGL high priority contexts
@@ -251,7 +251,7 @@ int main(int argc, char *argv[]) {
     return 0;
   }
 
-  auto log_deinit_guard = logging::init(config::sunshine.min_log_level, config::sunshine.log_file);
+  auto log_deinit_guard = logging::init(config::skylight.min_log_level, config::skylight.log_file);
   if (!log_deinit_guard) {
     BOOST_LOG(error) << "Logging failed to initialize"sv;
   }
@@ -268,10 +268,10 @@ int main(int argc, char *argv[]) {
   config::log_config_settings(config::modified_config_settings, false);
   config::modified_config_settings.clear();
 
-  if (!config::sunshine.cmd.name.empty()) {
-    auto fn = cmd_to_func.find(config::sunshine.cmd.name);
+  if (!config::skylight.cmd.name.empty()) {
+    auto fn = cmd_to_func.find(config::skylight.cmd.name);
     if (fn == std::end(cmd_to_func)) {
-      BOOST_LOG(fatal) << "Unknown command: "sv << config::sunshine.cmd.name;
+      BOOST_LOG(fatal) << "Unknown command: "sv << config::skylight.cmd.name;
 
       BOOST_LOG(info) << "Possible commands:"sv;
       for (auto &[key, _] : cmd_to_func) {
@@ -281,7 +281,7 @@ int main(int argc, char *argv[]) {
       return 7;
     }
 
-    return fn->second(argv[0], config::sunshine.cmd.argc, config::sunshine.cmd.argv);
+    return fn->second(argv[0], config::skylight.cmd.argc, config::skylight.cmd.argv);
   }
 
 #ifdef _WIN32
@@ -299,9 +299,9 @@ int main(int argc, char *argv[]) {
 #ifdef _WIN32
   // Modify relevant NVIDIA control panel settings if the system has corresponding gpu
   if (nvprefs_instance.load()) {
-    // Restore global settings to the undo file left by improper termination of sunshine.exe
+    // Restore global settings to the undo file left by improper termination of skylight.exe
     nvprefs_instance.restore_from_and_delete_undo_file_if_exists();
-    // Modify application settings for sunshine.exe
+    // Modify application settings for skylight.exe
     nvprefs_instance.modify_application_profile();
     // Modify global settings, undo file is produced in the process to restore after improper termination
     nvprefs_instance.modify_global_profile();
@@ -309,7 +309,7 @@ int main(int argc, char *argv[]) {
     nvprefs_instance.unload();
   }
 
-  // Wait as long as possible to terminate Sunshine.exe during logoff/shutdown
+  // Wait as long as possible to terminate skylight.exe during logoff/shutdown
   SetProcessShutdownParameters(0x100, SHUTDOWN_NORETRY);
 
   // We must create a hidden window to receive shutdown notifications since we load gdi32.dll
@@ -323,7 +323,7 @@ int main(int argc, char *argv[]) {
     session_monitor_join_thread_promise.set_value_at_thread_exit();
 
     WNDCLASSA wnd_class {};
-    wnd_class.lpszClassName = "SunshineSessionMonitorClass";
+    wnd_class.lpszClassName = "skylightSessionMonitorClass";
     wnd_class.lpfnWndProc = SessionMonitorWindowProc;
     if (!RegisterClassA(&wnd_class)) {
       session_monitor_hwnd_promise.set_value(nullptr);
@@ -334,7 +334,7 @@ int main(int argc, char *argv[]) {
     auto wnd = CreateWindowExA(
       0,
       wnd_class.lpszClassName,
-      "Sunshine Session Monitor Window",
+      "skylight Session Monitor Window",
       0,
       CW_USEDEFAULT,
       CW_USEDEFAULT,
@@ -392,7 +392,7 @@ int main(int argc, char *argv[]) {
     BOOST_LOG(info) << "Interrupt handler called"sv;
 
     auto task = []() {
-      BOOST_LOG(fatal) << "10 seconds passed, yet Sunshine's still running: Forcing shutdown"sv;
+      BOOST_LOG(fatal) << "10 seconds passed, yet skylight's still running: Forcing shutdown"sv;
       logging::log_flush();
       lifetime::debug_trap();
     };
@@ -401,7 +401,7 @@ int main(int argc, char *argv[]) {
     // Break out of the main loop
     shutdown_event->raise(true);
 
-    if (tray_is_enabled && config::sunshine.system_tray) {
+    if (tray_is_enabled && config::skylight.system_tray) {
       system_tray::end_tray();
     }
 
@@ -412,7 +412,7 @@ int main(int argc, char *argv[]) {
     BOOST_LOG(info) << "Terminate handler called"sv;
 
     auto task = []() {
-      BOOST_LOG(fatal) << "10 seconds passed, yet Sunshine's still running: Forcing shutdown"sv;
+      BOOST_LOG(fatal) << "10 seconds passed, yet skylight's still running: Forcing shutdown"sv;
       logging::log_flush();
       lifetime::debug_trap();
     };
@@ -421,7 +421,7 @@ int main(int argc, char *argv[]) {
     // Break out of the main loop
     shutdown_event->raise(true);
 
-    if (tray_is_enabled && config::sunshine.system_tray) {
+    if (tray_is_enabled && config::skylight.system_tray) {
       system_tray::end_tray();
     }
 
@@ -435,7 +435,7 @@ int main(int argc, char *argv[]) {
 
   proc::refresh(config::stream.file_apps);
 
-  // If any of the following fail, we log an error and continue event though sunshine will not function correctly.
+  // If any of the following fail, we log an error and continue event though skylight will not function correctly.
   // This allows access to the UI to fix configuration problems or view the logs.
 
   auto platf_deinit_guard = platf::init();
@@ -447,7 +447,7 @@ int main(int argc, char *argv[]) {
   // one clean restart after every verifiable required permission is available.
   const bool permission_restart_needed = !platf::required_permissions_granted(platf::get_permission_statuses());
 #ifdef __APPLE__
-  platf::request_startup_permissions(tray_is_enabled && config::sunshine.system_tray);
+  platf::request_startup_permissions(tray_is_enabled && config::skylight.system_tray);
 #endif
 
   auto proc_deinit_guard = proc::init();
@@ -470,7 +470,7 @@ int main(int argc, char *argv[]) {
     BOOST_LOG(fatal) << "HTTP interface failed to initialize"sv;
 
 #ifdef _WIN32
-    BOOST_LOG(fatal) << "To relaunch Sunshine successfully, use the shortcut in the Start Menu. Do not run Sunshine.exe manually."sv;
+    BOOST_LOG(fatal) << "To relaunch skylight successfully, use the shortcut in the Start Menu. Do not run skylight.exe manually."sv;
     std::this_thread::sleep_for(10s);
 #endif
 
@@ -498,13 +498,13 @@ int main(int argc, char *argv[]) {
 
 #ifdef _WIN32
   // If we're using the default port and GameStream is enabled, warn the user
-  if (config::sunshine.port == 47989 && is_gamestream_enabled()) {
-    BOOST_LOG(fatal) << "GameStream is still enabled in GeForce Experience! This *will* cause streaming problems with Sunshine!"sv;
-    BOOST_LOG(fatal) << "Disable GameStream on the SHIELD tab in GeForce Experience or change the Port setting on the Advanced tab in the Sunshine Web UI."sv;
+  if (config::skylight.port == 47989 && is_gamestream_enabled()) {
+    BOOST_LOG(fatal) << "GameStream is still enabled in GeForce Experience! This *will* cause streaming problems with skylight!"sv;
+    BOOST_LOG(fatal) << "Disable GameStream on the SHIELD tab in GeForce Experience or change the Port setting on the Advanced tab in the skylight Web UI."sv;
   }
 #endif
 
-  if (tray_is_enabled && config::sunshine.system_tray) {
+  if (tray_is_enabled && config::skylight.system_tray) {
     BOOST_LOG(info) << "Starting system tray"sv;
 #if defined(_WIN32) || defined(__APPLE__)
     system_tray::prepare_tray_virtualhid_license();
@@ -512,7 +512,7 @@ int main(int argc, char *argv[]) {
 #endif
 #ifdef _WIN32
     // TODO: Windows has a weird bug where when running as a service and on the first Windows boot,
-    // the tray icon would not appear even though Sunshine is running correctly otherwise.
+    // the tray icon would not appear even though skylight is running correctly otherwise.
     // Restarting the service would allow the icon to appear normally.
     // For now we will keep the Windows tray icon on a separate thread.
     // Ideally, we would run the system tray on the main thread for all platforms.
@@ -536,7 +536,7 @@ int main(int argc, char *argv[]) {
     permission_watcher = std::jthread([](std::stop_token stop) {
       while (!stop.stop_requested()) {
         if (platf::required_permissions_granted(platf::get_permission_statuses())) {
-          BOOST_LOG(info) << "Required permissions granted; restarting Sunshine"sv;
+          BOOST_LOG(info) << "Required permissions granted; restarting skylight"sv;
           platf::restart();
           return;
         }

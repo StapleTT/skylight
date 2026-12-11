@@ -61,7 +61,7 @@ set(CPACK_WIX_UPGRADE_GUID "512A3D1B-BE16-401B-A0D1-59BBA3942FB8")
 
 # Installer metadata
 set(CPACK_WIX_HELP_LINK "https://docs.lizardbyte.dev/projects/sunshine/latest/md_docs_2getting__started.html")
-set(CPACK_WIX_PRODUCT_ICON "${SUNSHINE_ICON_PATH}")
+set(CPACK_WIX_PRODUCT_ICON "${SKYLIGHT_ICON_PATH}")
 set(CPACK_WIX_PRODUCT_URL "${CMAKE_PROJECT_HOMEPAGE_URL}")
 set(CPACK_WIX_PROGRAM_MENU_FOLDER "LizardByte")
 # Force package files to replace existing files when switching between release
@@ -81,12 +81,12 @@ file(COPY "${CMAKE_CURRENT_LIST_DIR}/wix_resources/"
         DESTINATION "${WIX_BUILD_PARENT_DIRECTORY}/")
 
 set(CPACK_WIX_EXTRA_SOURCES
-        "${WIX_BUILD_PARENT_DIRECTORY}/sunshine-installer.wxs"
+        "${WIX_BUILD_PARENT_DIRECTORY}/skylight-installer.wxs"
 )
 set(CPACK_WIX_PATCH_FILE
         "${WIX_BUILD_PARENT_DIRECTORY}/patch.xml"
 )
-# CPack's default WiX template blocks downgrades. Sunshine users commonly switch
+# CPack's default WiX template blocks downgrades. skylight users commonly switch
 # between release and PR builds, so allow any build to replace the installed one.
 # https://docs.firegiant.com/wix/schema/wxs/majorupgrade/#allowdowngrades
 set(CPACK_WIX_TEMPLATE

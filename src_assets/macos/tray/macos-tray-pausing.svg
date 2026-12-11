@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <title>Sunshine macOS menu bar icon (pausing)</title>
+  <title>skylight macOS menu bar icon (pausing)</title>
   <defs>
     <!-- Trim only the underlying logo near each status glyph to create a transparent gap. -->
     <mask id="symbol-gap" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">

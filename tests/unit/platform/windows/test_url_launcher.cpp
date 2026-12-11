@@ -49,9 +49,9 @@ protected:
     if (IsSkipped()) {
       return;
     }
-    scheme = std::format(L"sunshine-url-test-{}-{}", GetCurrentProcessId(), sequence++);
+    scheme = std::format(L"skylight-url-test-{}-{}", GetCurrentProcessId(), sequence++);
     registry_path = std::format(LR"(Software\Classes\{})", scheme);
-    output_path = std::filesystem::path {SUNSHINE_TEST_BIN_DIR} / (scheme + L".txt");
+    output_path = std::filesystem::path {SKYLIGHT_TEST_BIN_DIR} / (scheme + L".txt");
 
     HKEY protocol;
     DWORD disposition;
@@ -106,7 +106,7 @@ protected:
     auto command = platf::make_url_launch_command(command_processor.wstring(), utf_utils::from_utf8(url));
 
     // CI runners prohibit the breakaway flag used by run_command(). Exercise the production URL
-    // command inside the runner's job instead of changing Sunshine's process-lifetime behavior.
+    // command inside the runner's job instead of changing skylight's process-lifetime behavior.
     STARTUPINFOW startup_info {};
     startup_info.cb = sizeof(startup_info);
     PROCESS_INFORMATION process_info {};
@@ -148,14 +148,14 @@ protected:
   void expect_launch_request_reported() {
     const auto url = utf_utils::to_utf8(scheme + L"://localhost/launch-request");
     platf::open_url(url);
-    const auto accepted = log_checker::line_contains("test_sunshine.log", std::format("Opening url [{}]", url));
-    const auto failed = log_checker::line_contains("test_sunshine.log", std::format("Couldn't open url [{}]", url));
+    const auto accepted = log_checker::line_contains("test_skylight.log", std::format("Opening url [{}]", url));
+    const auto failed = log_checker::line_contains("test_skylight.log", std::format("Couldn't open url [{}]", url));
     ASSERT_NE(accepted, failed);
     if (accepted) {
       expect_url_recorded(url);
     } else {
       // The runner can reject CREATE_BREAKAWAY_FROM_JOB with ERROR_ACCESS_DENIED.
-      EXPECT_TRUE(log_checker::line_contains("test_sunshine.log", "Failed to launch process: 5"));
+      EXPECT_TRUE(log_checker::line_contains("test_skylight.log", "Failed to launch process: 5"));
     }
   }
 
@@ -185,7 +185,7 @@ TEST_F(WindowsOpenUrlTest, PreservesSpacesAndShellMetacharacters) {
  * @brief Keep environment-like URL text from expanding in the command processor.
  */
 TEST_F(WindowsOpenUrlTest, PreservesPercentAndExclamationDelimitedText) {
-  const auto name = std::format(L"SUNSHINE_URL_TEST_{}", GetCurrentProcessId());
+  const auto name = std::format(L"SKYLIGHT_URL_TEST_{}", GetCurrentProcessId());
   ASSERT_EQ(GetEnvironmentVariableW(name.c_str(), nullptr, 0), 0U);
   ASSERT_EQ(GetLastError(), ERROR_ENVVAR_NOT_FOUND);
   ASSERT_TRUE(SetEnvironmentVariableW(name.c_str(), L"unexpected-expansion"));

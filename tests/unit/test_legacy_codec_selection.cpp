@@ -61,7 +61,7 @@ TEST(LegacyCodecSelectionTest, RejectsInvalidFormatsAndUnavailableBackends) {
 /**
  * @brief Any implementing client can negotiate an advertised legacy codec using shared wire values.
  */
-TEST(LegacyCodecNegotiationTest, MatchesSunshineAdvertisementsAndStrictClientRequests) {
+TEST(LegacyCodecNegotiationTest, MatchesskylightAdvertisementsAndStrictClientRequests) {
   constexpr uint32_t modes = SCM_H264 | SCM_HEVC | SCM_AV1_MAIN8 | SCM_MPEG2 | SCM_H263P;
   const auto sdp = rtsp_stream::describe_video_codecs(modes);
   EXPECT_EQ(chooseVideoFormat(VIDEO_FORMAT_H264 | VIDEO_FORMAT_AV1_MAIN8 | VIDEO_FORMAT_MPEG2, modes, sdp.c_str()), VIDEO_FORMAT_AV1_MAIN8);

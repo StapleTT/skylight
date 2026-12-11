@@ -17,7 +17,7 @@ namespace platf {
 
 namespace video {
   struct config_t;
-  struct sunshine_colorspace_t;
+  struct skylight_colorspace_t;
 }  // namespace video
 
 namespace nvenc {
@@ -37,14 +37,14 @@ namespace nvenc {
      *
      * @param config NVENC encoder configuration.
      * @param client_config Stream configuration requested by the client.
-     * @param colorspace Sunshine colorspace metadata.
+     * @param colorspace skylight colorspace metadata.
      * @param buffer_format Platform-agnostic input surface format.
      * @return `true` on success, `false` on error.
      */
     virtual bool create_encoder(
       const nvenc_config &config,
       const video::config_t &client_config,
-      const video::sunshine_colorspace_t &colorspace,
+      const video::skylight_colorspace_t &colorspace,
       platf::pix_fmt_e buffer_format
     ) = 0;
 

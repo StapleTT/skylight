@@ -173,7 +173,7 @@ namespace portal {
       return suffixed_path;
     }
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
     /**
      * @brief Override the token path used by persistence operations in unit tests.
      *
@@ -198,7 +198,7 @@ namespace portal {
      * @return Test override path when set, otherwise the production session token path.
      */
     static std::filesystem::path active_file_path() {
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
       if (!test_file_path_.empty()) {
         return test_file_path_;
       }
@@ -207,7 +207,7 @@ namespace portal {
     }
 
     static inline const std::unique_ptr<std::string> token_ = std::make_unique<std::string>();
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
     static inline std::filesystem::path test_file_path_;
 #endif
   };
@@ -301,7 +301,7 @@ namespace portal {
     return restore_token_t::get_file_path();
   }
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   std::filesystem::path get_saved_token_path_for_testing(const std::filesystem::path &directory, const std::string &desktop) {
     return restore_token_t::get_file_path(directory, desktop);
   }
@@ -933,11 +933,11 @@ namespace portal {
       request_count++;
 
       if (out_token) {
-        *out_token = g_strdup_printf("Sunshine%u", request_count);
+        *out_token = g_strdup_printf("skylight%u", request_count);
       }
       if (out_path) {
         g_autofree gchar *sender = get_sender_string(conn);
-        *out_path = g_strdup(std::format("{}{}{}{}", REQUEST_PREFIX, sender, "/Sunshine", request_count).c_str());
+        *out_path = g_strdup(std::format("{}{}{}{}", REQUEST_PREFIX, sender, "/skylight", request_count).c_str());
       }
     }
 
@@ -947,12 +947,12 @@ namespace portal {
       session_count++;
 
       if (out_token) {
-        *out_token = g_strdup_printf("Sunshine%u", session_count);
+        *out_token = g_strdup_printf("skylight%u", session_count);
       }
 
       if (out_path) {
         g_autofree gchar *sender = get_sender_string(conn);
-        *out_path = g_strdup(std::format("{}{}{}{}", SESSION_PREFIX, sender, "/Sunshine", session_count).c_str());
+        *out_path = g_strdup(std::format("{}{}{}{}", SESSION_PREFIX, sender, "/skylight", session_count).c_str());
       }
     }
 
@@ -1045,7 +1045,7 @@ namespace portal {
     };
 
     /**
-     * @brief Check for Sunshine shutdown and quit the Portal response loop if requested.
+     * @brief Check for skylight shutdown and quit the Portal response loop if requested.
      *
      * @result True (continue) if shutdown event is not in progress.
      */
@@ -1205,7 +1205,7 @@ namespace portal {
     static inline std::atomic negotiate_maxframerate {true};  ///< Whether portal negotiation should request the maximum frame rate.
   };
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   /**
    * @brief Exercise the portal's dead-stream handling without opening a real portal session.
    *

@@ -61,9 +61,9 @@ namespace {
   }
 
   /**
-   * @brief Get the display name for a Sunshine video format.
+   * @brief Get the display name for a skylight video format.
    *
-   * @param video_format Sunshine video format identifier.
+   * @param video_format skylight video format identifier.
    * @return Display name including its trailing separator.
    */
   std::string_view video_format_name(int video_format) {
@@ -563,8 +563,8 @@ namespace NVENC_NAMESPACE {
   bool nvenc_base::create_encoder(
     const ::nvenc::nvenc_config &config,
     const video::config_t &client_config,
-    const video::sunshine_colorspace_t &sunshine_colorspace,
-    platf::pix_fmt_e sunshine_buffer_format
+    const video::skylight_colorspace_t &skylight_colorspace,
+    platf::pix_fmt_e skylight_buffer_format
   ) {
     if (!nvenc && !init_library()) {
       return false;
@@ -576,8 +576,8 @@ namespace NVENC_NAMESPACE {
       destroy_encoder();
     });
 
-    const auto colorspace = nvenc_colorspace_from_sunshine_colorspace(sunshine_colorspace);
-    const auto buffer_format = nvenc_format_from_sunshine_format(sunshine_buffer_format);
+    const auto colorspace = nvenc_colorspace_from_skylight_colorspace(skylight_colorspace);
+    const auto buffer_format = nvenc_format_from_skylight_format(skylight_buffer_format);
     if (buffer_format == NV_ENC_BUFFER_FORMAT_UNDEFINED) {
       BOOST_LOG(error) << "NvEnc: unsupported input pixel format";
       return false;

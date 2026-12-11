@@ -1,11 +1,11 @@
 /**
  * @file tests/unit/test_system_tray.cpp
- * @brief Tests for Sunshine's system tray integration.
+ * @brief Tests for skylight's system tray integration.
  */
 
 // test includes
 #include "../tests_common.h"
-#if defined(SUNSHINE_TRAY) && SUNSHINE_TRAY >= 1
+#if defined(SKYLIGHT_TRAY) && SKYLIGHT_TRAY >= 1
   #if defined(__linux__) || defined(__APPLE__) || defined(_WIN32)
     #include "notification_utils.h"
     #include "screenshot_utils.h"
@@ -26,7 +26,7 @@
 #include <tuple>
 
 // Only test the system tray if it is enabled.
-#if defined(SUNSHINE_TRAY) && SUNSHINE_TRAY >= 1
+#if defined(SKYLIGHT_TRAY) && SKYLIGHT_TRAY >= 1
 
   // lib includes
   #include <tray.h>
@@ -119,13 +119,13 @@ namespace {
   #endif
 
   /**
-   * @brief Verify the persistent menu exposed by Sunshine.
+   * @brief Verify the persistent menu exposed by skylight.
    */
   void verify_menu() {
     const auto &tray_data = system_tray::tray_data_for_testing();
     ASSERT_NE(tray_data.menu, nullptr);
 
-    EXPECT_STREQ(tray_data.menu[0].text, "Open Sunshine");
+    EXPECT_STREQ(tray_data.menu[0].text, "Open skylight");
     EXPECT_NE(tray_data.menu[0].cb, nullptr);
     EXPECT_STREQ(tray_data.menu[1].text, "-");
     EXPECT_EQ(tray_data.menu[1].cb, nullptr);
@@ -220,10 +220,10 @@ namespace {
     if (notification_icon_index.has_value()) {
   #ifdef __APPLE__
       constexpr std::array colored_icon_names {
-        "logo-sunshine.svg",
-        "sunshine-locked.svg",
-        "sunshine-playing.svg",
-        "sunshine-pausing.svg",
+        "logo-skylight.svg",
+        "skylight-locked.svg",
+        "skylight-playing.svg",
+        "skylight-pausing.svg",
       };
       ASSERT_NE(tray_data.notification_icon, nullptr);
       const std::filesystem::path notification_icon {tray_data.notification_icon};
@@ -365,7 +365,7 @@ TEST_F(SystemTrayTest, LeftClickUsesNativeMacOSMenu) {
 
   tray_data.cb(nullptr);
 
-  EXPECT_STREQ(tray_data.menu[0].text, "Open Sunshine");
+  EXPECT_STREQ(tray_data.menu[0].text, "Open skylight");
   EXPECT_FALSE(system_tray::tray_initialized_for_testing());
 }
 
@@ -375,11 +375,11 @@ TEST_F(SystemTrayTest, LeftClickUsesNativeMacOSMenu) {
 TEST_F(SystemTrayTest, UsesMonochromeMacOSMenuBarArtwork) {
   const auto &tray_data = system_tray::tray_data_for_testing();
   ASSERT_EQ(tray_data.iconPathCount, 5);
-  EXPECT_EQ(std::filesystem::path {tray_data.allIconPaths[0]}.filename(), "macos-tray-sunshine.svg");
-  EXPECT_EQ(std::filesystem::path {tray_data.allIconPaths[1]}.filename(), "sunshine-locked.svg");
+  EXPECT_EQ(std::filesystem::path {tray_data.allIconPaths[0]}.filename(), "macos-tray-skylight.svg");
+  EXPECT_EQ(std::filesystem::path {tray_data.allIconPaths[1]}.filename(), "skylight-locked.svg");
   EXPECT_EQ(std::filesystem::path {tray_data.allIconPaths[2]}.filename(), "macos-tray-playing.svg");
   EXPECT_EQ(std::filesystem::path {tray_data.allIconPaths[3]}.filename(), "macos-tray-pausing.svg");
-  const auto lock_asset = std::filesystem::path {SUNSHINE_ASSETS_DIR} / "web" / "images" / "macos-tray-locked.svg";
+  const auto lock_asset = std::filesystem::path {SKYLIGHT_ASSETS_DIR} / "web" / "images" / "macos-tray-locked.svg";
   EXPECT_TRUE(std::filesystem::is_regular_file(lock_asset)) << lock_asset;
 }
   #endif
@@ -389,11 +389,11 @@ TEST_F(SystemTrayTest, ResolvesDevelopmentTrayIconsFromExecutableDirectory) {
   EXPECT_EQ(system_tray::resource_path_for_testing(nullptr), nullptr);
   EXPECT_EQ(system_tray::resource_path_for_testing(""), nullptr);
 
-  const auto *sunshine_icon = system_tray::resource_path_for_testing("test_assets/web/images/logo-sunshine.svg");
-  ASSERT_NE(sunshine_icon, nullptr);
-  EXPECT_TRUE(std::filesystem::path {sunshine_icon}.is_absolute());
-  EXPECT_TRUE(std::filesystem::exists(sunshine_icon));
-  EXPECT_EQ(system_tray::resource_path_for_testing("test_assets/web/images/logo-sunshine.svg"), sunshine_icon);
+  const auto *skylight_icon = system_tray::resource_path_for_testing("test_assets/web/images/logo-skylight.svg");
+  ASSERT_NE(skylight_icon, nullptr);
+  EXPECT_TRUE(std::filesystem::path {skylight_icon}.is_absolute());
+  EXPECT_TRUE(std::filesystem::exists(skylight_icon));
+  EXPECT_EQ(system_tray::resource_path_for_testing("test_assets/web/images/logo-skylight.svg"), skylight_icon);
 
   const auto *virtualhid_icon = system_tray::resource_path_for_testing("test_assets/web/images/logo-libvirtualhid.svg");
   ASSERT_NE(virtualhid_icon, nullptr);
@@ -471,7 +471,7 @@ TEST_F(SystemTrayTest, NotifiesWhenVirtualHidDriverIsUnsupported) {
 
   const auto &tray_data = system_tray::tray_data_for_testing();
   const auto expected_notification = std::format(
-    "Installed Virtual HID Broker v2026.829.2338.54 is not supported by this version of Sunshine. Supported versions: {}. Restart Sunshine after updating. Click for instructions.",
+    "Installed Virtual HID Broker v2026.829.2338.54 is not supported by this version of skylight. Supported versions: {}. Restart skylight after updating. Click for instructions.",
     supported_versions
   );
   EXPECT_STREQ(tray_data.notification_title, "Update Virtual HID Broker");
@@ -605,7 +605,7 @@ TEST_F(SystemTrayTest, NotifiesWhenMacBrokerVersionIsUnsupported) {
 
   const auto &tray_data = system_tray::tray_data_for_testing();
   const auto expected_notification = std::format(
-    "Installed Virtual HID Broker v2026.829.2338 is not supported by this version of Sunshine. Supported versions: {}. Restart Sunshine after updating. Click for instructions.",
+    "Installed Virtual HID Broker v2026.829.2338 is not supported by this version of skylight. Supported versions: {}. Restart skylight after updating. Click for instructions.",
     supported_versions
   );
   EXPECT_STREQ(tray_data.notification_title, "Update Virtual HID Broker");
@@ -762,7 +762,7 @@ TEST_F(SystemTrayTest, LifecycleMenuAndStateTransitions) {
   #ifdef _WIN32
 TEST_F(SystemTrayTest, InitializesTrayForWorkflowConfiguration) {
   std::string configure_tray_icons;
-  if (!lizardbyte::common::get_env("SUNSHINE_CONFIGURE_TRAY_ICONS", configure_tray_icons)) {
+  if (!lizardbyte::common::get_env("SKYLIGHT_CONFIGURE_TRAY_ICONS", configure_tray_icons)) {
     GTEST_SKIP() << "Only required while configuring Windows runner tray icon visibility";
   }
 
@@ -783,7 +783,7 @@ protected:
    * @brief Initialize a clean screenshot output directory for this test suite.
    */
   static void SetUpTestSuite() {
-    const std::filesystem::path test_binary_dir {SUNSHINE_TEST_BIN_DIR};
+    const std::filesystem::path test_binary_dir {SKYLIGHT_TEST_BIN_DIR};
     std::error_code remove_error;
     std::filesystem::remove_all(test_binary_dir / "screenshots", remove_error);
     screenshot::initialize(test_binary_dir);
@@ -860,7 +860,7 @@ TEST_F(SystemTrayVisualTest, CapturesIconTooltipNotificationsAndMenu) {
 
   verify_menu();
   verify_state(0, PROJECT_NAME, nullptr, nullptr, std::nullopt, false);
-  EXPECT_TRUE(screenshot::capture("sunshine_tray_initial"));
+  EXPECT_TRUE(screenshot::capture("skylight_tray_initial"));
 
   const int tooltip_position_result = tray_position_mouse_over_icon();
   if (lizardbyte::common::is_github_actions()) {
@@ -872,23 +872,23 @@ TEST_F(SystemTrayVisualTest, CapturesIconTooltipNotificationsAndMenu) {
     #else
     pump_tray_events(20, 50ms);
     #endif
-    EXPECT_TRUE(screenshot::capture("sunshine_tray_tooltip"));
+    EXPECT_TRUE(screenshot::capture("skylight_tray_tooltip"));
     EXPECT_EQ(tray_restore_mouse_position(), 0);
   }
 
   dismissNativeNotifications();
   system_tray::update_tray_playing("Moonlight");
   verify_state(2, "Streaming started for Moonlight", "Stream Started", "Streaming started for Moonlight", 2, false);
-  capture_notification("sunshine_tray_streaming");
+  capture_notification("skylight_tray_streaming");
   system_tray::update_tray_pausing("Moonlight");
   verify_state(3, "Streaming paused for Moonlight", "Stream Paused", "Streaming paused for Moonlight", 3, false);
-  capture_notification("sunshine_tray_paused");
+  capture_notification("skylight_tray_paused");
   system_tray::update_tray_stopped("Moonlight");
   verify_state(0, PROJECT_NAME, "Application Stopped", "Application Moonlight successfully stopped", 0, false);
-  capture_notification("sunshine_tray_stopped");
+  capture_notification("skylight_tray_stopped");
   system_tray::update_tray_require_pin();
   verify_state(0, PROJECT_NAME, "Incoming Pairing Request", "Click here to complete the pairing process", 1, true);
-  capture_notification("sunshine_tray_pairing_request");
+  capture_notification("skylight_tray_pairing_request");
 
   int menu_position_result = -1;
   if (lizardbyte::common::is_github_actions()) {
@@ -903,7 +903,7 @@ TEST_F(SystemTrayVisualTest, CapturesIconTooltipNotificationsAndMenu) {
 
   std::atomic_bool capture_result {false};
   std::jthread capture_thread([&capture_result]() {
-    capture_result.store(screenshot::capture("sunshine_tray_menu"), std::memory_order_release);
+    capture_result.store(screenshot::capture("skylight_tray_menu"), std::memory_order_release);
     std::ignore = system_tray::end_tray();
   });
 

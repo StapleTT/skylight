@@ -4,14 +4,14 @@ setlocal EnableDelayedExpansion
 rem Check if parameter is provided
 if "%~1"=="" (
     echo Usage: %0 [add^|remove]
-    echo   add    - Adds Sunshine directories to system PATH
-    echo   remove - Removes Sunshine directories from system PATH
+    echo   add    - Adds skylight directories to system PATH
+    echo   remove - Removes skylight directories from system PATH
     exit /b 1
 )
 
-rem Get sunshine root directory
+rem Get skylight root directory
 for %%I in ("%~dp0\..") do set "ROOT_DIR=%%~fI"
-echo Sunshine root directory: !ROOT_DIR!
+echo skylight root directory: !ROOT_DIR!
 
 rem Define directories to add to path
 set "PATHS_TO_MANAGE[0]=!ROOT_DIR!"
@@ -49,9 +49,9 @@ if /i "%~1"=="add" (
         set "PATH_TO_WRITE=!NEW_PATH!"
         call :write_path
         if !ERRORLEVEL!==0 (
-            echo Successfully added Sunshine directories to PATH
+            echo Successfully added skylight directories to PATH
         ) else (
-            echo Failed to add Sunshine directories to PATH
+            echo Failed to add skylight directories to PATH
         )
     ) else (
         echo No changes needed to PATH
@@ -98,9 +98,9 @@ if /i "%~1"=="remove" (
         set "PATH_TO_WRITE=!CURRENT_PATH!"
         call :write_path
         if !ERRORLEVEL!==0 (
-            echo Successfully removed Sunshine directories from PATH
+            echo Successfully removed skylight directories from PATH
         ) else (
-            echo Failed to remove Sunshine directories from PATH
+            echo Failed to remove skylight directories from PATH
         )
     ) else (
         echo No changes needed to PATH

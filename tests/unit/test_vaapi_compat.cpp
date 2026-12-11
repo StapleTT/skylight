@@ -46,7 +46,7 @@ namespace {
  * @param output Output mapped buffer pointer.
  * @return Configured VA status code.
  */
-extern "C" VAStatus sunshine_test_vaMapBuffer(VADisplay display, VABufferID buffer, void **output) {
+extern "C" VAStatus skylight_test_vaMapBuffer(VADisplay display, VABufferID buffer, void **output) {
   mapped_display = display;
   mapped_buffer = buffer;
   mapped_output = output;
@@ -54,10 +54,10 @@ extern "C" VAStatus sunshine_test_vaMapBuffer(VADisplay display, VABufferID buff
 }
 
     // Compile the production shims with isolated symbols so the fake mapping API
-    // cannot intercept VA-API calls elsewhere in test_sunshine.
-    #define vaMapBuffer sunshine_test_vaMapBuffer
-    #define vaMapBuffer2 sunshine_test_vaMapBuffer2
-    #define vaSyncBuffer sunshine_test_vaSyncBuffer
+    // cannot intercept VA-API calls elsewhere in test_skylight.
+    #define vaMapBuffer skylight_test_vaMapBuffer
+    #define vaMapBuffer2 skylight_test_vaMapBuffer2
+    #define vaSyncBuffer skylight_test_vaSyncBuffer
     #include "src/platform/linux/vaapi_compat.cpp"
     #undef vaSyncBuffer
     #undef vaMapBuffer2
@@ -69,7 +69,7 @@ TEST(VaapiCompatibilityTest, MapBufferPreservesArgumentsAndStatus) {
   void *output = nullptr;
   for (const auto status : {VA_STATUS_SUCCESS, VA_STATUS_ERROR_INVALID_BUFFER}) {
     mapping_status = status;
-    EXPECT_EQ(sunshine_test_vaMapBuffer2(display, 42, &output, UINT32_MAX), status);
+    EXPECT_EQ(skylight_test_vaMapBuffer2(display, 42, &output, UINT32_MAX), status);
     EXPECT_EQ(mapped_display, display);
     EXPECT_EQ(mapped_buffer, 42);
     EXPECT_EQ(mapped_output, &output);
@@ -78,7 +78,7 @@ TEST(VaapiCompatibilityTest, MapBufferPreservesArgumentsAndStatus) {
 
     #if !VA_CHECK_VERSION(1, 9, 0)
 TEST(VaapiCompatibilityTest, SyncBufferReportsUnsupportedOperation) {
-  EXPECT_EQ(sunshine_test_vaSyncBuffer(nullptr, VA_INVALID_ID, 0), VA_STATUS_ERROR_UNIMPLEMENTED);
+  EXPECT_EQ(skylight_test_vaSyncBuffer(nullptr, VA_INVALID_ID, 0), VA_STATUS_ERROR_UNIMPLEMENTED);
 }
     #endif
   #endif

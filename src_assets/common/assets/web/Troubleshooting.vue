@@ -366,19 +366,19 @@
         </div>
       </div>
     </div>
-    <!-- Restart Sunshine -->
+    <!-- Restart skylight -->
     <div class="card my-4">
       <div class="card-body">
-        <h2 id="restart">{{ $t('troubleshooting.restart_sunshine') }}</h2>
-        <p>{{ $t('troubleshooting.restart_sunshine_desc') }}</p>
+        <h2 id="restart">{{ $t('troubleshooting.restart_skylight') }}</h2>
+        <p>{{ $t('troubleshooting.restart_skylight_desc') }}</p>
         <div class="alert alert-success" v-if="restartPressed === true">
           <check-circle :size="18" class="icon"></check-circle>
-          {{ $t('troubleshooting.restart_sunshine_success') }}
+          {{ $t('troubleshooting.restart_skylight_success') }}
         </div>
         <div>
           <button class="btn btn-warning" :disabled="restartPressed" @click="restart">
             <refresh-cw :size="18" class="icon"></refresh-cw>
-            {{ $t('troubleshooting.restart_sunshine') }}
+            {{ $t('troubleshooting.restart_skylight') }}
           </button>
         </div>
       </div>
@@ -727,7 +727,7 @@
             if (!raw) continue;
 
             // Determine level based on the *first* level token in the entry.
-            // Sunshine logs are typically: "[ts]: Level: message".
+            // skylight logs are typically: "[ts]: Level: message".
             // Some messages may contain additional embedded timestamps, but we treat
             // those as part of the entry content.
             let level = 'Info';

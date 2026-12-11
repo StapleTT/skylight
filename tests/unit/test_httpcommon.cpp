@@ -62,7 +62,7 @@ TEST_P(DownloadFileTest, Run) {
   ASSERT_TRUE(http::download_file(url, path, CURL_SSLVERSION_TLSv1_0));
 }
 
-#ifdef SUNSHINE_BUILD_FLATPAK
+#ifdef SKYLIGHT_BUILD_FLATPAK
 // requires running `npm run serve` prior to running the tests
 constexpr const char *URL_1 = "http://0.0.0.0:3000/hello.txt";
 constexpr const char *URL_2 = "http://0.0.0.0:3000/hello-redirect.txt";
@@ -106,5 +106,5 @@ TEST(DownloadFileErrorTest, FailsOnHttpErrorStatus) {
   const auto path = platf::appdata().string() + "/tests/missing.txt";
   EXPECT_FALSE(http::download_file(url, path, CURL_SSLVERSION_TLSv1_0));
   const auto expected = std::format("Couldn't download [{}, code:{}]", url, static_cast<int>(CURLE_HTTP_RETURNED_ERROR));
-  EXPECT_TRUE(log_checker::line_contains("test_sunshine.log", expected));
+  EXPECT_TRUE(log_checker::line_contains("test_skylight.log", expected));
 }

@@ -123,7 +123,7 @@ namespace platf::vt {
   /**
    * @brief Create a native VideoToolbox encode device bound to the capture display.
    *
-   * @param pix_fmt Sunshine pixel format to capture and encode.
+   * @param pix_fmt skylight pixel format to capture and encode.
    * @param resolution_fn Callback that resizes the capture output.
    * @param pixel_format_fn Callback that selects the capture pixel format; invoked before capture starts.
    * @return Constructed encode device object, or null on failure.

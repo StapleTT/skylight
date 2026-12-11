@@ -22,11 +22,18 @@
 #include <utility>
 
 // lib includes
+#include <boost/asio/connect.hpp>
+#include <boost/asio/ssl.hpp>
+#include <boost/beast/core.hpp>
+#include <boost/beast/websocket.hpp>
+#include <boost/beast/websocket/ssl.hpp>
 #include <Simple-Web-Server/client_https.hpp>
 #include <Simple-Web-Server/crypto.hpp>
 #include <Simple-Web-Server/server_https.hpp>
 
 // local includes
+#include <src/browser/session.h>
+#include <src/browser/websocket.h>
 #include <src/config.h>
 #include <src/confighttp.h>
 #include <src/crypto.h>
@@ -36,7 +43,7 @@
 #include <src/process.h>
 #include <src/utility.h>
 
-#ifdef SUNSHINE_BUILD_PORTAL
+#ifdef SKYLIGHT_BUILD_PORTAL
   #include <src/platform/linux/misc.h>
 #endif
 
@@ -132,30 +139,30 @@ protected:
     }));
 
     // Save current config
-    saved_username = config::sunshine.username;
-    saved_password = config::sunshine.password;
-    saved_salt = config::sunshine.salt;
-    saved_locale = config::sunshine.locale;
-    saved_csrf_allowed_origins = config::sunshine.csrf_allowed_origins;
+    saved_username = config::skylight.username;
+    saved_password = config::skylight.password;
+    saved_salt = config::skylight.salt;
+    saved_locale = config::skylight.locale;
+    saved_csrf_allowed_origins = config::skylight.csrf_allowed_origins;
 
     // Set up test credentials
-    config::sunshine.username = "testuser";
-    config::sunshine.salt = "testsalt";
-    config::sunshine.password = util::hex(crypto::hash("testpass" + config::sunshine.salt)).to_string();
+    config::skylight.username = "testuser";
+    config::skylight.salt = "testsalt";
+    config::skylight.password = util::hex(crypto::hash("testpass" + config::skylight.salt)).to_string();
 
     // Set test locale
-    config::sunshine.locale = "en";
+    config::skylight.locale = "en";
 
     // Set test web UI port (will be used in SetUp after server starts)
     // For now, just set the base defaults - we'll add the port-specific ones after server starts
-    config::sunshine.csrf_allowed_origins = {
+    config::skylight.csrf_allowed_origins = {
       "https://localhost",
       "https://127.0.0.1",
       "https://[::1]"
     };
 
     // Create test web directory in temp
-    test_web_dir = std::filesystem::temp_directory_path() / "sunshine_test_confighttp";  // NOSONAR(cpp:S5443): safe for tests
+    test_web_dir = std::filesystem::temp_directory_path() / "skylight_test_confighttp";  // NOSONAR(cpp:S5443): safe for tests
     std::filesystem::create_directories(test_web_dir / "web");
     confighttp::set_portal_token_path_provider_for_testing([this]() {
       return test_web_dir / "portal_token";
@@ -292,6 +299,13 @@ protected:
       // If validation fails, validate_csrf_token already sent an error response
     };
 
+    // Browser stream routes, as confighttp::start() registers them
+    server->resource["^/stream-page-test$"]["GET"] = confighttp::getStreamPage;
+    server->resource["^/browser-session-test$"]["POST"] = confighttp::startBrowserSession;
+    server->on_upgrade = [](std::unique_ptr<browser::websocket::socket_t> &socket, const std::shared_ptr<SimpleWeb::ServerBase<SimpleWeb::HTTPS>::Request> &request) {
+      confighttp::upgradeConnection(socket, request);
+    };
+
     // Add a route to test getPage (requires auth)
     server->resource["^/page-test$"]["GET"] = [](
                                                 const std::shared_ptr<SimpleWeb::ServerBase<SimpleWeb::HTTPS>::Response> &response,
@@ -362,9 +376,9 @@ protected:
     ASSERT_NE(port, 0) << "Server failed to start";
 
     // Now that we have the port, add it to CSRF allowed origins
-    config::sunshine.csrf_allowed_origins.push_back(std::format("https://localhost:{}", port));
-    config::sunshine.csrf_allowed_origins.push_back(std::format("https://127.0.0.1:{}", port));
-    config::sunshine.csrf_allowed_origins.push_back(std::format("https://[::1]:{}", port));
+    config::skylight.csrf_allowed_origins.push_back(std::format("https://localhost:{}", port));
+    config::skylight.csrf_allowed_origins.push_back(std::format("https://127.0.0.1:{}", port));
+    config::skylight.csrf_allowed_origins.push_back(std::format("https://[::1]:{}", port));
 
     // Set up client
     client = std::make_unique<SimpleWeb::Client<SimpleWeb::HTTPS>>(std::format("localhost:{}", port), false);
@@ -382,11 +396,11 @@ protected:
     confighttp::reset_permission_statuses_for_testing();
     confighttp::reset_portal_token_path_provider_for_testing();
 
-    config::sunshine.username = saved_username;
-    config::sunshine.password = saved_password;
-    config::sunshine.salt = saved_salt;
-    config::sunshine.locale = saved_locale;
-    config::sunshine.csrf_allowed_origins = saved_csrf_allowed_origins;
+    config::skylight.username = saved_username;
+    config::skylight.password = saved_password;
+    config::skylight.salt = saved_salt;
+    config::skylight.locale = saved_locale;
+    config::skylight.csrf_allowed_origins = saved_csrf_allowed_origins;
     nvhttp::expire_pair_sessions(std::chrono::steady_clock::time_point::max());
 
     // Clean up test HTML file from WEB_DIR
@@ -431,10 +445,10 @@ protected:
     /**
      * @brief Create the temporary apps.json directory and take ownership of `proc::proc`.
      *
-     * @param subdir Directory name under `SUNSHINE_TEST_BIN_DIR`.
+     * @param subdir Directory name under `SKYLIGHT_TEST_BIN_DIR`.
      */
     explicit ScopedSaveAppAppsFile(std::string_view subdir):
-        test_dir(std::filesystem::path(SUNSHINE_TEST_BIN_DIR) / subdir) {
+        test_dir(std::filesystem::path(SKYLIGHT_TEST_BIN_DIR) / subdir) {
       std::filesystem::create_directories(test_dir);
       config::stream.file_apps = (test_dir / "apps.json").string();
     }
@@ -569,6 +583,8 @@ INSTANTIATE_TEST_SUITE_P(
   AuthenticatedConfigHttpEndpointTest,
   testing::Values(
     endpoint_request_t {"Page", "GET", "/page-test", ""},
+    endpoint_request_t {"StreamPage", "GET", "/stream-page-test", ""},
+    endpoint_request_t {"BrowserSession", "POST", "/browser-session-test", "{}"},
     endpoint_request_t {"CsrfToken", "GET", "/csrf-token-test", ""},
     endpoint_request_t {"BrowseDirectory", "GET", "/browse-test", ""},
     endpoint_request_t {"PairingList", "GET", "/pairing-test", ""},
@@ -596,6 +612,7 @@ INSTANTIATE_TEST_SUITE_P(
   CsrfProtectedConfigHttpEndpointTest,
   testing::Values(
     endpoint_request_t {"CsrfValidation", "POST", "/csrf-validate-test", ""},
+    endpoint_request_t {"BrowserSession", "POST", "/browser-session-test", "{}"},
     endpoint_request_t {"PortalTokenReset", "POST", "/portal-token-reset-test", ""},
     endpoint_request_t {"VirtualInputLicenseUpdate", "POST", "/virtual-input-license-test", R"({"action":"validate"})"}
   ),
@@ -803,7 +820,7 @@ TEST_F(ConfigHttpTest, PortalTokenResetReportsDeletionFailure) {
   EXPECT_TRUE(std::filesystem::exists(token_path));
 }
 
-#ifdef SUNSHINE_BUILD_PORTAL
+#ifdef SKYLIGHT_BUILD_PORTAL
 TEST_F(ConfigHttpTest, PortalTokenResetUsesSessionResolverAndPreservesOtherDesktops) {
   const auto active_token = test_web_dir / "portal_token.kde";
   const auto other_token = test_web_dir / "portal_token.gnome";
@@ -1165,14 +1182,14 @@ TEST_F(ConfigHttpTest, GetPageRedirectsWhenUsernameSet) {
 // Test: confighttp::getPage() doesn't redirect when username is empty
 TEST_F(ConfigHttpTest, GetPageNoRedirectWhenUsernameEmpty) {
   // Temporarily clear username
-  const std::string saved = config::sunshine.username;
-  config::sunshine.username = "";
+  const std::string saved = config::skylight.username;
+  config::skylight.username = "";
 
   const auto response = client->request("GET", "/page-redirect-test");
   ASSERT_EQ(response->status_code, "200 OK");
 
   // Restore username
-  config::sunshine.username = saved;
+  config::skylight.username = saved;
 }
 
 // Test: browser routes fall back to the SPA entry document
@@ -1221,7 +1238,7 @@ TEST_F(ConfigHttpTest, GetLocaleReturnsJson) {
  * the browse endpoint can be exercised with predictable contents.
  *
  * Layout:
- *   sunshine_browse_test/
+ *   skylight_browse_test/
  *   ├── subdir_a/
  *   ├── subdir_b/
  *   ├── file_alpha.txt
@@ -1235,7 +1252,7 @@ protected:
   void SetUp() override {
     ConfigHttpTest::SetUp();
 
-    browse_test_dir = std::filesystem::temp_directory_path() / "sunshine_browse_test";  // NOSONAR(cpp:S5443): safe for tests
+    browse_test_dir = std::filesystem::temp_directory_path() / "skylight_browse_test";  // NOSONAR(cpp:S5443): safe for tests
 
     // Remove any leftover directory from a previous interrupted run
     if (std::filesystem::exists(browse_test_dir)) {
@@ -1595,7 +1612,7 @@ TEST_F(BrowseDirectoryTest, BrowseTrulyNonexistentPathReturnsBadRequest) {
   headers.emplace("Authorization", create_auth_header("testuser", "testpass"));
 
   // Construct a deeply non-existent path (parent also doesn't exist)
-  const std::string nonexistent = "/sunshine_nonexistent_xyz_54321/also_nonexistent";
+  const std::string nonexistent = "/skylight_nonexistent_xyz_54321/also_nonexistent";
   const auto response = client->request("GET", browse_url(nonexistent), "", headers);
   ASSERT_EQ(response->status_code, "400 Bad Request");
 }
@@ -2094,7 +2111,7 @@ TEST_F(BrowseDirectoryTest, BuildBrowseEntries_EmptyDirectory_ReturnsEmptyArray)
 
 // Test: build_browse_entries on a non-existent path returns an empty array (does not throw)
 TEST_F(BrowseDirectoryTest, BuildBrowseEntries_NonexistentDirectory_ReturnsEmptyArray) {
-  const auto entries = confighttp::build_browse_entries("/sunshine_nonexistent_dir_xyz_99999", "any");
+  const auto entries = confighttp::build_browse_entries("/skylight_nonexistent_dir_xyz_99999", "any");
   ASSERT_TRUE(entries.is_array());
   ASSERT_TRUE(entries.empty());
 }
@@ -2247,4 +2264,140 @@ TEST_F(ConfigHttpTest, SaveAppOmitsNullOptionalFieldsAndPreservesConfiguredValue
     EXPECT_FALSE(app.at("prep-cmd").at(0).contains("undo"));
     EXPECT_FALSE(app.at("prep-cmd").at(0).contains("elevated"));
   }
+}
+
+TEST_F(ConfigHttpTest, StreamPageServesTheStreamDocument) {
+  const auto stream_file = std::filesystem::path(WEB_DIR) / "stream.html";
+  std::ofstream(stream_file) << "<html>stream page</html>";
+  auto remove = util::fail_guard([&stream_file] {
+    std::filesystem::remove(stream_file);
+  });
+
+  SimpleWeb::CaseInsensitiveMultimap headers;
+  headers.emplace("Authorization", create_auth_header("testuser", "testpass"));
+  const auto response = client->request("GET", "/stream-page-test", "", headers);
+  ASSERT_EQ(response->status_code, "200 OK");
+  EXPECT_EQ(response->content.string(), "<html>stream page</html>");
+  EXPECT_EQ(response->header.find("X-Frame-Options")->second, "DENY");
+}
+
+TEST_F(ConfigHttpTest, BrowserSessionRejectsBadRequests) {
+  auto headers = authenticated_json_headers();
+
+  auto response = client->request("POST", "/browser-session-test", R"({"width":0,"height":0})", headers);
+  ASSERT_EQ(response->status_code, "400 Bad Request");
+  EXPECT_TRUE(response->content.string().contains("bad resolution"));
+
+  response = client->request("POST", "/browser-session-test", R"({"width":1280,"height":720,"sdp":"v=0\r\n"})", headers);
+  ASSERT_EQ(response->status_code, "400 Bad Request");
+  EXPECT_TRUE(response->content.string().contains("cannot decode H.264"));
+
+  headers.erase("Content-Type");
+  headers.emplace("Content-Type", "text/plain");
+  response = client->request("POST", "/browser-session-test", "{}", headers);
+  ASSERT_EQ(response->status_code, "400 Bad Request");
+  EXPECT_TRUE(response->content.string().contains("Content type mismatch"));
+}
+
+namespace {
+  namespace beast = boost::beast;
+
+  /**
+   * @brief WebSocket client for the browser stream endpoint.
+   */
+  struct stream_socket_t {
+    boost::asio::io_context io;
+    boost::asio::ssl::context tls {boost::asio::ssl::context::tls_client};
+    beast::websocket::stream<boost::asio::ssl::stream<boost::asio::ip::tcp::socket>> ws {io, tls};
+
+    /**
+     * @brief Connect and attempt the handshake.
+     *
+     * @param port Server port.
+     * @param target Request target.
+     * @param authorization Authorization header, or empty.
+     * @param origin Origin header.
+     * @return Handshake result.
+     */
+    beast::error_code open(unsigned short port, const std::string &target, const std::string &authorization, const std::string &origin) {
+      tls.set_verify_mode(boost::asio::ssl::verify_none);
+      boost::asio::ip::tcp::resolver resolver {io};
+      boost::asio::connect(beast::get_lowest_layer(ws), resolver.resolve("localhost", std::to_string(port)));
+      ws.next_layer().handshake(boost::asio::ssl::stream_base::client);
+      ws.set_option(beast::websocket::stream_base::decorator([authorization, origin](beast::websocket::request_type &request) {
+        if (!authorization.empty()) {
+          request.set(beast::http::field::authorization, authorization);
+        }
+        request.set(beast::http::field::origin, origin);
+      }));
+      beast::error_code ec;
+      ws.handshake(std::format("localhost:{}", port), target, ec);
+      return ec;
+    }
+
+    /**
+     * @brief Read the next text message as JSON.
+     *
+     * @return Message.
+     */
+    nlohmann::json read_json() {
+      beast::flat_buffer buffer;
+      while (true) {
+        ws.read(buffer);
+        if (ws.got_text()) {
+          return nlohmann::json::parse(beast::buffers_to_string(buffer.data()));
+        }
+        buffer.consume(buffer.size());
+      }
+    }
+  };
+}  // namespace
+
+TEST_F(ConfigHttpTest, StreamWebSocketRequiresAuthAndOwnOrigin) {
+  const auto auth = create_auth_header("testuser", "testpass");
+  const auto own = std::format("https://localhost:{}", port);
+  EXPECT_TRUE(stream_socket_t {}.open(port, "/api/browser/stream", "", own));
+  EXPECT_TRUE(stream_socket_t {}.open(port, "/api/browser/stream", auth, "https://evil.example"));
+  EXPECT_TRUE(stream_socket_t {}.open(port, "/api/other", auth, own));
+}
+
+TEST_F(ConfigHttpTest, StreamWebSocketStartsAndRefusesStreams) {
+  browser::testing::set_media_enabled(false);
+  auto restore = util::fail_guard([] {
+    browser::stop();
+    browser::testing::set_media_enabled(true);
+    display_cursor = true;
+  });
+  const auto auth = create_auth_header("testuser", "testpass");
+  const auto own = std::format("https://localhost:{}", port);
+
+  stream_socket_t refused;
+  ASSERT_FALSE(refused.open(port, "/api/browser/stream", auth, own));
+  refused.ws.write(boost::asio::buffer(R"({"width":0})"s));
+  const auto error = refused.read_json();
+  EXPECT_EQ(error["type"], "error");
+  EXPECT_EQ(error["status"], 400);
+
+  stream_socket_t started;
+  ASSERT_FALSE(started.open(port, "/api/browser/stream", auth, own));
+  started.ws.write(boost::asio::buffer(R"({"client_id":"tab","width":1280,"height":720})"s));
+  EXPECT_EQ(started.read_json()["type"], "started");
+  EXPECT_TRUE(browser::streaming());
+
+  // Clipboard text comes back acknowledged, without desktop integration.
+  started.ws.write(boost::asio::buffer(R"({"type":"clipboard","text":"hi","more":false,"id":3})"s));
+  const auto ack = started.read_json();
+  EXPECT_EQ(ack["type"], "clipboard-ack");
+  EXPECT_EQ(ack["id"], 3);
+
+  // Binary messages are input.
+  started.ws.binary(true);
+  started.ws.write(boost::asio::buffer(std::string {"\x09\x01", 2}));
+  for (int i = 0; i < 200 && !display_cursor; ++i) {
+    std::this_thread::sleep_for(10ms);
+  }
+  EXPECT_TRUE(display_cursor.load());
+
+  browser::stop();
+  EXPECT_EQ(started.read_json()["reason"], "skylight is shutting down");
 }

@@ -103,17 +103,17 @@ namespace video {
   bool allow_encoder_probing(const std::vector<display_device::EnumeratedDevice> &devices);
 
   /**
-   * @brief Map an FFmpeg hardware device type to Sunshine's memory type.
+   * @brief Map an FFmpeg hardware device type to skylight's memory type.
    *
    * @param type FFmpeg hardware device type reported by the encoder backend.
-   * @return Sunshine memory type used by the capture and encode pipeline.
+   * @return skylight memory type used by the capture and encode pipeline.
    */
   platf::mem_type_e map_base_dev_type(AVHWDeviceType type);
   /**
-   * @brief Map an FFmpeg pixel format to Sunshine's pixel format enum.
+   * @brief Map an FFmpeg pixel format to skylight's pixel format enum.
    *
    * @param fmt FFmpeg pixel format to convert.
-   * @return Sunshine pixel format used by display and encoder backends.
+   * @return skylight pixel format used by display and encoder backends.
    */
   platf::pix_fmt_e map_pix_fmt(AVPixelFormat fmt);
 
@@ -379,7 +379,7 @@ namespace video {
   };
 
   /**
-   * @brief Encoder name and feature flags advertised by Sunshine.
+   * @brief Encoder name and feature flags advertised by skylight.
    */
   struct encoder_t {
     std::string_view name;  ///< Encoder name used in logs, configuration, and capability probes.
@@ -657,7 +657,7 @@ namespace video {
     }
 
     /**
-     * @brief Return the FFmpeg packet PTS used as Sunshine's frame index.
+     * @brief Return the FFmpeg packet PTS used as skylight's frame index.
      *
      * @return Monotonic frame index assigned to this frame.
      */
@@ -691,7 +691,7 @@ namespace video {
    */
   struct packet_raw_generic: packet_raw_t {
     /**
-     * @brief Wrap generic encoded frame bytes in Sunshine packet metadata.
+     * @brief Wrap generic encoded frame bytes in skylight packet metadata.
      *
      * @param frame_data Encoded frame bytes produced by a non-FFmpeg encoder.
      * @param frame_index Monotonic frame index assigned to the encoded frame.
@@ -850,11 +850,32 @@ namespace video {
   void record_encoder_probe_results(const encoder_t &encoder);
 
   /**
+   * @brief Return an encoded frame with its IDR byte replacements applied.
+   *
+   * @param packet Encoded packet.
+   * @param storage Buffer that holds the payload when a replacement changes it.
+   * @return View of the final payload, valid while `packet` and `storage` are unchanged.
+   */
+  std::string_view packet_payload(packet_raw_t &packet, std::vector<std::uint8_t> &storage);
+
+  /**
+   * @brief Select the queue that receives a session's encoded video packets.
+   *
+   * GameStream sessions share the broadcast sender's queue. Sessions without a GameStream channel, such as
+   * browser streams, read their packets from their own mailbox.
+   *
+   * @param mail Session mail bus.
+   * @param channel_data GameStream session carried with each packet, or null for a browser stream.
+   * @return Queue that encoded packets for this session are raised on.
+   */
+  safe::mail_raw_t::queue_t<packet_t> packet_queue(const safe::mail_t &mail, const stream::session_t *channel_data);
+
+  /**
    * @brief Capture and encode video for a streaming session.
    *
    * @param mail Session mail bus.
    * @param config Client-requested video configuration, normalized before capture begins.
-   * @param channel_data Stream session carried with each encoded packet.
+   * @param channel_data Stream session carried with each encoded packet, or null to queue packets on `mail`.
    */
   void capture(
     safe::mail_t mail,

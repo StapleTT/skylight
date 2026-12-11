@@ -1,27 +1,27 @@
 # linux specific packaging
 
-install(DIRECTORY "${SUNSHINE_SOURCE_ASSETS_DIR}/linux/assets/"
-        DESTINATION "${SUNSHINE_ASSETS_DIR}")
+install(DIRECTORY "${SKYLIGHT_SOURCE_ASSETS_DIR}/linux/assets/"
+        DESTINATION "${SKYLIGHT_ASSETS_DIR}")
 
 # copy assets (excluding shaders) to build directory, for running without install
-file(COPY "${SUNSHINE_SOURCE_ASSETS_DIR}/linux/assets/"
+file(COPY "${SKYLIGHT_SOURCE_ASSETS_DIR}/linux/assets/"
         DESTINATION "${CMAKE_BINARY_DIR}/assets"
         PATTERN "shaders" EXCLUDE)
 # use symbolic link for shaders directory
-file(CREATE_LINK "${SUNSHINE_SOURCE_ASSETS_DIR}/linux/assets/shaders"
+file(CREATE_LINK "${SKYLIGHT_SOURCE_ASSETS_DIR}/linux/assets/shaders"
         "${CMAKE_BINARY_DIR}/assets/shaders" COPY_ON_ERROR SYMBOLIC)
 
-if(${SUNSHINE_BUILD_APPIMAGE} OR ${SUNSHINE_BUILD_FLATPAK})
-    install(FILES "${SUNSHINE_SOURCE_ASSETS_DIR}/linux/misc/60-sunshine.rules"
-            DESTINATION "${SUNSHINE_ASSETS_DIR}/udev/rules.d")
-    install(FILES "${SUNSHINE_SOURCE_ASSETS_DIR}/linux/misc/60-sunshine.conf"
-            DESTINATION "${SUNSHINE_ASSETS_DIR}/modules-load.d")
+if(${SKYLIGHT_BUILD_APPIMAGE} OR ${SKYLIGHT_BUILD_FLATPAK})
+    install(FILES "${SKYLIGHT_SOURCE_ASSETS_DIR}/linux/misc/60-skylight.rules"
+            DESTINATION "${SKYLIGHT_ASSETS_DIR}/udev/rules.d")
+    install(FILES "${SKYLIGHT_SOURCE_ASSETS_DIR}/linux/misc/60-skylight.conf"
+            DESTINATION "${SKYLIGHT_ASSETS_DIR}/modules-load.d")
     install(FILES "${CMAKE_CURRENT_BINARY_DIR}/app-${PROJECT_FQDN}.service"
-            DESTINATION "${SUNSHINE_ASSETS_DIR}/systemd/user")
-elseif(${SUNSHINE_BUILD_HOMEBREW})
-    install(FILES "${SUNSHINE_SOURCE_ASSETS_DIR}/linux/misc/60-sunshine.rules"
+            DESTINATION "${SKYLIGHT_ASSETS_DIR}/systemd/user")
+elseif(${SKYLIGHT_BUILD_HOMEBREW})
+    install(FILES "${SKYLIGHT_SOURCE_ASSETS_DIR}/linux/misc/60-skylight.rules"
             DESTINATION "${CMAKE_INSTALL_LIBDIR}/udev/rules.d")
-    install(FILES "${SUNSHINE_SOURCE_ASSETS_DIR}/linux/misc/60-sunshine.conf"
+    install(FILES "${SKYLIGHT_SOURCE_ASSETS_DIR}/linux/misc/60-skylight.conf"
             DESTINATION "${CMAKE_INSTALL_LIBDIR}/modules-load.d")
     install(FILES "${CMAKE_CURRENT_BINARY_DIR}/app-${PROJECT_FQDN}.service"
             DESTINATION ".")
@@ -30,19 +30,19 @@ else()
     find_package(Udev)
 
     if(UDEV_FOUND)
-        set(SUNSHINE_UDEV_RULES_INSTALL_DIR "${UDEV_RULES_INSTALL_DIR}")
+        set(SKYLIGHT_UDEV_RULES_INSTALL_DIR "${UDEV_RULES_INSTALL_DIR}")
     else()
-        set(SUNSHINE_UDEV_RULES_INSTALL_DIR "${CMAKE_INSTALL_LIBDIR}/udev/rules.d")
+        set(SKYLIGHT_UDEV_RULES_INSTALL_DIR "${CMAKE_INSTALL_LIBDIR}/udev/rules.d")
         message(WARNING
                 "Could not determine the host udev rules directory; "
-                "installing Sunshine rules to ${SUNSHINE_UDEV_RULES_INSTALL_DIR}")
+                "installing skylight rules to ${SKYLIGHT_UDEV_RULES_INSTALL_DIR}")
     endif()
-    install(FILES "${SUNSHINE_SOURCE_ASSETS_DIR}/linux/misc/60-sunshine.rules"
-            DESTINATION "${SUNSHINE_UDEV_RULES_INSTALL_DIR}")
+    install(FILES "${SKYLIGHT_SOURCE_ASSETS_DIR}/linux/misc/60-skylight.rules"
+            DESTINATION "${SKYLIGHT_UDEV_RULES_INSTALL_DIR}")
     if(SYSTEMD_FOUND)
         install(FILES "${CMAKE_CURRENT_BINARY_DIR}/app-${PROJECT_FQDN}.service"
                 DESTINATION "${SYSTEMD_USER_UNIT_INSTALL_DIR}")
-        install(FILES "${SUNSHINE_SOURCE_ASSETS_DIR}/linux/misc/60-sunshine.conf"
+        install(FILES "${SKYLIGHT_SOURCE_ASSETS_DIR}/linux/misc/60-skylight.conf"
                 DESTINATION "${SYSTEMD_MODULES_LOAD_DIR}")
     endif()
 endif()
@@ -62,8 +62,8 @@ set(CPACK_FREEBSD_PACKAGE_ORIGIN "misc/${CPACK_PACKAGE_NAME}")
 set(CPACK_FREEBSD_PACKAGE_LICENSE "GPLv3")
 
 # Post install
-set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA "${SUNSHINE_SOURCE_ASSETS_DIR}/linux/misc/postinst")
-set(CPACK_RPM_POST_INSTALL_SCRIPT_FILE "${SUNSHINE_SOURCE_ASSETS_DIR}/linux/misc/postinst")
+set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA "${SKYLIGHT_SOURCE_ASSETS_DIR}/linux/misc/postinst")
+set(CPACK_RPM_POST_INSTALL_SCRIPT_FILE "${SKYLIGHT_SOURCE_ASSETS_DIR}/linux/misc/postinst")
 
 # FreeBSD post install/deinstall scripts
 if(FREEBSD)
@@ -75,15 +75,15 @@ if(FREEBSD)
     # add the install/deinstall scripts, and repack the package. This ensures they are
     # recognized as package control scripts rather than installed files.
     set(CPACK_FREEBSD_PACKAGE_SCRIPTS
-        "${SUNSHINE_SOURCE_ASSETS_DIR}/bsd/misc/+POST_INSTALL"
-        "${SUNSHINE_SOURCE_ASSETS_DIR}/bsd/misc/+PRE_DEINSTALL"
+        "${SKYLIGHT_SOURCE_ASSETS_DIR}/bsd/misc/+POST_INSTALL"
+        "${SKYLIGHT_SOURCE_ASSETS_DIR}/bsd/misc/+PRE_DEINSTALL"
     )
     list(APPEND CPACK_POST_BUILD_SCRIPTS "${CMAKE_MODULE_PATH}/packaging/freebsd_custom_cpack.cmake")
 endif()
 
 # Apply setcap for RPM
 # https://github.com/coreos/rpm-ostree/discussions/5036#discussioncomment-10291071
-set(CPACK_RPM_USER_FILELIST "%caps(cap_sys_admin,cap_sys_nice+p) ${SUNSHINE_EXECUTABLE_PATH}")
+set(CPACK_RPM_USER_FILELIST "%caps(cap_sys_admin,cap_sys_nice+p) ${SKYLIGHT_EXECUTABLE_PATH}")
 
 # Dependencies
 set(CPACK_DEB_COMPONENT_INSTALL ON)
@@ -152,16 +152,16 @@ set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
 set(CPACK_RPM_PACKAGE_AUTOREQ ON)
 
 # application icon
-install(FILES "${CMAKE_SOURCE_DIR}/sunshine.svg"
+install(FILES "${CMAKE_SOURCE_DIR}/skylight.svg"
         DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/apps"
         RENAME "${PROJECT_FQDN}.svg")
 
 # tray icon
-if(${SUNSHINE_TRAY} STREQUAL 1)
+if(${SKYLIGHT_TRAY} STREQUAL 1)
     # Icons used by the Qt tray backend are no longer installed to the hicolor icon theme,
     # because Qt6 will not allow icons not part of the theme... so we will use icons from our web directory instead
 
-    if(SUNSHINE_TRAY_QT_VERSION EQUAL 6)
+    if(SKYLIGHT_TRAY_QT_VERSION EQUAL 6)
         # Qt loads platform plugins at runtime, so shlibdeps cannot detect this dependency.
         set(CPACK_DEBIAN_PACKAGE_DEPENDS "\
                     ${CPACK_DEBIAN_PACKAGE_DEPENDS}, \
@@ -178,7 +178,7 @@ if(${SUNSHINE_TRAY} STREQUAL 1)
                 devel/qt6-base
                 graphics/qt6-svg
         )
-    elseif(SUNSHINE_TRAY_QT_VERSION EQUAL 5)
+    elseif(SKYLIGHT_TRAY_QT_VERSION EQUAL 5)
         set(CPACK_DEBIAN_PACKAGE_DEPENDS "\
                     ${CPACK_DEBIAN_PACKAGE_DEPENDS}, \
                     libqt5widgets5, \
@@ -194,17 +194,17 @@ if(${SUNSHINE_TRAY} STREQUAL 1)
                 graphics/qt5-svg
         )
     else()
-        message(FATAL_ERROR "Unsupported tray Qt version: ${SUNSHINE_TRAY_QT_VERSION}")
+        message(FATAL_ERROR "Unsupported tray Qt version: ${SKYLIGHT_TRAY_QT_VERSION}")
     endif()
 endif()
 
 # desktop file
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_FQDN}.desktop"
         DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/applications")
-if(NOT ${SUNSHINE_BUILD_APPIMAGE} AND NOT ${SUNSHINE_BUILD_FLATPAK})
+if(NOT ${SKYLIGHT_BUILD_APPIMAGE} AND NOT ${SKYLIGHT_BUILD_FLATPAK})
     install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_FQDN}.terminal.desktop"
             DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/applications")
-    if(${SUNSHINE_ENABLE_KWIN})
+    if(${SKYLIGHT_ENABLE_KWIN})
         install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_FQDN}.kwin.desktop"
                 DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/applications")
     endif()

@@ -2,7 +2,7 @@
  * @file tests/unit/platform/linux/test_wayland.cpp
  * @brief Test Wayland output mode selection.
  */
-#ifdef SUNSHINE_BUILD_WAYLAND
+#ifdef SKYLIGHT_BUILD_WAYLAND
   // test includes
   #include "../../../tests_common.h"
 
@@ -35,7 +35,7 @@
 
   // local includes
   #include <src/platform/linux/wayland.h>
-  #ifdef SUNSHINE_BUILD_CUDA
+  #ifdef SKYLIGHT_BUILD_CUDA
     #include <src/platform/linux/cuda.h>
   #endif
 
@@ -523,7 +523,7 @@ TEST(WaylandCaptureTest, UsesSystemMemoryForSoftwareEncoding) {
 }
 
 TEST(WaylandCaptureTest, UsesVramForCudaOnlyWhenCaptureNodeMatchesCudaPci) {
-  #ifdef SUNSHINE_BUILD_CUDA
+  #ifdef SKYLIGHT_BUILD_CUDA
   const wl::render_node_pci_reader_t render_reader = [](const std::string &) {
     return std::optional<std::string> {"0000:0f:00.0"};
   };
@@ -577,7 +577,7 @@ TEST(WaylandCaptureTest, FallsBackToRamBridgeWhenPciIsUnprovable) {
   EXPECT_FALSE(wl::capture_node_is_cuda_device(missing_render_reader, cuda_reader));
   EXPECT_FALSE(wl::capture_node_is_cuda_device(render_reader, missing_cuda_reader));
   EXPECT_FALSE(wl::capture_node_is_cuda_device(missing_render_reader, missing_cuda_reader));
-  #ifdef SUNSHINE_BUILD_CUDA
+  #ifdef SKYLIGHT_BUILD_CUDA
   EXPECT_FALSE(wl::use_vram_capture(platf::mem_type_e::cuda, missing_render_reader, cuda_reader));
   EXPECT_FALSE(wl::use_vram_capture(platf::mem_type_e::cuda, render_reader, missing_cuda_reader));
   #endif
@@ -647,7 +647,7 @@ protected:
     BaseTest::TearDown();
   }
 
-  const std::filesystem::path test_dir {std::filesystem::path {SUNSHINE_TEST_BIN_DIR} / "wayland_resolve_path_tests"};  ///< Directory containing resolve-path test files.
+  const std::filesystem::path test_dir {std::filesystem::path {SKYLIGHT_TEST_BIN_DIR} / "wayland_resolve_path_tests"};  ///< Directory containing resolve-path test files.
 };
 
 TEST_F(WaylandResolvePathTest, FollowsSymlinkedAliasToTarget) {
@@ -1092,7 +1092,7 @@ TEST(WaylandPciReaderTest, ReturnsNoPciIdentityWhenPciBusInfoMissing) {
   EXPECT_FALSE(descriptor_is_open(fd));
 }
 
-  #ifdef SUNSHINE_BUILD_CUDA
+  #ifdef SKYLIGHT_BUILD_CUDA
 namespace {
   /**
    * @brief Whether the fake CUDA function table counts as loaded (reset per test).

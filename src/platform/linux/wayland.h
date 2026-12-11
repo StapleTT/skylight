@@ -16,7 +16,7 @@
 #include <string_view>
 #include <vector>
 
-#ifdef SUNSHINE_BUILD_WAYLAND
+#ifdef SKYLIGHT_BUILD_WAYLAND
   #if defined(__linux__)
     #include <poll.h>
   #endif
@@ -30,9 +30,9 @@
 
 /**
  * The classes defined in this macro block should only be used by
- * cpp files whose compilation depends on SUNSHINE_BUILD_WAYLAND
+ * cpp files whose compilation depends on SKYLIGHT_BUILD_WAYLAND
  */
-#ifdef SUNSHINE_BUILD_WAYLAND
+#ifdef SKYLIGHT_BUILD_WAYLAND
 
 struct gbm_bo;
 struct gbm_device;
@@ -179,7 +179,7 @@ namespace wl {
    * @brief Determine whether wlroots capture should ask for frames with `copy_with_damage`.
    *
    * With `copy_with_damage` the compositor answers when the output has a new picture, so capture
-   * follows the compositor's frames instead of sampling them on a clock of Sunshine's own. That
+   * follows the compositor's frames instead of sampling them on a clock of skylight's own. That
    * needs version 2 of the screencopy protocol and an output that refreshes at least half again
    * as fast as the stream. On an output running at the stream's own rate, the commits a paced
    * copy forces are part of what keeps the output's clients on time.
@@ -231,13 +231,13 @@ namespace wl {
    * @brief Pick the time a captured frame is charged to the damage-driven budget at.
    *
    * The compositor's own timestamp is the better one, it does not carry the delay of getting the
-   * frame to Sunshine. The screencopy protocol does not say which clock it is on, though. A time
+   * frame to skylight. The screencopy protocol does not say which clock it is on, though. A time
    * ahead of `now`, or more than one interval behind it, is not from the clock the budget runs on
    * and would leave the budget permanently due or permanently out of reach, so the frame is
    * charged at `now` instead.
    *
    * @param compositor_time Time the compositor gave for the frame, if any.
-   * @param now Time the frame was received, on Sunshine's clock.
+   * @param now Time the frame was received, on skylight's clock.
    * @param delay Frame interval of the stream.
    * @return `compositor_time` when it lies within one interval before `now`, otherwise `now`.
    */

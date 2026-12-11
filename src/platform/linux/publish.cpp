@@ -335,7 +335,7 @@ namespace platf::publish {
   avahi::EntryGroup *group = nullptr;  ///< Active Avahi entry group that owns the published service.
 
   poll_t poll;  ///< Avahi poll loop used while the service is published.
-  client_t client;  ///< Avahi client used to register the Sunshine service.
+  client_t client;  ///< Avahi client used to register the skylight service.
 
   ptr_t<char> name;  ///< Current service name, updated when Avahi reports a collision.
 
@@ -391,18 +391,18 @@ namespace platf::publish {
   /* Determine the addresses published for the service host name. */
   std::vector<ServedAddress> served_addresses(net::af_e effective_family) {
     // An explicit, non-wildcard bind address is, by definition, an address
-    // Sunshine serves: publish exactly it, with the interface index of the
+    // skylight serves: publish exactly it, with the interface index of the
     // interface that owns it when one does.
-    if (config::sunshine.bind_address.empty()) {
+    if (config::skylight.bind_address.empty()) {
       // A wildcard bind serves every local interface address of the effective family.
       return select_served_addresses(enumerate_interface_addresses(), effective_family);
     }
 
     boost::system::error_code ec;
-    auto bind_address = boost::asio::ip::make_address(config::sunshine.bind_address, ec);
+    auto bind_address = boost::asio::ip::make_address(config::skylight.bind_address, ec);
     if (ec) {
       BOOST_LOG(warning) << "Configured bind address is not a valid IP address, falling back to interface enumeration: "sv
-                         << config::sunshine.bind_address;
+                         << config::skylight.bind_address;
       // An unparsable bind serves every local interface address of the effective family.
       return select_served_addresses(enumerate_interface_addresses(), effective_family);
     }
@@ -489,7 +489,7 @@ namespace platf::publish {
     }
   }
 
-  /* Publish Sunshine's mDNS service through Avahi. */
+  /* Publish skylight's mDNS service through Avahi. */
   void create_services(avahi::Client *c, bool quit_on_failure) {
     using enum avahi::proto;
 
@@ -527,7 +527,7 @@ namespace platf::publish {
       // daemon-managed host name (a null SRV target) and the daemon
       // maintains the address records.
       const auto effective_family = net::get_effective_address_family(
-        net::af_from_enum_string(config::sunshine.address_family)
+        net::af_from_enum_string(config::skylight.address_family)
       );
       const auto addresses = served_addresses(effective_family);
 
@@ -609,7 +609,7 @@ namespace platf::publish {
     }
 
     const auto effective_family = net::get_effective_address_family(
-      net::af_from_enum_string(config::sunshine.address_family)
+      net::af_from_enum_string(config::skylight.address_family)
     );
     const auto current = served_addresses(effective_family);
     if (published_addresses && current == *published_addresses) {
@@ -622,7 +622,7 @@ namespace platf::publish {
     // A refresh failure must not kill discovery: the group is already reset
     // (records withdrawn), and the next change notification retries, while
     // quitting the poll loop here would leave the service withdrawn with no
-    // recovery short of restarting Sunshine.
+    // recovery short of restarting skylight.
     create_services(client.get(), false);
   }
 
@@ -651,7 +651,7 @@ namespace platf::publish {
       return true;
     }
 
-    // No existing network-change notification exists in Sunshine to reuse:
+    // No existing network-change notification exists in skylight to reuse:
     // the only related code is UPnP's WAN-IP renewal, which is unrelated to
     // mDNS. A netlink route socket is the kernel's address/link change
     // feed; registering it as an Avahi poll watch dispatches the callback

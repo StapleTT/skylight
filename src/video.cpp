@@ -320,7 +320,7 @@ namespace video {
   }
 
   void avcodec_software_encode_device_t::apply_colorspace() {
-    auto avcodec_colorspace = avcodec_colorspace_from_sunshine_colorspace(colorspace);
+    auto avcodec_colorspace = avcodec_colorspace_from_skylight_colorspace(colorspace);
     sws_setColorspaceDetails(sws.get(), sws_getCoefficients(SWS_CS_DEFAULT), 0, sws_getCoefficients(avcodec_colorspace.software_format), avcodec_colorspace.range - 1, 0, 1 << 16, 1 << 16);
   }
 
@@ -1131,7 +1131,7 @@ namespace video {
         {"async_depth"s, 1},
         {"skip_frame"s, 0},
         {"log_to_dbg"s, []() {
-           return config::sunshine.min_log_level < 2 ? 1 : 0;
+           return config::skylight.min_log_level < 2 ? 1 : 0;
          }},
         {"preencode"s, &config::video.amd.amd_preanalysis},
         {"quality"s, &config::video.amd.amd_quality_av1},
@@ -1156,7 +1156,7 @@ namespace video {
         {"async_depth"s, 1},
         {"skip_frame"s, 0},
         {"log_to_dbg"s, []() {
-           return config::sunshine.min_log_level < 2 ? 1 : 0;
+           return config::skylight.min_log_level < 2 ? 1 : 0;
          }},
         {"gops_per_idr"s, 1},
         {"header_insertion_mode"s, "idr"s},
@@ -1196,7 +1196,7 @@ namespace video {
         {"async_depth"s, 1},
         {"frame_skipping"s, 0},
         {"log_to_dbg"s, []() {
-           return config::sunshine.min_log_level < 2 ? 1 : 0;
+           return config::skylight.min_log_level < 2 ? 1 : 0;
          }},
         {"preencode"s, &config::video.amd.amd_preanalysis},
         {"quality"s, &config::video.amd.amd_quality_h264},
@@ -1472,7 +1472,7 @@ namespace video {
     LIMITED_GOP_SIZE | PARALLEL_ENCODING | NO_RC_BUF_LIMIT
   };
 
-  #ifdef SUNSHINE_BUILD_VULKAN
+  #ifdef SKYLIGHT_BUILD_VULKAN
   encoder_t vulkan {
     "vulkan"sv,
     std::make_unique<encoder_platform_formats_avcodec>(
@@ -1546,7 +1546,7 @@ namespace video {
     {},  // H.263+
     LIMITED_GOP_SIZE | PARALLEL_ENCODING
   };
-  #endif  // SUNSHINE_BUILD_VULKAN
+  #endif  // SKYLIGHT_BUILD_VULKAN
 #endif  // linux
 
 #ifdef __APPLE__
@@ -1611,7 +1611,7 @@ namespace video {
     &mediafoundation,
 #endif
 #if defined(__linux__) || defined(linux) || defined(__linux) || defined(__FreeBSD__)
-  #ifdef SUNSHINE_BUILD_VULKAN
+  #ifdef SKYLIGHT_BUILD_VULKAN
     &vulkan,
   #endif
     &vaapi,
@@ -2368,7 +2368,7 @@ namespace video {
 
       ctx->flags2 |= AV_CODEC_FLAG2_FAST;
 
-      auto avcodec_colorspace = avcodec_colorspace_from_sunshine_colorspace(colorspace);
+      auto avcodec_colorspace = avcodec_colorspace_from_skylight_colorspace(colorspace);
 
       ctx->color_range = avcodec_colorspace.range;
       ctx->color_primaries = avcodec_colorspace.primaries;
@@ -2727,7 +2727,7 @@ namespace video {
     // This will move expensive processing off the encoder thread to allow us
     // to restart encoding as soon as possible. For cases where the NVENC driver
     // hang occurs, this thread may probably never exit, but it will allow
-    // streaming to continue without requiring a full restart of Sunshine.
+    // streaming to continue without requiring a full restart of skylight.
     auto fail_guard = util::fail_guard([&encoder, &session] {
       if (encoder.flags & ASYNC_TEARDOWN) {
         std::jthread encoder_teardown_thread {[session = std::move(session)]() mutable {
@@ -2745,7 +2745,7 @@ namespace video {
     BOOST_LOG(info) << "Minimum FPS target set to ~"sv << minimum_fps_target << "fps ("sv << max_frametime.count() << "ms)"sv;
 
     auto shutdown_event = mail->event<bool>(mail::shutdown);
-    auto packets = mail::man->queue<packet_t>(mail::video_packets);
+    auto packets = packet_queue(mail, channel_data);
     auto idr_events = mail->event<bool>(mail::idr);
     auto invalidate_ref_frames_events = mail->event<std::pair<int64_t, int64_t>>(mail::invalidate_ref_frames);
 
@@ -2795,7 +2795,7 @@ namespace video {
 
       // Break out of the encoding loop if any of the following are true:
       // a) The stream is ending
-      // b) Sunshine is quitting
+      // b) skylight is quitting
       // c) The capture side is waiting to reinit and we've encoded at least one frame
       //
       // If we have to reinit before we have received any captured frames, we will encode
@@ -3257,6 +3257,31 @@ namespace video {
     }
   }
 
+  std::string_view packet_payload(packet_raw_t &packet, std::vector<std::uint8_t> &storage) {
+    std::string_view payload {reinterpret_cast<const char *>(packet.data()), packet.data_size()};
+    if (!packet.is_idr() || !packet.replacements) {
+      return payload;
+    }
+
+    for (const auto &replacement : *packet.replacements) {
+      auto next = std::search(payload.begin(), payload.end(), replacement.old.begin(), replacement.old.end());
+      std::vector<std::uint8_t> replaced;
+      replaced.reserve(payload.size() + replacement._new.size());
+      replaced.insert(replaced.end(), payload.begin(), next);
+      if (next != payload.end()) {
+        replaced.insert(replaced.end(), replacement._new.begin(), replacement._new.end());
+        replaced.insert(replaced.end(), next + replacement.old.size(), payload.end());
+      }
+      storage = std::move(replaced);
+      payload = {reinterpret_cast<const char *>(storage.data()), storage.size()};
+    }
+    return payload;
+  }
+
+  safe::mail_raw_t::queue_t<packet_t> packet_queue(const safe::mail_t &mail, const stream::session_t *channel_data) {
+    return channel_data ? mail::man->queue<packet_t>(mail::video_packets) : mail->queue<packet_t>(mail::video_packets);
+  }
+
   /**
    * @brief Capture and encode video for a streaming session.
    *
@@ -3290,7 +3315,7 @@ namespace video {
       ref->encode_session_ctx_queue.raise(sync_session_ctx_t {
         &join_event,
         mail->event<bool>(mail::shutdown),
-        mail::man->queue<packet_t>(mail::video_packets),
+        packet_queue(mail, channel_data),
         std::move(idr_events),
         mail->event<hdr_info_t>(mail::hdr),
         mail->event<input::touch_port_t>(mail::touch_port),
@@ -3599,8 +3624,8 @@ namespace video {
       test_yuv444_hdr(encoder.av1, format_av1);
     }
 
-    encoder.h264[encoder_t::VUI_PARAMETERS] = encoder.h264[encoder_t::VUI_PARAMETERS] && !config::sunshine.flags[config::flag::FORCE_VIDEO_HEADER_REPLACE];
-    encoder.hevc[encoder_t::VUI_PARAMETERS] = encoder.hevc[encoder_t::VUI_PARAMETERS] && !config::sunshine.flags[config::flag::FORCE_VIDEO_HEADER_REPLACE];
+    encoder.h264[encoder_t::VUI_PARAMETERS] = encoder.h264[encoder_t::VUI_PARAMETERS] && !config::skylight.flags[config::flag::FORCE_VIDEO_HEADER_REPLACE];
+    encoder.hevc[encoder_t::VUI_PARAMETERS] = encoder.hevc[encoder_t::VUI_PARAMETERS] && !config::skylight.flags[config::flag::FORCE_VIDEO_HEADER_REPLACE];
 
     if (!encoder.h264[encoder_t::VUI_PARAMETERS]) {
       BOOST_LOG(warning) << encoder.name << ": h264 missing sps->vui parameters"sv;
@@ -3958,7 +3983,7 @@ namespace video {
     return hw_device_buf;
   }
 
-#ifdef SUNSHINE_BUILD_VULKAN
+#ifdef SKYLIGHT_BUILD_VULKAN
   util::Either<avcodec_buffer_t, int> vulkan_init_avcodec_hardware_input_buffer(platf::avcodec_encode_device_t *encode_device) {
     avcodec_buffer_t hw_device_buf;
 
@@ -4020,7 +4045,7 @@ void do_nothing(void *) {  // NOSONAR(cpp:S5008): FFmpeg's D3D11VA lock callback
 
 namespace video {
   /**
-   * @brief Create an FFmpeg D3D11VA hardware device from Sunshine's DXGI device.
+   * @brief Create an FFmpeg D3D11VA hardware device from skylight's DXGI device.
    */
   util::Either<avcodec_buffer_t, int> dxgi_init_avcodec_hardware_input_buffer(platf::avcodec_encode_device_t *encode_device) {
     avcodec_buffer_t ctx_buf {av_hwdevice_ctx_alloc(AV_HWDEVICE_TYPE_D3D11VA)};
@@ -4098,7 +4123,7 @@ namespace video {
   }
 
   /**
-   * @brief Map an FFmpeg hardware device type to Sunshine's capture memory type.
+   * @brief Map an FFmpeg hardware device type to skylight's capture memory type.
    */
   platf::mem_type_e map_base_dev_type(AVHWDeviceType type) {
     using enum platf::mem_type_e;
@@ -4107,7 +4132,7 @@ namespace video {
         return dxgi;
       case AV_HWDEVICE_TYPE_VAAPI:
         return vaapi;
-#ifdef SUNSHINE_BUILD_VULKAN
+#ifdef SKYLIGHT_BUILD_VULKAN
       case AV_HWDEVICE_TYPE_VULKAN:
         return vulkan;
 #endif
@@ -4123,7 +4148,7 @@ namespace video {
   }
 
   /**
-   * @brief Map an FFmpeg pixel format to Sunshine's pixel format.
+   * @brief Map an FFmpeg pixel format to skylight's pixel format.
    */
   platf::pix_fmt_e map_pix_fmt(AVPixelFormat fmt) {
     using enum platf::pix_fmt_e;

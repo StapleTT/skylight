@@ -9,7 +9,7 @@
 #include <array>
 #include <cstdint>
 
-#ifdef SUNSHINE_BUILD_DRM
+#ifdef SKYLIGHT_BUILD_DRM
   // lib includes
   #include <drm_fourcc.h>
 
@@ -196,4 +196,4 @@ namespace {
   }
 
 }  // namespace
-#endif  // SUNSHINE_BUILD_DRM
+#endif  // SKYLIGHT_BUILD_DRM

@@ -66,7 +66,7 @@ namespace dyn {
 
 }  // namespace dyn
 
-#ifdef SUNSHINE_BUILD_PORTAL
+#ifdef SKYLIGHT_BUILD_PORTAL
 namespace portal {
   /**
    * @brief Check if a Portal restore token already exists on disk.
@@ -87,7 +87,7 @@ namespace portal {
    */
   std::filesystem::path get_saved_token_path();
 
-  #ifdef SUNSHINE_TESTS
+  #ifdef SKYLIGHT_TESTS
   /**
    * @brief Resolve and migrate a saved token using isolated test inputs.
    *
@@ -134,10 +134,10 @@ namespace platf {
   bool sanitize_process_environment();
 
   /**
-   * @brief Log a hint when no graphical session is visible to Sunshine.
+   * @brief Log a hint when no graphical session is visible to skylight.
    *
    * Called after every capture method failed to initialize. When neither `WAYLAND_DISPLAY` nor `DISPLAY` is set
-   * and the configured capture method is not KMS, an error explains that Sunshine is not running inside a
+   * and the configured capture method is not KMS, an error explains that skylight is not running inside a
    * graphical session and how to export the session environment to systemd.
    *
    * @return `true` when the hint was logged; `false` when a session variable is set or KMS capture is configured.
@@ -187,7 +187,7 @@ namespace platf {
     }
   }
 
-#if defined(__linux__) && defined(SUNSHINE_BUILD_DRM)
+#if defined(__linux__) && defined(SKYLIGHT_BUILD_DRM)
   namespace kms {
     /**
      * @brief Force-construct the DRM privileged worker thread while the calling

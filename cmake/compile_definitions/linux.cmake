@@ -1,24 +1,24 @@
 # linux specific compile definitions
 
 if(FREEBSD)
-    add_compile_definitions(SUNSHINE_PLATFORM="freebsd")
+    add_compile_definitions(SKYLIGHT_PLATFORM="freebsd")
     # FreeBSD installs packages to /usr/local/lib, which is not in the default linker search path.
     # link_directories() is directory-scoped and propagates to all subdirectories (including tests/),
-    # so all targets (sunshine, test_sunshine) can resolve libraries found via pkg_check_modules.
+    # so all targets (skylight, test_skylight) can resolve libraries found via pkg_check_modules.
     link_directories(/usr/local/lib)
 else()
-    add_compile_definitions(SUNSHINE_PLATFORM="linux")
+    add_compile_definitions(SKYLIGHT_PLATFORM="linux")
 endif()
 
 # AppImage
-if(${SUNSHINE_BUILD_APPIMAGE})
+if(${SKYLIGHT_BUILD_APPIMAGE})
     # use relative assets path for AppImage
-    string(REPLACE "${CMAKE_INSTALL_PREFIX}" ".${CMAKE_INSTALL_PREFIX}" SUNSHINE_ASSETS_DIR_DEF ${SUNSHINE_ASSETS_DIR})
+    string(REPLACE "${CMAKE_INSTALL_PREFIX}" ".${CMAKE_INSTALL_PREFIX}" SKYLIGHT_ASSETS_DIR_DEF ${SKYLIGHT_ASSETS_DIR})
 endif()
 
 # cuda
 set(CUDA_FOUND OFF)
-if(${SUNSHINE_ENABLE_CUDA})
+if(${SKYLIGHT_ENABLE_CUDA})
     include(CheckLanguage)
     check_language(CUDA)
 
@@ -34,7 +34,7 @@ if(${SUNSHINE_ENABLE_CUDA})
             list(APPEND CMAKE_CUDA_ARCHITECTURES 75 80 86 87 89 90)
         else()
             message(FATAL_ERROR
-                    "Sunshine requires a minimum CUDA Compiler version of 12.0.
+                    "skylight requires a minimum CUDA Compiler version of 12.0.
                     Found version: ${CMAKE_CUDA_COMPILER_VERSION}"
             )
         endif()
@@ -65,7 +65,7 @@ if(${SUNSHINE_ENABLE_CUDA})
     elseif(${CUDA_FAIL_ON_MISSING})
         message(FATAL_ERROR
                 "CUDA not found.
-                If this is intentional, set '-DSUNSHINE_ENABLE_CUDA=OFF' or '-DCUDA_FAIL_ON_MISSING=OFF'"
+                If this is intentional, set '-DSKYLIGHT_ENABLE_CUDA=OFF' or '-DCUDA_FAIL_ON_MISSING=OFF'"
         )
     endif()
 endif()
@@ -79,7 +79,7 @@ if(CUDA_FOUND)
             "${CMAKE_SOURCE_DIR}/src/platform/linux/cuda.cpp"
             "${CMAKE_SOURCE_DIR}/third-party/nvfbc/NvFBC.h")
 
-    add_compile_definitions(SUNSHINE_BUILD_CUDA)
+    add_compile_definitions(SKYLIGHT_BUILD_CUDA)
 endif()
 
 # libdrm headers are required for DRM (KMS), Wayland, Vulkan, and PipeWire
@@ -87,23 +87,23 @@ endif()
 # where capture queries the render node's PCI identity to choose between
 # zero-copy VRAM and the RAM bridge, and for PipeWire, where capture uses
 # DRM syncobjs for explicit sync.
-if(${SUNSHINE_ENABLE_DRM} OR ${SUNSHINE_ENABLE_WAYLAND} OR ${SUNSHINE_ENABLE_VULKAN}
-   OR ${SUNSHINE_ENABLE_KWIN} OR ${SUNSHINE_ENABLE_PORTAL})
+if(${SKYLIGHT_ENABLE_DRM} OR ${SKYLIGHT_ENABLE_WAYLAND} OR ${SKYLIGHT_ENABLE_VULKAN}
+   OR ${SKYLIGHT_ENABLE_KWIN} OR ${SKYLIGHT_ENABLE_PORTAL})
     find_package(LIBDRM REQUIRED)
 else()
     set(LIBDRM_FOUND OFF)
 endif()
 if(LIBDRM_FOUND)
     include_directories(SYSTEM ${LIBDRM_INCLUDE_DIRS})
-    if(${SUNSHINE_ENABLE_DRM} OR ${SUNSHINE_ENABLE_WAYLAND}
-       OR ${SUNSHINE_ENABLE_KWIN} OR ${SUNSHINE_ENABLE_PORTAL})
+    if(${SKYLIGHT_ENABLE_DRM} OR ${SKYLIGHT_ENABLE_WAYLAND}
+       OR ${SKYLIGHT_ENABLE_KWIN} OR ${SKYLIGHT_ENABLE_PORTAL})
         list(APPEND PLATFORM_LIBRARIES ${LIBDRM_LIBRARIES})
     endif()
-    if(${SUNSHINE_ENABLE_DRM})
-        add_compile_definitions(SUNSHINE_BUILD_DRM)
+    if(${SKYLIGHT_ENABLE_DRM})
+        add_compile_definitions(SKYLIGHT_BUILD_DRM)
         list(APPEND PLATFORM_TARGET_FILES
                 "${CMAKE_SOURCE_DIR}/src/platform/linux/kmsgrab.cpp")
-        list(APPEND SUNSHINE_DEFINITIONS EGL_NO_X11=1)
+        list(APPEND SKYLIGHT_DEFINITIONS EGL_NO_X11=1)
     endif()
 endif()
 
@@ -115,20 +115,20 @@ if(LINUX)
 endif()
 
 # evdev
-include(dependencies/libevdev_Sunshine)
+include(dependencies/libevdev_skylight)
 
 # vaapi
-# FFmpeg's static archives need these compatibility symbols even when Sunshine's
+# FFmpeg's static archives need these compatibility symbols even when skylight's
 # VA-API encoder is disabled. The host's core and DRM libraries are always linked.
 include_directories(SYSTEM ${LIBVA_INCLUDE_DIR})
 list(APPEND PLATFORM_TARGET_FILES "${CMAKE_SOURCE_DIR}/src/platform/linux/vaapi_compat.cpp")
-if(${SUNSHINE_ENABLE_VAAPI})
+if(${SKYLIGHT_ENABLE_VAAPI})
     find_package(Libva REQUIRED)
 else()
     set(LIBVA_FOUND OFF)
 endif()
 if(LIBVA_FOUND)
-    add_compile_definitions(SUNSHINE_BUILD_VAAPI)
+    add_compile_definitions(SKYLIGHT_BUILD_VAAPI)
     include_directories(SYSTEM ${LIBVA_INCLUDE_DIR})
     list(APPEND PLATFORM_LIBRARIES ${LIBVA_LIBRARIES} ${LIBVA_DRM_LIBRARIES})
     list(APPEND PLATFORM_TARGET_FILES
@@ -137,8 +137,8 @@ if(LIBVA_FOUND)
 endif()
 
 # vulkan video encoding (via FFmpeg)
-if(${SUNSHINE_ENABLE_VULKAN})
-    if(SUNSHINE_SYSTEM_VULKAN_HEADERS)
+if(${SKYLIGHT_ENABLE_VULKAN})
+    if(SKYLIGHT_SYSTEM_VULKAN_HEADERS)
         find_package(VulkanHeaders REQUIRED)
         get_target_property(VULKAN_HEADERS_DIR Vulkan::Headers INTERFACE_INCLUDE_DIRECTORIES)
     elseif(EXISTS "${FFMPEG_PREPARED_BINARIES}/include/vulkan/vulkan.h")
@@ -147,11 +147,11 @@ if(${SUNSHINE_ENABLE_VULKAN})
         include("${CMAKE_MODULE_PATH}/dependencies/build_deps.cmake")
         if(DEFINED CPM_DECLARATION_vulkan_headers)
             # Keep the package declaration owned by build-deps.
-            set(SUNSHINE_CPM_PACKAGE_LOCK_ENABLED "${CPM_PACKAGE_LOCK_ENABLED}")
+            set(SKYLIGHT_CPM_PACKAGE_LOCK_ENABLED "${CPM_PACKAGE_LOCK_ENABLED}")
             set(CPM_PACKAGE_LOCK_ENABLED OFF)
             CPMAddPackage(NAME vulkan_headers DOWNLOAD_ONLY YES)
-            set(CPM_PACKAGE_LOCK_ENABLED "${SUNSHINE_CPM_PACKAGE_LOCK_ENABLED}")
-            unset(SUNSHINE_CPM_PACKAGE_LOCK_ENABLED)
+            set(CPM_PACKAGE_LOCK_ENABLED "${SKYLIGHT_CPM_PACKAGE_LOCK_ENABLED}")
+            unset(SKYLIGHT_CPM_PACKAGE_LOCK_ENABLED)
             set(VULKAN_HEADERS_DIR "${vulkan_headers_SOURCE_DIR}/include")
         else()
             # Older build-deps releases pin Vulkan Headers as a Git submodule.
@@ -177,7 +177,7 @@ if(${SUNSHINE_ENABLE_VULKAN})
         message(FATAL_ERROR "Vulkan shader compiler not found (need glslc or glslangValidator)")
     endif()
 
-    list(APPEND SUNSHINE_DEFINITIONS SUNSHINE_BUILD_VULKAN=1)
+    list(APPEND SKYLIGHT_DEFINITIONS SKYLIGHT_BUILD_VULKAN=1)
     include_directories(SYSTEM ${VULKAN_HEADERS_DIR})
     list(APPEND PLATFORM_LIBRARIES ${VULKAN_LIBRARY})
     list(APPEND PLATFORM_TARGET_FILES
@@ -186,7 +186,7 @@ if(${SUNSHINE_ENABLE_VULKAN})
 
     # compile GLSL -> SPIR-V -> C include at build time
     set(VULKAN_SHADER_DIR "${CMAKE_BINARY_DIR}/generated-src/shaders")
-    set(VULKAN_SHADER_SOURCE "${SUNSHINE_SOURCE_ASSETS_DIR}/linux/assets/shaders/vulkan/rgb2yuv.comp")
+    set(VULKAN_SHADER_SOURCE "${SKYLIGHT_SOURCE_ASSETS_DIR}/linux/assets/shaders/vulkan/rgb2yuv.comp")
     set(VULKAN_SHADER_SPV "${VULKAN_SHADER_DIR}/rgb2yuv.spv")
     set(VULKAN_SHADER_DATA "${VULKAN_SHADER_DIR}/rgb2yuv.spv.inc")
 
@@ -219,19 +219,19 @@ if(${SUNSHINE_ENABLE_VULKAN})
     add_custom_target(vulkan_shaders
             DEPENDS "${VULKAN_SHADER_DATA}"
             COMMENT "Vulkan shader compilation")
-    set(SUNSHINE_TARGET_DEPENDENCIES ${SUNSHINE_TARGET_DEPENDENCIES} vulkan_shaders)
+    set(SKYLIGHT_TARGET_DEPENDENCIES ${SKYLIGHT_TARGET_DEPENDENCIES} vulkan_shaders)
 endif()
 
 # wayland
-if(${SUNSHINE_ENABLE_WAYLAND})
+if(${SKYLIGHT_ENABLE_WAYLAND})
     find_package(Wayland REQUIRED)
 else()
     set(WAYLAND_FOUND OFF)
 endif()
 if(WAYLAND_FOUND)
-    add_compile_definitions(SUNSHINE_BUILD_WAYLAND)
+    add_compile_definitions(SKYLIGHT_BUILD_WAYLAND)
 
-    if(NOT SUNSHINE_SYSTEM_WAYLAND_PROTOCOLS)
+    if(NOT SKYLIGHT_SYSTEM_WAYLAND_PROTOCOLS)
         CPMAddPackage(NAME wayland_protocols DOWNLOAD_ONLY YES)
         set(WAYLAND_PROTOCOLS_DIR "${wayland_protocols_SOURCE_DIR}")
     else()
@@ -241,6 +241,10 @@ if(WAYLAND_FOUND)
 
     GEN_WAYLAND("${WAYLAND_PROTOCOLS_DIR}" "unstable/xdg-output" xdg-output-unstable-v1)
     GEN_WAYLAND("${WAYLAND_PROTOCOLS_DIR}" "unstable/linux-dmabuf" linux-dmabuf-unstable-v1)
+    # cursor shape tracking for browser streams
+    GEN_WAYLAND("${WAYLAND_PROTOCOLS_DIR}" "staging/ext-foreign-toplevel-list" ext-foreign-toplevel-list-v1)
+    GEN_WAYLAND("${WAYLAND_PROTOCOLS_DIR}" "staging/ext-image-capture-source" ext-image-capture-source-v1)
+    GEN_WAYLAND("${WAYLAND_PROTOCOLS_DIR}" "staging/ext-image-copy-capture" ext-image-copy-capture-v1)
     CPMAddPackage(NAME wlr_protocols DOWNLOAD_ONLY YES)
     GEN_WAYLAND("${wlr_protocols_SOURCE_DIR}" "unstable" wlr-screencopy-unstable-v1)
 
@@ -257,13 +261,13 @@ if(WAYLAND_FOUND)
 endif()
 
 # x11
-if(${SUNSHINE_ENABLE_X11})
+if(${SKYLIGHT_ENABLE_X11})
     find_package(X11 REQUIRED)
 else()
     set(X11_FOUND OFF)
 endif()
 if(X11_FOUND)
-    add_compile_definitions(SUNSHINE_BUILD_X11)
+    add_compile_definitions(SKYLIGHT_BUILD_X11)
     include_directories(SYSTEM ${X11_INCLUDE_DIR})
     list(APPEND PLATFORM_LIBRARIES ${X11_LIBRARIES})
     list(APPEND PLATFORM_TARGET_FILES
@@ -279,7 +283,7 @@ if(GIO_FOUND)
 endif()
 
 # Pipewire
-if(${SUNSHINE_ENABLE_KWIN} OR ${SUNSHINE_ENABLE_PORTAL})
+if(${SKYLIGHT_ENABLE_KWIN} OR ${SKYLIGHT_ENABLE_PORTAL})
     pkg_check_modules(PIPEWIRE libpipewire-0.3 REQUIRED)
 else()
     set(PIPEWIRE_FOUND OFF)
@@ -293,25 +297,25 @@ endif()
 
 # XDG portal
 set(PORTAL_FOUND OFF)
-if(PIPEWIRE_FOUND AND GIO_FOUND AND ${SUNSHINE_ENABLE_PORTAL})
+if(PIPEWIRE_FOUND AND GIO_FOUND AND ${SKYLIGHT_ENABLE_PORTAL})
     set(PORTAL_FOUND ON)
-    add_compile_definitions(SUNSHINE_BUILD_PORTAL)
+    add_compile_definitions(SKYLIGHT_BUILD_PORTAL)
     list(APPEND PLATFORM_TARGET_FILES
             "${CMAKE_SOURCE_DIR}/src/platform/linux/portalgrab.cpp")
 endif()
 
 # KWin ScreenCast (direct Wayland protocol, bypasses portal)
 set(KWIN_FOUND OFF)
-if(PIPEWIRE_FOUND AND WAYLAND_FOUND AND ${SUNSHINE_ENABLE_KWIN})
+if(PIPEWIRE_FOUND AND WAYLAND_FOUND AND ${SKYLIGHT_ENABLE_KWIN})
     set(KWIN_FOUND ON)
-    add_compile_definitions(SUNSHINE_BUILD_KWIN)
+    add_compile_definitions(SKYLIGHT_BUILD_KWIN)
     CPMAddPackage(NAME plasma_wayland_protocols DOWNLOAD_ONLY YES)
     GEN_WAYLAND("${plasma_wayland_protocols_SOURCE_DIR}/src/protocols" "" kde-output-order-v1)
     GEN_WAYLAND("${plasma_wayland_protocols_SOURCE_DIR}/src/protocols" "" zkde-screencast-unstable-v1)
     list(APPEND PLATFORM_TARGET_FILES
             "${CMAKE_SOURCE_DIR}/src/platform/linux/kwingrab.cpp")
-elseif(${SUNSHINE_ENABLE_KWIN} AND NOT WAYLAND_FOUND)
-    message(FATAL_ERROR "SUNSHINE_ENABLE_KWIN requires SUNSHINE_ENABLE_WAYLAND — KWin capture disabled")
+elseif(${SKYLIGHT_ENABLE_KWIN} AND NOT WAYLAND_FOUND)
+    message(FATAL_ERROR "SKYLIGHT_ENABLE_KWIN requires SKYLIGHT_ENABLE_WAYLAND — KWin capture disabled")
 endif()
 
 if(NOT ${CUDA_FOUND}
@@ -332,11 +336,11 @@ list(APPEND PLATFORM_TARGET_FILES
         "${CMAKE_SOURCE_DIR}/src/platform/linux/input/virtualhid.cpp")
 
 # AppImage and Flatpak
-if (${SUNSHINE_BUILD_APPIMAGE})
-    list(APPEND SUNSHINE_DEFINITIONS SUNSHINE_BUILD_APPIMAGE=1)
+if (${SKYLIGHT_BUILD_APPIMAGE})
+    list(APPEND SKYLIGHT_DEFINITIONS SKYLIGHT_BUILD_APPIMAGE=1)
 endif ()
-if (${SUNSHINE_BUILD_FLATPAK})
-    list(APPEND SUNSHINE_DEFINITIONS SUNSHINE_BUILD_FLATPAK=1)
+if (${SKYLIGHT_BUILD_FLATPAK})
+    list(APPEND SKYLIGHT_DEFINITIONS SKYLIGHT_BUILD_FLATPAK=1)
 endif ()
 
 include_directories(SYSTEM
@@ -355,4 +359,4 @@ list(APPEND PLATFORM_LIBRARIES
         pulse
         pulse-simple)
 
-list(APPEND SUNSHINE_EXTERNAL_LIBRARIES glad)
+list(APPEND SKYLIGHT_EXTERNAL_LIBRARIES glad)

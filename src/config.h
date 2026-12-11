@@ -1,6 +1,6 @@
 /**
  * @file src/config.h
- * @brief Declarations for the configuration of Sunshine.
+ * @brief Declarations for the configuration of skylight.
  */
 #pragma once
 
@@ -25,9 +25,9 @@ namespace config {
 
   namespace nv {
     /**
-     * @brief Convert Sunshine's NVENC quality preset number to FFmpeg's stable symbolic name.
+     * @brief Convert skylight's NVENC quality preset number to FFmpeg's stable symbolic name.
      *
-     * @param quality_preset Validated Sunshine quality preset in the range 1 through 7.
+     * @param quality_preset Validated skylight quality preset in the range 1 through 7.
      * @return FFmpeg preset name from `p1` through `p7`.
      */
     std::string ffmpeg_preset_from_quality(int quality_preset);
@@ -92,7 +92,7 @@ namespace config {
     nvenc::nvenc_config nv;  ///< NVIDIA NVENC encoder settings.
     bool nv_realtime_hags;  ///< Enable the NVIDIA realtime HAGS workaround.
     bool nv_opengl_vulkan_on_dxgi;  ///< Prefer NVIDIA OpenGL/Vulkan-on-DXGI interop.
-    bool nv_sunshine_high_power_mode;  ///< Request NVIDIA high-power mode for Sunshine.
+    bool nv_skylight_high_power_mode;  ///< Request NVIDIA high-power mode for skylight.
 
     struct {
       std::string preset;  ///< FFmpeg NVENC preset name shared by supported FFmpeg versions.
@@ -162,7 +162,7 @@ namespace config {
       };
 
       /**
-       * @brief Selects how Sunshine prepares the active display before streaming.
+       * @brief Selects how skylight prepares the active display before streaming.
        */
       enum class config_option_e {
         disabled,  ///< Disable the configuration for the device.
@@ -173,7 +173,7 @@ namespace config {
       };
 
       /**
-       * @brief Selects how Sunshine chooses the stream display resolution.
+       * @brief Selects how skylight chooses the stream display resolution.
        */
       enum class resolution_option_e {
         disabled,  ///< Do not change resolution.
@@ -182,7 +182,7 @@ namespace config {
       };
 
       /**
-       * @brief Selects how Sunshine chooses the stream display refresh rate.
+       * @brief Selects how skylight chooses the stream display refresh rate.
        */
       enum class refresh_rate_option_e {
         disabled,  ///< Do not change refresh rate.
@@ -191,7 +191,7 @@ namespace config {
       };
 
       /**
-       * @brief Selects how Sunshine handles HDR state for the stream display.
+       * @brief Selects how skylight handles HDR state for the stream display.
        */
       enum class hdr_option_e {
         disabled,  ///< Do not change HDR settings.
@@ -290,9 +290,9 @@ namespace config {
     std::string pkey;  ///< Private key PEM string or path.
     std::string cert;  ///< Certificate PEM string or path.
 
-    std::string sunshine_name;  ///< Host name advertised to Moonlight clients.
+    std::string skylight_name;  ///< Host name advertised to Moonlight clients.
 
-    std::string file_state;  ///< Path to the persisted Sunshine state file.
+    std::string file_state;  ///< Path to the persisted skylight state file.
 
     std::string external_ip;  ///< External address advertised to clients when configured.
   };
@@ -323,6 +323,8 @@ namespace config {
 
     bool high_resolution_scrolling;  ///< Enable high-resolution mouse-wheel events.
     bool native_pen_touch;  ///< Enable native pen and touch injection.
+
+    std::string browser_relative_class;  ///< Pattern on the focused window class that switches browser streams to relative mouse.
   };
 
   namespace flag {
@@ -373,10 +375,10 @@ namespace config {
   };
 
   /**
-   * @brief Top-level Sunshine configuration and credential state.
+   * @brief Top-level skylight configuration and credential state.
    */
-  struct sunshine_t {
-    std::string locale;  ///< Locale selected for Sunshine UI and log messages.
+  struct skylight_t {
+    std::string locale;  ///< Locale selected for skylight UI and log messages.
     int min_log_level;  ///< Minimum severity level written to the configured log sink.
     std::bitset<flag::FLAG_SIZE> flags;  ///< Runtime flags parsed from command-line options.
     std::string credentials_file;  ///< Path to the stored pairing credentials file.
@@ -385,7 +387,7 @@ namespace config {
     std::string password;  ///< Password hash or secret for the local Web UI account.
     std::string salt;  ///< Salt used when hashing the Web UI password.
 
-    std::string config_file;  ///< Path to the active Sunshine configuration file.
+    std::string config_file;  ///< Path to the active skylight configuration file.
 
     /**
      * @brief Command-line options parsed before configuration loading.
@@ -398,9 +400,9 @@ namespace config {
 
     cmd_t cmd;  ///< Command line used to launch the application.
 
-    std::uint16_t port;  ///< TCP port used by Sunshine services.
+    std::uint16_t port;  ///< TCP port used by skylight services.
     std::string address_family;  ///< Address family requested for listening sockets.
-    std::string bind_address;  ///< Local address Sunshine should bind to.
+    std::string bind_address;  ///< Local address skylight should bind to.
 
     std::string log_file;  ///< Path to the configured log file.
     bool notify_pre_releases;  ///< Notify users about pre-release updates.
@@ -417,9 +419,9 @@ namespace config {
   extern stream_t stream;
   extern nvhttp_t nvhttp;
   extern input_t input;
-  extern sunshine_t sunshine;
+  extern skylight_t skylight;
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   /**
    * @brief Parse and apply serialized configuration text for unit tests.
    *
@@ -437,7 +439,7 @@ namespace config {
    */
   int parse(int argc, char *argv[]);
   /**
-   * @brief Parse Sunshine configuration text into key-value entries.
+   * @brief Parse skylight configuration text into key-value entries.
    *
    * @param file_content Raw configuration file contents to parse.
    * @return Parsed configuration key-value entries.

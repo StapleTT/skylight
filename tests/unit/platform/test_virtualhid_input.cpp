@@ -141,10 +141,10 @@ namespace {
     /**
      * @brief Allocate a fake gamepad and return its state adapter.
      *
-     * @param profile Configured Sunshine profile name.
+     * @param profile Configured skylight profile name.
      * @param type Client-reported controller type.
      * @param capabilities Client-reported capability flags.
-     * @param global_index Global Sunshine gamepad slot.
+     * @param global_index Global skylight gamepad slot.
      * @param client_index Client-relative gamepad index.
      * @return Allocated adapter, or `nullptr` when allocation fails.
      */
@@ -226,7 +226,7 @@ TEST(VirtualHidSeatTest, LeavesDeviceNameUnchangedForDefaultSeat) {
 
 TEST(VirtualHidSeatTest, AppendsNonDefaultSeatToDeviceName) {
   EXPECT_EQ(platf::virtualhid::device_name_for_seat("libvirtualhid Mouse"sv, "seat1"sv), "libvirtualhid Mouse (seat1)");
-  EXPECT_EQ(platf::virtualhid::device_name_for_seat("Sunshine DualSense"sv, "seat_vr"sv), "Sunshine DualSense (seat_vr)");
+  EXPECT_EQ(platf::virtualhid::device_name_for_seat("skylight DualSense"sv, "seat_vr"sv), "skylight DualSense (seat_vr)");
 }
 
 namespace {
@@ -293,7 +293,7 @@ TEST_F(VirtualHidSeatDeviceTest, ScopesEveryDeviceNameToTargetSeat) {
   auto *adapter = platf::virtualhid::gamepad_adapter_for_testing(*context_, 0);
   ASSERT_NE(adapter, nullptr);
   ASSERT_NE(adapter->gamepad(), nullptr);
-  EXPECT_TRUE(adapter->gamepad()->profile().name.starts_with("Sunshine "));
+  EXPECT_TRUE(adapter->gamepad()->profile().name.starts_with("skylight "));
   EXPECT_TRUE(adapter->gamepad()->profile().name.ends_with(" (seat1)"));
   platf::virtualhid::free_gamepad(*context_, 0);
 }
@@ -440,7 +440,7 @@ TEST_F(VirtualHidDeviceTest, RejectsUnavailableAndInvalidGamepadSlots) {
   EXPECT_EQ(platf::virtualhid::rebind_gamepad(*context(), valid_id, feedback_queue()), -1);
 }
 
-TEST_F(VirtualHidDeviceTest, RoutesLibvirtualhidDiagnosticsToSunshineLog) {
+TEST_F(VirtualHidDeviceTest, RoutesLibvirtualhidDiagnosticsToskylightLog) {
   auto runtime = platf::virtualhid::create_runtime(lvh::BackendKind::fake);
   ASSERT_NE(runtime, nullptr);
 
@@ -452,10 +452,10 @@ TEST_F(VirtualHidDeviceTest, RoutesLibvirtualhidDiagnosticsToSunshineLog) {
   EXPECT_TRUE(created.mouse->close().ok());
   EXPECT_FALSE(created.mouse->move_relative(1, 1).ok());
 
-  EXPECT_TRUE(log_checker::line_contains("test_sunshine.log", "Info: [libvirtualhid] initialized fake backend"));
-  EXPECT_TRUE(log_checker::line_contains("test_sunshine.log", "Debug: [libvirtualhid] mouse "));
-  EXPECT_TRUE(log_checker::line_contains("test_sunshine.log", "Warning: [libvirtualhid] rejected mouse event:"));
-  EXPECT_TRUE(log_checker::line_contains("test_sunshine.log", "Error: [libvirtualhid] mouse input failed: mouse is closed"));
+  EXPECT_TRUE(log_checker::line_contains("test_skylight.log", "Info: [libvirtualhid] initialized fake backend"));
+  EXPECT_TRUE(log_checker::line_contains("test_skylight.log", "Debug: [libvirtualhid] mouse "));
+  EXPECT_TRUE(log_checker::line_contains("test_skylight.log", "Warning: [libvirtualhid] rejected mouse event:"));
+  EXPECT_TRUE(log_checker::line_contains("test_skylight.log", "Error: [libvirtualhid] mouse input failed: mouse is closed"));
 }
 
 TEST_F(VirtualHidDeviceTest, AllocatesManualProfileAndTranslatesFullState) {
@@ -469,7 +469,7 @@ TEST_F(VirtualHidDeviceTest, AllocatesManualProfileAndTranslatesFullState) {
   EXPECT_EQ(context()->runtime->active_device_count(), active_devices_before_gamepad + 1);
 
   EXPECT_EQ(adapter->gamepad()->profile().gamepad_kind, lvh::GamepadProfileKind::dualsense);
-  EXPECT_TRUE(adapter->gamepad()->profile().name.starts_with("Sunshine "));
+  EXPECT_TRUE(adapter->gamepad()->profile().name.starts_with("skylight "));
   const auto &metadata = adapter->gamepad()->metadata();
   EXPECT_EQ(metadata.global_index, 1);
   EXPECT_EQ(metadata.client_relative_index, 4);
@@ -546,7 +546,7 @@ TEST_F(VirtualHidDeviceTest, FallsBackForUnknownManualProfileAndRandomizesPlaySt
   ASSERT_NE(fallback, nullptr);
   EXPECT_EQ(fallback->gamepad()->profile().gamepad_kind, lvh::GamepadProfileKind::xbox_series);
   EXPECT_EQ(fallback->gamepad()->metadata().client_type, lvh::ClientControllerType::unknown);
-  EXPECT_EQ(fallback->gamepad()->metadata().stable_id, "sunshine-gamepad-0");
+  EXPECT_EQ(fallback->gamepad()->metadata().stable_id, "skylight-gamepad-0");
 
   config::input.virtualhid_randomize_mac = true;
   auto *randomized = allocate_gamepad("ds4"sv, LI_CTYPE_PS, 0, 1);
@@ -876,7 +876,7 @@ TEST_F(VirtualHidDeviceTest, TranslatesMouseAndKeyboardInput) {
   EXPECT_TRUE(keyboard_event.extended);
 
   const auto keyboard_submit_count = context()->keyboard->submit_count();
-  const std::string text = "Sunshine \u{2600}";
+  const std::string text = "skylight \u{2600}";
   platf::virtualhid::unicode(*context(), text.data(), static_cast<int>(text.size()));
   EXPECT_EQ(context()->keyboard->submit_count(), keyboard_submit_count + 1);
   platf::virtualhid::unicode(*context(), nullptr, 1);

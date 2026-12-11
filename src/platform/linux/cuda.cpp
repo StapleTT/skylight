@@ -20,7 +20,7 @@
 // lib includes
 #include <ffnvcodec/dynlink_loader.h>
 #include <NvFBC.h>
-#ifdef SUNSHINE_BUILD_VULKAN
+#ifdef SKYLIGHT_BUILD_VULKAN
   #include <vulkan/vulkan.h>
 #endif
 
@@ -40,22 +40,22 @@ extern "C" {
 #include "wayland.h"
 
 /**
- * @def SUNSHINE_STRINGVIEW_HELPER(x)
- * @brief Macro for SUNSHINE STRINGVIEW HELPER.
+ * @def SKYLIGHT_STRINGVIEW_HELPER(x)
+ * @brief Macro for SKYLIGHT STRINGVIEW HELPER.
  */
-#define SUNSHINE_STRINGVIEW_HELPER(x) x##sv
+#define SKYLIGHT_STRINGVIEW_HELPER(x) x##sv
 /**
- * @def SUNSHINE_STRINGVIEW(x)
- * @brief Macro for SUNSHINE STRINGVIEW.
+ * @def SKYLIGHT_STRINGVIEW(x)
+ * @brief Macro for SKYLIGHT STRINGVIEW.
  */
-#define SUNSHINE_STRINGVIEW(x) SUNSHINE_STRINGVIEW_HELPER(x)
+#define SKYLIGHT_STRINGVIEW(x) SKYLIGHT_STRINGVIEW_HELPER(x)
 
 /**
  * @def CU_CHECK(x, y)
  * @brief Macro for CU CHECK.
  */
 #define CU_CHECK(x, y) \
-  if (check((x), SUNSHINE_STRINGVIEW(y ": "))) \
+  if (check((x), SKYLIGHT_STRINGVIEW(y ": "))) \
   return -1
 
 /**
@@ -63,7 +63,7 @@ extern "C" {
  * @brief Macro for CU CHECK IGNORE.
  */
 #define CU_CHECK_IGNORE(x, y) \
-  check((x), SUNSHINE_STRINGVIEW(y ": "))
+  check((x), SKYLIGHT_STRINGVIEW(y ": "))
 
 namespace fs = std::filesystem;
 
@@ -74,7 +74,7 @@ namespace cuda {
   constexpr auto cudaDevAttrMaxThreadsPerMultiProcessor = (CUdevice_attribute) 39;  ///< CUDA dev attr max threads per multi processor.
 
   /**
-   * @brief Convert a CUDA result code into Sunshine's capture status.
+   * @brief Convert a CUDA result code into skylight's capture status.
    *
    * @param sv String view containing the text to inspect.
    * @param name Human-readable name to assign.
@@ -620,7 +620,7 @@ namespace cuda {
     return *format;
   }
 
-#ifdef SUNSHINE_BUILD_VULKAN
+#ifdef SKYLIGHT_BUILD_VULKAN
   /**
    * @brief Find the Vulkan format of a shared plane.
    *
@@ -986,7 +986,7 @@ namespace cuda {
   };
 #endif
 
-#ifdef SUNSHINE_BUILD_VULKAN
+#ifdef SKYLIGHT_BUILD_VULKAN
   /**
    * @brief The real Vulkan entry points.
    *
@@ -1033,7 +1033,7 @@ namespace cuda {
    * @return The driver, or nullptr in a build without Vulkan.
    */
   std::unique_ptr<shared_memory_driver_t> make_shared_memory_driver() {
-#ifdef SUNSHINE_BUILD_VULKAN
+#ifdef SKYLIGHT_BUILD_VULKAN
     return make_vulkan_shared_memory(real_vulkan_calls(), [] {
       return static_cast<const CudaFunctions *>(cdf.get());
     });
@@ -1863,7 +1863,7 @@ namespace cuda {
       /**
        * @brief Create AVCodec encode device.
        *
-       * @param pix_fmt Sunshine pixel format to convert or allocate for.
+       * @param pix_fmt skylight pixel format to convert or allocate for.
        * @return Constructed AVCodec encode device object.
        */
       std::unique_ptr<platf::avcodec_encode_device_t> make_avcodec_encode_device(platf::pix_fmt_e pix_fmt) override {
@@ -1912,7 +1912,7 @@ namespace cuda {
     };
   }  // namespace nvfbc
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   namespace test {
     /**
      * @brief Run NvFBC display session reinitialization against an injected function table.

@@ -348,6 +348,14 @@ watch(
               v-model="config.native_pen_touch"
               default="true"
     ></Checkbox>
+
+    <!-- Browser stream relative mouse rule -->
+    <hr>
+    <div class="mb-3">
+      <label for="browser_relative_class" class="form-label">{{ $t('config.browser_relative_class') }}</label>
+      <input type="text" class="form-control" id="browser_relative_class" placeholder="^(steam_app_\d+|gamescope)$" v-model="config.browser_relative_class" />
+      <div class="form-text">{{ $t('config.browser_relative_class_desc') }}</div>
+    </div>
   </div>
 </template>
 

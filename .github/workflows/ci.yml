@@ -362,7 +362,7 @@ jobs:
         uses: LizardByte/actions/actions/release_homebrew@master  # action requires too many updates to pin
         with:
           actionlint_config: "---\n# empty config"
-          formula_file: ${{ github.workspace }}/homebrew/sunshine-beta.rb
+          formula_file: ${{ github.workspace }}/homebrew/skylight-beta.rb
           git_email: ${{ secrets.GH_BOT_EMAIL }}
           git_username: ${{ vars.GH_BOT_NAME }}
           publish: true

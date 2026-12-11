@@ -12,7 +12,7 @@
 #include <src/stream.h>
 
 namespace audio {
-  void encodeThread(std::shared_ptr<safe::queue_t<std::vector<float>>> samples, config_t config, stream::session_t *channel_data);
+  void encodeThread(std::shared_ptr<safe::queue_t<std::vector<float>>> samples, config_t config, safe::mail_raw_t::queue_t<packet_t> packets, stream::session_t *channel_data);
 }
 
 using namespace audio;
@@ -69,8 +69,8 @@ TEST(AudioPacketSessionTest, EncoderPreservesTheReceivingSession) {
   config_t config {.packetDuration = 5, .channels = 2, .mask = 0x3};
   auto samples = std::make_shared<safe::queue_t<std::vector<float>>>();
   auto packets = mail::man->queue<packet_t>(mail::audio_packets);
-  std::jthread worker([&samples, &config, &session] {
-    audio::encodeThread(samples, config, session.get());
+  std::jthread worker([&samples, &config, &session, &packets] {
+    audio::encodeThread(samples, config, packets, session.get());
   });
   auto stop_worker = util::fail_guard([&samples] {
     samples->stop();
@@ -140,4 +140,12 @@ TEST_P(AudioTest, TestEncode) {
 
   timer.join();
   capture.join();
+}
+
+TEST(AudioPacketQueueTest, BrowserSessionsUseTheirOwnMailbox) {
+  auto mail = std::make_shared<safe::mail_raw_t>();
+  EXPECT_EQ(audio::packet_queue(mail, nullptr), mail->queue<packet_t>(mail::audio_packets));
+  EXPECT_NE(audio::packet_queue(mail, nullptr), mail::man->queue<packet_t>(mail::audio_packets));
+  const auto *gamestream = reinterpret_cast<const stream::session_t *>(&mail);
+  EXPECT_EQ(audio::packet_queue(mail, gamestream), mail::man->queue<packet_t>(mail::audio_packets, max_queued_packets));
 }

@@ -1,4 +1,4 @@
-# Edit on GitHub: https://github.com/SunshineStream/Sunshine/blob/master/packaging/linux/Alpine/APKBUILD
+# Edit on GitHub: https://github.com/StapleTT/skylight/blob/master/packaging/linux/Alpine/APKBUILD
 # Reference: https://wiki.alpinelinux.org/wiki/APKBUILD_Reference
 
 : "${_run_unit_tests:=false}"  # Run the test suite and generate coverage; useful in CI.
@@ -6,8 +6,8 @@
 : "${_source_dir:=}"  # Build an existing checkout instead of cloning; useful in CI.
 : "${_commit:=@GITHUB_COMMIT@}"
 
-pkgname=sunshine
-pkgver=@PROJECT_VERSION@@SUNSHINE_SUB_VERSION@
+pkgname=skylight
+pkgver=@PROJECT_VERSION@@SKYLIGHT_SUB_VERSION@
 pkgrel=0
 pkgdesc="@PROJECT_DESCRIPTION@"
 url="@PROJECT_HOMEPAGE_URL@"
@@ -120,25 +120,25 @@ build() {
 		-DCMAKE_INSTALL_LIBDIR=lib \
 		-DCMAKE_INSTALL_PREFIX=/usr \
 		-DFFMPEG_RELEASE_ASSET_NAME="Alpine-$CARCH-ffmpeg-encode.tar.gz" \
-		-DSUNSHINE_ASSETS_DIR=share/sunshine \
-		-DSUNSHINE_ENABLE_CUDA=OFF \
+		-DSKYLIGHT_ASSETS_DIR=share/skylight \
+		-DSKYLIGHT_ENABLE_CUDA=OFF \
 		-DCUDA_FAIL_ON_MISSING=OFF \
-		-DSUNSHINE_EXECUTABLE_PATH=/usr/bin/sunshine \
-		-DSUNSHINE_PUBLISHER_NAME=LizardByte \
-		-DSUNSHINE_PUBLISHER_WEBSITE=https://app.lizardbyte.dev \
-		-DSUNSHINE_PUBLISHER_ISSUE_URL=https://app.lizardbyte.dev/support
+		-DSKYLIGHT_EXECUTABLE_PATH=/usr/bin/skylight \
+		-DSKYLIGHT_PUBLISHER_NAME=LizardByte \
+		-DSKYLIGHT_PUBLISHER_WEBSITE=https://app.lizardbyte.dev \
+		-DSKYLIGHT_PUBLISHER_ISSUE_URL=https://app.lizardbyte.dev/support
 
-	appstreamcli validate --no-net "$_build_dir/dev.lizardbyte.app.Sunshine.metainfo.xml"
-	appstream-util validate "$_build_dir/dev.lizardbyte.app.Sunshine.metainfo.xml"
-	desktop-file-validate "$_build_dir/dev.lizardbyte.app.Sunshine.desktop"
-	desktop-file-validate "$_build_dir/dev.lizardbyte.app.Sunshine.terminal.desktop"
+	appstreamcli validate --no-net "$_build_dir/io.github.staplett.skylight.metainfo.xml"
+	appstream-util validate "$_build_dir/io.github.staplett.skylight.metainfo.xml"
+	desktop-file-validate "$_build_dir/io.github.staplett.skylight.desktop"
+	desktop-file-validate "$_build_dir/io.github.staplett.skylight.terminal.desktop"
 
 	cmake --build "$_build_dir"
 }
 
 check() {
 	cd "$_build_dir/tests"
-	GCOV_EXIT_AT_ERROR=1 xvfb-run -a ./test_sunshine \
+	GCOV_EXIT_AT_ERROR=1 xvfb-run -a ./test_skylight \
 		--gtest_color=yes \
 		--gtest_output=xml:test_results.xml
 
@@ -156,11 +156,11 @@ check() {
 		cp tests/test_results.xml "$_coverage_dir/tests/test_results.xml"
 	fi
 
-	./sunshine --version
+	./skylight --version
 }
 
 package() {
 	DESTDIR="$pkgdir" cmake --install "$_build_dir"
-	install -Dm644 "$builddir/src_assets/linux/misc/60-sunshine.conf" \
-		"$pkgdir/etc/modules-load.d/60-sunshine.conf"
+	install -Dm644 "$builddir/src_assets/linux/misc/60-skylight.conf" \
+		"$pkgdir/etc/modules-load.d/60-skylight.conf"
 }

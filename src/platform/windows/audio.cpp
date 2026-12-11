@@ -504,7 +504,7 @@ namespace platf::audio {
      * @brief Ignore endpoint-add notifications.
      *
      * @param pwstrDeviceId Windows endpoint ID for the added device.
-     * @return S_OK because Sunshine does not act on this notification.
+     * @return S_OK because skylight does not act on this notification.
      */
     HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR pwstrDeviceId) override {
       return S_OK;
@@ -514,7 +514,7 @@ namespace platf::audio {
      * @brief Ignore endpoint-removal notifications.
      *
      * @param pwstrDeviceId Windows endpoint ID for the removed device.
-     * @return S_OK because Sunshine does not act on this notification.
+     * @return S_OK because skylight does not act on this notification.
      */
     HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR pwstrDeviceId) override {
       return S_OK;
@@ -566,7 +566,7 @@ namespace platf::audio {
   class mic_wasapi_t: public mic_t {
   public:
     /**
-     * @brief Deliver a captured audio sample to Sunshine's audio pipeline.
+     * @brief Deliver a captured audio sample to skylight's audio pipeline.
      *
      * @param sample_out Sample out.
      * @return Capture status reported to the streaming pipeline.
@@ -871,7 +871,7 @@ namespace platf::audio {
   class audio_control_t: public ::platf::audio_control_t {
   public:
     /**
-     * @brief Query host and virtual sink names available to Sunshine.
+     * @brief Query host and virtual sink names available to skylight.
      *
      * @return Host and virtual sink names when the backend can report them.
      */
@@ -1408,7 +1408,7 @@ namespace platf::audio {
     }
 
     /**
-     * @brief Initialize endpoint enumeration and policy control when routing is managed by Sunshine.
+     * @brief Initialize endpoint enumeration and policy control when routing is managed by skylight.
      *
      * @tparam CreateInstance Callable type used for COM activation.
      * @param create_instance COM factory used to initialize the required interfaces.
@@ -1455,10 +1455,10 @@ namespace platf::audio {
 
     policy_t policy;  ///< Windows policy configuration interface used to switch default audio devices.
     audio::device_enum_t device_enum;  ///< Device enumerator used to query and watch audio endpoints.
-    std::string assigned_sink;  ///< Sink assigned while Sunshine captures host audio, captured directly by the microphone.
+    std::string assigned_sink;  ///< Sink assigned while skylight captures host audio, captured directly by the microphone.
   };
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   namespace tests {
     /**
      * @brief Build production virtual speaker formats without initializing audio hardware.

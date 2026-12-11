@@ -16,7 +16,7 @@
 
 namespace video {
   util::Either<avcodec_buffer_t, int> vaapi_init_avcodec_hardware_input_buffer(platf::avcodec_encode_device_t *encode_device);
-#ifdef SUNSHINE_BUILD_VULKAN
+#ifdef SKYLIGHT_BUILD_VULKAN
   util::Either<avcodec_buffer_t, int> vulkan_init_avcodec_hardware_input_buffer(platf::avcodec_encode_device_t *encode_device);
 #endif
 }  // namespace video
@@ -63,7 +63,7 @@ namespace {
    */
   constexpr std::array hardware_initializers {
     &video::vaapi_init_avcodec_hardware_input_buffer,
-#ifdef SUNSHINE_BUILD_VULKAN
+#ifdef SKYLIGHT_BUILD_VULKAN
     &video::vulkan_init_avcodec_hardware_input_buffer,
 #endif
   };

@@ -65,11 +65,11 @@ static const std::array<short, 17> packetTypes = {
   0x0302,  // IDR frame
   0x0001,  // fully encrypted
   0x010e,  // HDR mode
-  0x5500,  // Rumble triggers (Sunshine protocol extension)
-  0x5501,  // Set motion event (Sunshine protocol extension)
-  0x5502,  // Set RGB LED (Sunshine protocol extension)
-  0x5503,  // Set Adaptive triggers (Sunshine protocol extension)
-  0x5504,  // Set player indicator LEDs (Sunshine protocol extension)
+  0x5500,  // Rumble triggers (skylight protocol extension)
+  0x5501,  // Set motion event (skylight protocol extension)
+  0x5502,  // Set RGB LED (skylight protocol extension)
+  0x5503,  // Set Adaptive triggers (skylight protocol extension)
+  0x5504,  // Set player indicator LEDs (skylight protocol extension)
 };
 
 namespace asio = boost::asio;
@@ -107,7 +107,7 @@ namespace stream {
 
     std::uint8_t headerType;  ///< Always 0x01 for short headers.
 
-    // Sunshine extension
+    // skylight extension
     // Frame processing latency, in 1/10 ms units
     //     zero when the frame is repeated or there is no backend implementation
     boost::endian::little_uint16_at frame_processing_latency;  ///< Frame processing latency.
@@ -120,7 +120,7 @@ namespace stream {
     std::uint8_t frameType;  ///< Frame type.
 
     // Length of the final packet payload for codecs that cannot handle
-    // zero padding, such as AV1 (Sunshine extension).
+    // zero padding, such as AV1 (skylight extension).
     boost::endian::little_uint16_at lastPayloadLen;  ///< Last payload len.
 
     std::array<std::uint8_t, 2> unknown;  ///< Reserved bytes with no known client-visible meaning.
@@ -279,7 +279,7 @@ namespace stream {
 
     std::uint8_t enabled;  ///< Nonzero when HDR should be enabled.
 
-    // Sunshine protocol extension
+    // skylight protocol extension
     SS_HDR_METADATA metadata;  ///< HDR10 metadata sent with the control message.
   };
 
@@ -997,31 +997,6 @@ namespace stream {
   }
 
   /**
-   * @brief Replace a byte sequence in an encoded packet.
-   *
-   * @param original Original text value used when reporting a parsing failure.
-   * @param old Byte sequence to replace in encoded packets.
-   * @param _new Replacement byte sequence inserted into encoded packets.
-   * @return Copy of the original buffer with each matching byte sequence replaced.
-   */
-  std::vector<uint8_t> replace(const std::string_view &original, const std::string_view &old, const std::string_view &_new) {
-    std::vector<uint8_t> replaced;
-    replaced.reserve(original.size() + _new.size() - old.size());
-
-    auto begin = std::begin(original);
-    auto end = std::end(original);
-    auto next = std::search(begin, end, std::begin(old), std::end(old));
-
-    std::copy(begin, next, std::back_inserter(replaced));
-    if (next != end) {
-      std::ranges::copy(_new, std::back_inserter(replaced));
-      std::copy(next + old.size(), end, std::back_inserter(replaced));
-    }
-
-    return replaced;
-  }
-
-  /**
    * @brief Pass gamepad feedback data back to the client.
    * @param session The session object.
    * @param msg The message to pass.
@@ -1545,7 +1520,7 @@ namespace stream {
     }
   }
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   /**
    * @brief Exercise production ping routing with concurrent loopback audio and video receives.
    * @param session_id_pings Use session-ID pings instead of legacy address-based pings.
@@ -1642,22 +1617,12 @@ namespace stream {
       auto *session = packet->channel_data;
       auto lowseq = session->video.lowseq;
 
-      std::string_view payload {(char *) packet->data(), packet->data_size()};
-      std::vector<uint8_t> payload_with_replacements;
-
       // Apply replacements on the packet payload before performing any other operations.
       // We need to know the final frame size to calculate the last packet size, and we
       // must avoid matching replacements against the frame header or any other non-video
       // part of the payload.
-      if (packet->is_idr() && packet->replacements) {
-        for (auto &replacement : *packet->replacements) {
-          auto frame_old = replacement.old;
-          auto frame_new = replacement._new;
-
-          payload_with_replacements = replace(payload, frame_old, frame_new);
-          payload = {(char *) payload_with_replacements.data(), payload_with_replacements.size()};
-        }
-      }
+      std::vector<uint8_t> payload_with_replacements;
+      auto payload = video::packet_payload(*packet, payload_with_replacements);
 
       video_short_frame_header_t frame_header = {};
       frame_header.headerType = 0x01;  // Short header type
@@ -2036,7 +2001,7 @@ namespace stream {
    * @brief Bind the GameStream UDP and control sockets used for a streaming session.
    */
   int start_broadcast(broadcast_ctx_t &ctx) {
-    auto address_family = net::get_effective_address_family(net::af_from_enum_string(config::sunshine.address_family));
+    auto address_family = net::get_effective_address_family(net::af_from_enum_string(config::skylight.address_family));
     auto protocol = address_family == net::IPV4 ? udp::v4() : udp::v6();
     auto control_port = net::map_port(CONTROL_PORT);
     auto video_port = net::map_port(VIDEO_STREAM_PORT);
@@ -2294,7 +2259,7 @@ namespace stream {
     void join(session_t &session) {
       // Current Nvidia drivers have a bug where NVENC can deadlock the encoder thread with hardware-accelerated
       // GPU scheduling enabled. If this happens, we will terminate ourselves and the service can restart.
-      // The alternative is that Sunshine can never start another session until it's manually restarted.
+      // The alternative is that skylight can never start another session until it's manually restarted.
       auto task = []() {
         BOOST_LOG(fatal) << "Hang detected! Session failed to terminate in 10 seconds."sv;
         logging::log_flush();
@@ -2320,7 +2285,7 @@ namespace stream {
       if (--running_sessions == 0) {
         bool revert_display_config {config::video.dd.config_revert_on_disconnect};
         if (proc::proc.running()) {
-#if defined SUNSHINE_TRAY && SUNSHINE_TRAY >= 1
+#if defined SKYLIGHT_TRAY && SKYLIGHT_TRAY >= 1
           system_tray::update_tray_pausing(proc::proc.get_last_run_app_name());
 #endif
         } else {
@@ -2376,7 +2341,7 @@ namespace stream {
       // If this is the first session, invoke the platform callbacks
       if (++running_sessions == 1) {
         platf::streaming_will_start();
-#if defined SUNSHINE_TRAY && SUNSHINE_TRAY >= 1
+#if defined SKYLIGHT_TRAY && SKYLIGHT_TRAY >= 1
         system_tray::update_tray_playing(proc::proc.get_last_run_app_name());
 #endif
       }

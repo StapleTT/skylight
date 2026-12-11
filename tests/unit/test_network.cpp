@@ -72,9 +72,9 @@ INSTANTIATE_TEST_SUITE_P(
     std::make_tuple("shortname-123", "shortname-123"),
     std::make_tuple("space 123", "space-123"),
     std::make_tuple("hostname.domain.test", "hostname"),
-    std::make_tuple("&", "Sunshine"),
-    std::make_tuple("", "Sunshine"),
-    std::make_tuple("😁", "Sunshine"),
+    std::make_tuple("&", "skylight"),
+    std::make_tuple("", "skylight"),
+    std::make_tuple("😁", "skylight"),
     std::make_tuple(std::string(128, 'a'), std::string(63, 'a'))
   )
 );
@@ -89,12 +89,12 @@ protected:
   void SetUp() override {
     BaseTest::SetUp();
     // Save the original bind_address config
-    original_bind_address = config::sunshine.bind_address;
+    original_bind_address = config::skylight.bind_address;
   }
 
   void TearDown() override {
     // Restore the original bind_address config
-    config::sunshine.bind_address = original_bind_address;
+    config::skylight.bind_address = original_bind_address;
     BaseTest::TearDown();
   }
 };
@@ -104,7 +104,7 @@ protected:
  */
 TEST_F(BindAddressTest, DefaultBehaviorIPv4) {
   // Clear bind_address to test the default behavior
-  config::sunshine.bind_address = "";
+  config::skylight.bind_address = "";
 
   const auto bind_addr = net::get_bind_address(net::af_e::IPV4);
   ASSERT_EQ(bind_addr, "0.0.0.0");
@@ -115,7 +115,7 @@ TEST_F(BindAddressTest, DefaultBehaviorIPv4) {
  */
 TEST_F(BindAddressTest, DefaultBehaviorIPv6) {
   // Clear bind_address to test the default behavior
-  config::sunshine.bind_address = "";
+  config::skylight.bind_address = "";
 
   const auto bind_addr = net::get_bind_address(net::af_e::BOTH);
   ASSERT_EQ(bind_addr, "::");
@@ -125,7 +125,7 @@ TEST_F(BindAddressTest, DefaultBehaviorIPv6) {
  * @brief Test that an empty bind address preserves the configured address family.
  */
 TEST_F(BindAddressTest, EmptyAddressPreservesConfiguredFamily) {
-  config::sunshine.bind_address = "";
+  config::skylight.bind_address = "";
 
   EXPECT_EQ(net::get_effective_address_family(net::af_e::IPV4), net::af_e::IPV4);
   EXPECT_EQ(net::get_effective_address_family(net::af_e::BOTH), net::af_e::BOTH);
@@ -135,7 +135,7 @@ TEST_F(BindAddressTest, EmptyAddressPreservesConfiguredFamily) {
  * @brief Test that an explicit IPv4 bind address selects an IPv4 socket.
  */
 TEST_F(BindAddressTest, IPv4AddressSelectsIPv4Family) {
-  config::sunshine.bind_address = "192.0.2.101";
+  config::skylight.bind_address = "192.0.2.101";
 
   EXPECT_EQ(net::get_effective_address_family(net::af_e::IPV4), net::af_e::IPV4);
   EXPECT_EQ(net::get_effective_address_family(net::af_e::BOTH), net::af_e::IPV4);
@@ -145,7 +145,7 @@ TEST_F(BindAddressTest, IPv4AddressSelectsIPv4Family) {
  * @brief Test that an explicit IPv6 bind address does not override the configured family.
  */
 TEST_F(BindAddressTest, IPv6AddressPreservesConfiguredFamily) {
-  config::sunshine.bind_address = "2001:db8::1";
+  config::skylight.bind_address = "2001:db8::1";
 
   EXPECT_EQ(net::get_effective_address_family(net::af_e::IPV4), net::af_e::IPV4);
   EXPECT_EQ(net::get_effective_address_family(net::af_e::BOTH), net::af_e::BOTH);
@@ -155,7 +155,7 @@ TEST_F(BindAddressTest, IPv6AddressPreservesConfiguredFamily) {
  * @brief Test that invalid bind addresses preserve the configured family for downstream error reporting.
  */
 TEST_F(BindAddressTest, InvalidAddressPreservesConfiguredFamily) {
-  config::sunshine.bind_address = "not-an-address";
+  config::skylight.bind_address = "not-an-address";
 
   EXPECT_EQ(net::get_effective_address_family(net::af_e::IPV4), net::af_e::IPV4);
   EXPECT_EQ(net::get_effective_address_family(net::af_e::BOTH), net::af_e::BOTH);
@@ -165,16 +165,16 @@ TEST_F(BindAddressTest, InvalidAddressPreservesConfiguredFamily) {
  * @brief Test that bind addresses are formatted for use as URL hosts.
  */
 TEST_F(BindAddressTest, AddressFormatsAsUrlHost) {
-  config::sunshine.bind_address = "";
+  config::skylight.bind_address = "";
   EXPECT_EQ(net::get_bind_address_url_host(), "localhost");
 
-  config::sunshine.bind_address = "198.51.100.56";
+  config::skylight.bind_address = "198.51.100.56";
   EXPECT_EQ(net::get_bind_address_url_host(), "198.51.100.56");
 
-  config::sunshine.bind_address = "2001:db8::1";
+  config::skylight.bind_address = "2001:db8::1";
   EXPECT_EQ(net::get_bind_address_url_host(), "[2001:db8::1]");
 
-  config::sunshine.bind_address = "not-an-address";
+  config::skylight.bind_address = "not-an-address";
   EXPECT_EQ(net::get_bind_address_url_host(), "not-an-address");
 }
 
@@ -183,7 +183,7 @@ TEST_F(BindAddressTest, AddressFormatsAsUrlHost) {
  */
 TEST_F(BindAddressTest, ConfiguredIPv4Address) {
   // Set a specific IPv4 address
-  config::sunshine.bind_address = "192.168.1.100";
+  config::skylight.bind_address = "192.168.1.100";
 
   const auto bind_addr = net::get_bind_address(net::af_e::IPV4);
   ASSERT_EQ(bind_addr, "192.168.1.100");
@@ -194,7 +194,7 @@ TEST_F(BindAddressTest, ConfiguredIPv4Address) {
  */
 TEST_F(BindAddressTest, ConfiguredIPv6Address) {
   // Set a specific IPv6 address
-  config::sunshine.bind_address = "::1";
+  config::skylight.bind_address = "::1";
 
   const auto bind_addr = net::get_bind_address(net::af_e::BOTH);
   ASSERT_EQ(bind_addr, "::1");
@@ -206,7 +206,7 @@ TEST_F(BindAddressTest, ConfiguredIPv6Address) {
 TEST_F(BindAddressTest, ConfiguredAddressOverridesFamily) {
   // Set a specific IPv6 address but request IPv4 family
   // The configured address should still be returned
-  config::sunshine.bind_address = "2001:db8::1";
+  config::skylight.bind_address = "2001:db8::1";
 
   const auto bind_addr = net::get_bind_address(net::af_e::IPV4);
   ASSERT_EQ(bind_addr, "2001:db8::1");
@@ -217,12 +217,12 @@ TEST_F(BindAddressTest, ConfiguredAddressOverridesFamily) {
  */
 TEST_F(BindAddressTest, LoopbackAddresses) {
   // Test IPv4 loopback
-  config::sunshine.bind_address = "127.0.0.1";
+  config::skylight.bind_address = "127.0.0.1";
   const auto bind_addr_v4 = net::get_bind_address(net::af_e::IPV4);
   ASSERT_EQ(bind_addr_v4, "127.0.0.1");
 
   // Test IPv6 loopback
-  config::sunshine.bind_address = "::1";
+  config::skylight.bind_address = "::1";
   const auto bind_addr_v6 = net::get_bind_address(net::af_e::BOTH);
   ASSERT_EQ(bind_addr_v6, "::1");
 }
@@ -232,12 +232,12 @@ TEST_F(BindAddressTest, LoopbackAddresses) {
  */
 TEST_F(BindAddressTest, LinkLocalAddresses) {
   // Test IPv4 link-local
-  config::sunshine.bind_address = "169.254.1.1";
+  config::skylight.bind_address = "169.254.1.1";
   const auto bind_addr_v4 = net::get_bind_address(net::af_e::IPV4);
   ASSERT_EQ(bind_addr_v4, "169.254.1.1");
 
   // Test IPv6 link-local
-  config::sunshine.bind_address = "fe80::1";
+  config::skylight.bind_address = "fe80::1";
   const auto bind_addr_v6 = net::get_bind_address(net::af_e::BOTH);
   ASSERT_EQ(bind_addr_v6, "fe80::1");
 }
@@ -254,7 +254,7 @@ TEST_F(BindAddressTest, WildcardAddressFunction) {
  * @brief Test that host_create binds an ENet host on an available loopback port.
  */
 TEST_F(BindAddressTest, HostCreateBindsAvailablePort) {
-  config::sunshine.bind_address = "127.0.0.1";
+  config::skylight.bind_address = "127.0.0.1";
 
   ENetAddress addr {};
   const auto host = net::host_create(net::af_e::IPV4, addr, 0);
@@ -268,7 +268,7 @@ TEST_F(BindAddressTest, HostCreateBindsAvailablePort) {
  * @brief Test that host_create returns an empty handle instead of crashing when the port is in use.
  */
 TEST_F(BindAddressTest, HostCreateReturnsEmptyHandleWhenPortIsInUse) {
-  config::sunshine.bind_address = "127.0.0.1";
+  config::skylight.bind_address = "127.0.0.1";
 
   boost::asio::io_context io_context;
   boost::asio::ip::udp::socket blocker(io_context, boost::asio::ip::udp::endpoint(boost::asio::ip::make_address_v4("127.0.0.1"), 0));
@@ -330,14 +330,14 @@ TEST(SetEnetAddressTest, ResolvesHostName) {
 TEST(SetEnetAddressTest, RejectsUnresolvableHostName) {
   ENetAddress addr {};
 
-  EXPECT_FALSE(net::set_enet_address(addr, "sunshine-test.invalid", 47999));
+  EXPECT_FALSE(net::set_enet_address(addr, "skylight-test.invalid", 47999));
 }
 
 /**
  * @brief Test that host_create binds the dual-stack wildcard used by address_family = both.
  */
 TEST_F(BindAddressTest, HostCreateBindsIpv6Wildcard) {
-  config::sunshine.bind_address = "";
+  config::skylight.bind_address = "";
 
   boost::asio::io_context io_context;
   boost::asio::ip::udp::socket probe(io_context);
@@ -358,7 +358,7 @@ TEST_F(BindAddressTest, HostCreateBindsIpv6Wildcard) {
  * @brief Test that host_create returns an empty handle when the bind address cannot be resolved.
  */
 TEST_F(BindAddressTest, HostCreateReturnsEmptyHandleForUnresolvableAddress) {
-  config::sunshine.bind_address = "sunshine-test.invalid";
+  config::skylight.bind_address = "skylight-test.invalid";
 
   ENetAddress addr {};
   const auto host = net::host_create(net::af_e::IPV4, addr, 0);

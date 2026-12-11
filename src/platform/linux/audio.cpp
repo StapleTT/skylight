@@ -70,7 +70,7 @@ namespace platf {
     util::safe_ptr<pa_simple, &pa_simple_free> mic;  ///< PulseAudio simple recording stream for microphone capture.
 
     /**
-     * @brief Deliver a captured audio sample to Sunshine's audio pipeline.
+     * @brief Deliver a captured audio sample to skylight's audio pipeline.
      *
      * @param sample_buf Sample buf.
      * @return Capture status reported to the streaming pipeline.
@@ -160,7 +160,7 @@ namespace platf {
     int status;
 
     mic->mic.reset(
-      pa_simple_new(nullptr, "sunshine", pa_stream_direction_t::PA_STREAM_RECORD, source_name.c_str(), "sunshine-record", &ss, &pa_map, &pa_attr, &status)
+      pa_simple_new(nullptr, "skylight", pa_stream_direction_t::PA_STREAM_RECORD, source_name.c_str(), "skylight-record", &ss, &pa_map, &pa_attr, &status)
     );
 
     if (!mic->mic) {
@@ -280,7 +280,7 @@ namespace platf {
     }
 
     /**
-     * @brief Forward a PulseAudio integer callback value into a Sunshine alarm.
+     * @brief Forward a PulseAudio integer callback value into a skylight alarm.
      * @details The PulseAudio callback signature supplies a context that is not needed to ring the alarm.
      *
      * @param i Integer value returned by the PulseAudio operation.
@@ -319,7 +319,7 @@ namespace platf {
     }
 
     /**
-     * @brief PulseAudio server controller that creates and removes Sunshine sinks.
+     * @brief PulseAudio server controller that creates and removes skylight sinks.
      */
     class server_t: public audio_control_t {
       enum ctx_event_e : int {
@@ -337,7 +337,7 @@ namespace platf {
         std::uint32_t stereo = PA_INVALID_INDEX;  ///< PulseAudio module index for the stereo null sink.
         std::uint32_t surround51 = PA_INVALID_INDEX;  ///< PulseAudio module index for the 5.1 null sink.
         std::uint32_t surround71 = PA_INVALID_INDEX;  ///< PulseAudio module index for the 7.1 null sink.
-      } index;  ///< PulseAudio module indexes for Sunshine-created null sinks.
+      } index;  ///< PulseAudio module indexes for skylight-created null sinks.
 
       std::unique_ptr<safe::event_t<ctx_event_e>> events;  ///< Event queue receiving PulseAudio context state changes.
       std::unique_ptr<std::function<void(ctx_t::pointer)>> events_cb;  ///< Callback that translates PulseAudio context updates into events.
@@ -345,14 +345,14 @@ namespace platf {
       std::jthread worker;  ///< Thread running the PulseAudio mainloop.
 
       /**
-       * @brief Initialize PulseAudio mainloop, context, and Sunshine null sinks.
+       * @brief Initialize PulseAudio mainloop, context, and skylight null sinks.
        *
        * @return 0 on success; nonzero or negative platform status on failure.
        */
       int init() {
         events = std::make_unique<safe::event_t<ctx_event_e>>();
         loop.reset(pa_mainloop_new());
-        ctx.reset(pa_context_new(pa_mainloop_get_api(loop.get()), "sunshine"));
+        ctx.reset(pa_context_new(pa_mainloop_get_api(loop.get()), "skylight"));
 
         events_cb = std::make_unique<std::function<void(ctx_t::pointer)>>([this](ctx_t::pointer callback_ctx) {
           switch (pa_context_get_state(callback_ctx)) {
@@ -432,7 +432,7 @@ namespace platf {
       }
 
       /**
-       * @brief Unload a Sunshine-created PulseAudio null sink.
+       * @brief Unload a skylight-created PulseAudio null sink.
        *
        * @param i PulseAudio introspection info supplied to the callback.
        * @return 0 when the sink is absent or unloaded; nonzero on PulseAudio failure.
@@ -459,14 +459,14 @@ namespace platf {
       }
 
       /**
-       * @brief Query host and virtual sink names available to Sunshine.
+       * @brief Query host and virtual sink names available to skylight.
        *
        * @return Host and virtual sink names when the backend can report them.
        */
       std::optional<sink_t> sink_info() override {
-        constexpr auto stereo = "sink-sunshine-stereo";
-        constexpr auto surround51 = "sink-sunshine-surround51";
-        constexpr auto surround71 = "sink-sunshine-surround71";
+        constexpr auto stereo = "sink-skylight-stereo";
+        constexpr auto surround51 = "sink-skylight-surround51";
+        constexpr auto surround71 = "sink-skylight-surround71";
 
         auto alarm = safe::make_alarm<int>();
 
@@ -487,7 +487,7 @@ namespace platf {
             return;
           }
 
-          // Ensure Sunshine won't create a sink that already exists.
+          // Ensure skylight won't create a sink that already exists.
           if (!std::strcmp(sink_info->name, stereo)) {
             index.stereo = sink_info->owner_module;
 

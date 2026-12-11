@@ -1,12 +1,12 @@
 #!/bin/bash
 
-# custom AppRun for Sunshine AppImage
+# custom AppRun for skylight AppImage
 
 # path of the extracted AppRun
 HERE="$(dirname "$(readlink -f "${0}")")"
-SUNSHINE_PATH=/usr/bin/sunshine
-SUNSHINE_BIN_HERE=$HERE/usr/bin/sunshine
-SUNSHINE_SHARE_HERE=$HERE/usr/share/sunshine
+SKYLIGHT_PATH=/usr/bin/skylight
+SKYLIGHT_BIN_HERE=$HERE/usr/bin/skylight
+SKYLIGHT_SHARE_HERE=$HERE/usr/share/skylight
 
 # Set APPDIR when running directly from the AppDir:
 if [ -z "$APPDIR" ]; then
@@ -18,36 +18,36 @@ cd "$HERE" || exit 1
 function help() {
 echo "
  ------------------------------
-   Sunshine AppImage package.
+   skylight AppImage package.
  ------------------------------
 
- sunshine.AppImage options
+ skylight.AppImage options
  ------------------------
 
  Usage:  $ARGV0  --help, -h
  ------            # This message
 
          $ARGV0  --install, -i
-                   # Install or update input rules and sunshine.service files.
+                   # Install or update input rules and skylight.service files.
 
          $ARGV0  --remove, -r
-                   # Remove input rules sunshine.service files.
+                   # Remove input rules skylight.service files.
 
          $ARGV0  --appimage-help
                    # Show available AppImage options
 
- sunshine options
+ skylight options
  ----------------
 "
-# print sunshine binary help, replacing the sunshine command in usage statement
-"$SUNSHINE_BIN_HERE" --help | sed -e "s#$SUNSHINE_BIN_HERE#$ARGV0#g"
+# print skylight binary help, replacing the skylight command in usage statement
+"$SKYLIGHT_BIN_HERE" --help | sed -e "s#$SKYLIGHT_BIN_HERE#$ARGV0#g"
 }
 
 function install() {
   # user input rules
   # shellcheck disable=SC2002
-  cat "$SUNSHINE_SHARE_HERE/udev/rules.d/60-sunshine.rules" | sudo tee /etc/udev/rules.d/60-sunshine.rules
-  cat "$SUNSHINE_SHARE_HERE/modules-load.d/60-sunshine.conf" | sudo tee /etc/modules-load.d/60-sunshine.conf
+  cat "$SKYLIGHT_SHARE_HERE/udev/rules.d/60-skylight.rules" | sudo tee /etc/udev/rules.d/60-skylight.rules
+  cat "$SKYLIGHT_SHARE_HERE/modules-load.d/60-skylight.conf" | sudo tee /etc/modules-load.d/60-skylight.conf
   sudo modprobe uhid
   sudo udevadm control --reload-rules
   sudo udevadm trigger --property-match=DEVNAME=/dev/uinput
@@ -55,23 +55,23 @@ function install() {
   sudo udevadm trigger --subsystem-match=hidraw
   sudo udevadm trigger --subsystem-match=input
 
-  # sunshine service
+  # skylight service
   mkdir -p ~/.config/systemd/user
-  cp -r "$SUNSHINE_SHARE_HERE/systemd/user/" ~/.config/systemd/
+  cp -r "$SKYLIGHT_SHARE_HERE/systemd/user/" ~/.config/systemd/
   # patch service executable path
-  sed -i -e "s#$SUNSHINE_PATH#$(readlink -f $ARGV0)#g" ~/.config/systemd/user/app-dev.lizardbyte.app.Sunshine.service
+  sed -i -e "s#$SKYLIGHT_PATH#$(readlink -f $ARGV0)#g" ~/.config/systemd/user/app-io.github.staplett.skylight.service
 }
 
 function remove() {
   # remove input rules
-  sudo rm -f /etc/udev/rules.d/60-sunshine.rules
+  sudo rm -f /etc/udev/rules.d/60-skylight.rules
   sudo udevadm control --reload-rules
 
   # remove uhid module loading config
-  sudo rm -f /etc/modules-load.d/60-sunshine.conf
+  sudo rm -f /etc/modules-load.d/60-skylight.conf
 
   # remove service
-  sudo rm -f ~/.config/systemd/user/app-dev.lizardbyte.app.Sunshine.service
+  sudo rm -f ~/.config/systemd/user/app-io.github.staplett.skylight.service
 }
 
 # process arguments
@@ -91,8 +91,8 @@ if [ "x$1" == "xremove" ] || [ "x$1" == "x--remove" ] || [ "x$1" == "x-r" ] ; th
 fi
 
 # create config directory if it doesn't exist
-# https://github.com/LizardByte/Sunshine/issues/324
-mkdir -p ~/.config/sunshine
+# https://github.com/LizardByte/skylight/issues/324
+mkdir -p ~/.config/skylight
 
-# run sunshine
-"$SUNSHINE_BIN_HERE" $@
+# run skylight
+"$SKYLIGHT_BIN_HERE" $@

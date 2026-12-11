@@ -1,5 +1,5 @@
 # Building
-Sunshine binaries are built using [CMake](https://cmake.org) and requires `cmake` > 3.25.
+skylight binaries are built using [CMake](https://cmake.org) and requires `cmake` > 3.25.
 
 ## Building Locally
 
@@ -21,25 +21,25 @@ Boost `1.89.0` or newer can be supplied as a system package. When a compatible s
 downloads the project-locked Boost release through CPM. Static Boost libraries are preferred on every platform by
 default; pass `-DBOOST_USE_STATIC=OFF` to use shared system libraries instead.
 
-Sunshine's build and packaging automation uses packaged static Boost libraries on Arch Linux, Fedora 44 or newer,
+skylight's build and packaging automation uses packaged static Boost libraries on Arch Linux, Fedora 44 or newer,
 Ubuntu 26.04 or newer, macOS with Homebrew, Windows with MSYS2, and FreeBSD. Older supported distributions continue
 to use the CPM fallback because their repositories do not meet the minimum Boost version.
 
-On Linux and FreeBSD, Sunshine and the prebuilt FFmpeg libraries use the system's shared libva core and backends.
-These components share a private display-context ABI and must come from the same libva build. Sunshine also uses
+On Linux and FreeBSD, skylight and the prebuilt FFmpeg libraries use the system's shared libva core and backends.
+These components share a private display-context ABI and must come from the same libva build. skylight also uses
 the system libva headers so its compatibility shims match the installed API. Bundled libva archives and headers
 are excluded from the build. The system provides libdrm, the GPU's VA-API driver, and libva's driver configuration.
 AppImages use the same system libraries at runtime; they do not bundle libva.
 
 #### Prebuilt Web UI
 
-Sunshine releases publish the platform-independent Web UI as the `@lizardbyte/sunshine` package to npm and GitHub
+skylight releases publish the platform-independent Web UI as the `skylight` package to npm and GitHub
 Packages. The package contains the production assets under `build/assets/web`, so downstream packagers can install the
-Web UI without running Node.js or Vite during the native Sunshine build.
+Web UI without running Node.js or Vite during the native skylight build.
 
 #### FreeBSD
 > [!CAUTION]
-> Sunshine support for FreeBSD is experimental and may be incomplete or not work as expected
+> skylight support for FreeBSD is experimental and may be incomplete or not work as expected
 
 ##### Install dependencies
 ```sh
@@ -82,26 +82,26 @@ export CXX=clang++19
 
 #### Linux
 Dependencies vary depending on the distribution. You can reference our
-[linux_build.sh](https://github.com/SunshineStream/Sunshine/blob/master/scripts/linux_build.sh) script for a list of
+[linux_build.sh](https://github.com/StapleTT/skylight/blob/master/scripts/linux_build.sh) script for a list of
 dependencies we use in Debian-based, Fedora-based and Arch-based distributions. Please submit a PR if you would like to extend the
 script to support other distributions.
 
 ##### KMS Capture
-If you are using KMS, patching the Sunshine binary with `setcap` is required. Some post-install scripts handle this. If building
+If you are using KMS, patching the skylight binary with `setcap` is required. Some post-install scripts handle this. If building
 from source and using the binary directly, this will also work:
 
 ```bash
-sudo cp build/sunshine /tmp
-sudo setcap cap_sys_admin,cap_sys_nice+p /tmp/sunshine
-sudo getcap /tmp/sunshine
-sudo mv /tmp/sunshine build/sunshine
+sudo cp build/skylight /tmp
+sudo setcap cap_sys_admin,cap_sys_nice+p /tmp/skylight
+sudo getcap /tmp/skylight
+sudo mv /tmp/skylight build/skylight
 ```
 
 ##### CUDA Toolkit
-When building Sunshine for a system with an NVIDIA GPU, install the CUDA Toolkit before configuring or compiling
-Sunshine. CUDA support is selected at compile time and is used for NVFBC capture and direct GPU-memory NVENC encoding.
+When building skylight for a system with an NVIDIA GPU, install the CUDA Toolkit before configuring or compiling
+skylight. CUDA support is selected at compile time and is used for NVFBC capture and direct GPU-memory NVENC encoding.
 This applies to every source build, including builds made through the AUR or for third-party repositories such as
-Omarchy. Installing the CUDA Toolkit after Sunshine was compiled does not enable CUDA support; Sunshine must be rebuilt.
+Omarchy. Installing the CUDA Toolkit after skylight was compiled does not enable CUDA support; skylight must be rebuilt.
 
 > [!NOTE]
 > Users installing a prebuilt package supplied by LizardByte do not need to install the CUDA Toolkit. This includes the
@@ -222,12 +222,12 @@ fi
 pacman -S "${dependencies[@]}"
 ```
 
-Static Qt is enabled by default on Windows. Sunshine automatically adds the MSYS2 static Qt prefix at
-`${MINGW_PREFIX}/qt6-static` when that package is installed. If an IDE does not inherit `MINGW_PREFIX`, Sunshine
+Static Qt is enabled by default on Windows. skylight automatically adds the MSYS2 static Qt prefix at
+`${MINGW_PREFIX}/qt6-static` when that package is installed. If an IDE does not inherit `MINGW_PREFIX`, skylight
 derives the same prefix from the selected compiler. If static Qt is installed in a custom location, specify it with
 `-DCMAKE_PREFIX_PATH=/path/to/qt6-static`.
 
-To use dynamic Qt instead, configure with `-DSUNSHINE_USE_STATIC_QT=OFF` and ensure the dynamic Qt package is
+To use dynamic Qt instead, configure with `-DSKYLIGHT_USE_STATIC_QT=OFF` and ensure the dynamic Qt package is
 available through the normal toolchain prefix.
 
 To create a WiX installer, you also need to install [.NET](https://dotnet.microsoft.com/download).
@@ -239,8 +239,8 @@ MSYS2 Node.js package is not supported because its shared runtime cannot load th
 Ensure [git](https://git-scm.com) is installed on your system, then clone the repository using the following command:
 
 ```bash
-git clone https://github.com/SunshineStream/Sunshine.git --recurse-submodules
-cd sunshine
+git clone https://github.com/StapleTT/skylight.git --recurse-submodules
+cd skylight
 mkdir build
 ```
 
@@ -253,7 +253,7 @@ ninja -C build
 
 > [!TIP]
 > Available build options can be found in
-> [options.cmake](https://github.com/SunshineStream/Sunshine/blob/master/cmake/prep/options.cmake).
+> [options.cmake](https://github.com/StapleTT/skylight/blob/master/cmake/prep/options.cmake).
 
 ### Package
 

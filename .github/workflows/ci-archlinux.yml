@@ -92,9 +92,9 @@ jobs:
           mkdir -p build
           cd build
           cmake \
-            -DSUNSHINE_CONFIGURE_ONLY=ON \
-            -DSUNSHINE_CONFIGURE_PKGBUILD=ON \
-            -DSUNSHINE_SUB_VERSION="${sub_version}" \
+            -DSKYLIGHT_CONFIGURE_ONLY=ON \
+            -DSKYLIGHT_CONFIGURE_PKGBUILD=ON \
+            -DSKYLIGHT_SUB_VERSION="${sub_version}" \
             ..
 
           # Make sure builder can read from build directory
@@ -106,7 +106,7 @@ jobs:
           # Create pkg directory and move files (as root)
           mkdir -p pkg
           mv build/PKGBUILD pkg/
-          mv build/sunshine.install pkg/
+          mv build/skylight.install pkg/
 
           # Change ownership to builder
           chown -R builder:builder pkg
@@ -117,7 +117,7 @@ jobs:
 
           # create a PKGBUILD archive
           cd ..
-          tar -czf sunshine.pkg.tar.gz -C pkg .
+          tar -czf skylight.pkg.tar.gz -C pkg .
 
       - name: Build PKGBUILD
         env:
@@ -155,15 +155,15 @@ jobs:
 
           # Native packages must install the host rule used by dynamically
           # created libvirtualhid hidraw and input event nodes.
-          test -f /usr/lib/udev/rules.d/60-sunshine.rules
+          test -f /usr/lib/udev/rules.d/60-skylight.rules
           grep -Fq 'IMPORT{parent}="HID_*"' \
-            /usr/lib/udev/rules.d/60-sunshine.rules
+            /usr/lib/udev/rules.d/60-skylight.rules
           grep -Fq 'ENV{HID_PHYS}=="libvirtualhid/uhid/*"' \
-            /usr/lib/udev/rules.d/60-sunshine.rules
-          udevadm verify /usr/lib/udev/rules.d/60-sunshine.rules
+            /usr/lib/udev/rules.d/60-skylight.rules
+          udevadm verify /usr/lib/udev/rules.d/60-skylight.rules
 
           # Remove debug package
-          rm -f sunshine-debug*.pkg.tar.zst
+          rm -f skylight-debug*.pkg.tar.zst
 
           # Remove problem matcher
           echo "::remove-matcher owner=gcc::"
@@ -187,8 +187,8 @@ jobs:
           mkdir -p artifacts
 
           # Copy built packages to artifacts
-          cp pkg/sunshine*.pkg.tar.zst artifacts/
-          cp sunshine.pkg.tar.gz artifacts/
+          cp pkg/skylight*.pkg.tar.zst artifacts/
+          cp skylight.pkg.tar.gz artifacts/
 
           # List artifacts
           ls -la artifacts/

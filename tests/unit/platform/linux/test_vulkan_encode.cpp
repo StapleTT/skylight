@@ -3,7 +3,7 @@
  * @brief Tests for Vulkan encoder frame configuration and quality queries.
  */
 
-#ifdef SUNSHINE_BUILD_VULKAN
+#ifdef SKYLIGHT_BUILD_VULKAN
 
   // test includes
   #include "../../../tests_common.h"
@@ -152,7 +152,7 @@ namespace {
     /**
      * @brief Configure the requested codec and quality preset using fake Vulkan handles.
      * @param codec_case Codec-specific Vulkan structures expected by the fake driver.
-     * @param preset Sunshine quality preset.
+     * @param preset skylight quality preset.
      * @note Buffer data pointers carry typed context addresses without byte-oriented access.
      */
     explicit quality_context_t(const quality_codec_t &codec_case, int preset = 2):
@@ -351,4 +351,4 @@ TEST(VulkanEncodeDeviceTest, ClearsMinimumBitrateOnlyForVbr) {
   }
 }
 
-#endif  // SUNSHINE_BUILD_VULKAN
+#endif  // SKYLIGHT_BUILD_VULKAN

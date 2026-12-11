@@ -110,7 +110,7 @@ namespace platf::sckit {
   };
 
   /**
-   * @brief Callback that converts a sample buffer into a Sunshine image.
+   * @brief Callback that converts a sample buffer into a skylight image.
    *
    * Returns `false` when the sample buffer carried no usable pixel buffer.
    */

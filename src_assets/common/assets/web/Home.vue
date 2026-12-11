@@ -53,6 +53,9 @@
       </div>
     </div>
 
+    <!-- Browser stream -->
+    <BrowserStreamCard></BrowserStreamCard>
+
     <!-- Version -->
     <div class="card my-4">
       <div class="card-body" v-if="version">
@@ -131,8 +134,9 @@
 <script>
   import { marked } from 'marked'
   import Navbar from './Navbar.vue'
+  import BrowserStreamCard from './BrowserStreamCard.vue'
   import ResourceCard from './ResourceCard.vue'
-  import SunshineVersion from './sunshine_version'
+  import skylightVersion from './skylight_version'
   import {
     AlertCircle,
     AlertTriangle,
@@ -154,10 +158,11 @@
     sanitize: false
   });
 
-  console.log("Hello, Sunshine!")
+  console.log("Hello, skylight!")
   export default {
     components: {
       Navbar,
+      BrowserStreamCard,
       ResourceCard,
       AlertCircle,
       AlertTriangle,
@@ -193,7 +198,7 @@
         this.platform = config.platform;
         this.controllerEnabled = config.controller !== "disabled";
         this.gamepadDriver = config.gamepad_driver || '';
-        this.version = new SunshineVersion(null, config.version);
+        this.version = new skylightVersion(null, config.version);
         try {
           const response = await fetch('./api/permissions');
           this.permissions = (await response.json()).permissions || [];
@@ -201,9 +206,9 @@
           console.error('Failed to fetch permission status:', e);
         }
         console.log("Version: ", this.version.version)
-        this.githubVersion = new SunshineVersion(await fetch("https://api.github.com/repos/SunshineStream/Sunshine/releases/latest").then((r) => r.json()), null);
+        this.githubVersion = new skylightVersion(await fetch("https://api.github.com/repos/StapleTT/skylight/releases/latest").then((r) => r.json()), null);
         console.log("GitHub Version: ", this.githubVersion.version)
-        this.preReleaseVersion = new SunshineVersion((await fetch("https://api.github.com/repos/SunshineStream/Sunshine/releases").then((r) => r.json())).find(release => release.prerelease), null);
+        this.preReleaseVersion = new skylightVersion((await fetch("https://api.github.com/repos/StapleTT/skylight/releases").then((r) => r.json())).find(release => release.prerelease), null);
         console.log("Pre-Release Version: ", this.preReleaseVersion.version)
 
         // Read the broker version on both platforms to identify development builds.

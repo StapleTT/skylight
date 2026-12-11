@@ -159,8 +159,8 @@ TEST(ProcessTest, PrepLaunchErrorsAbortDesktopLaunch) {
   proc::ctx_t app {};
   app.id = "42";
   app.name = "Desktop";
-  app.working_dir = SUNSHINE_SOURCE_DIR;
-  app.prep_cmds.emplace_back("sunshine-nonexistent-prep-command", "", false);
+  app.working_dir = SKYLIGHT_SOURCE_DIR;
+  app.prep_cmds.emplace_back("skylight-nonexistent-prep-command", "", false);
   boost::process::v1::environment env = boost::this_process::environment();
   proc::proc_t process(std::move(env), {std::move(app)});
   const auto cleanup = util::fail_guard([&process]() {
@@ -174,7 +174,7 @@ TEST(ProcessTest, PrepLaunchErrorsAbortDesktopLaunch) {
 #ifdef _WIN32
 TEST(ProcessTest, ExpandsEnvironmentNamesWithoutChangingTheirCase) {
   auto env = boost::this_process::environment();
-  const std::string key = "SUNSHINE_RANGE_SEARCH_REGRESSION";
+  const std::string key = "SKYLIGHT_RANGE_SEARCH_REGRESSION";
   const auto original = env.find(key);
   const std::optional<std::string> saved = original == env.end() ? std::nullopt : std::optional {original->to_string()};
   const auto restore = util::fail_guard([&env, &key, &saved]() {
@@ -186,8 +186,8 @@ TEST(ProcessTest, ExpandsEnvironmentNamesWithoutChangingTheirCase) {
   });
   env[key] = "case-preserved";
 
-  EXPECT_EQ(proc::parse_env_val(env, "before-$(sunshine_range_search_regression)-after"), "before-case-preserved-after");
-  EXPECT_EQ(proc::parse_env_val(env, "$(SUNSHINE_RANGE_SEARCH_REGRESSION)"), "case-preserved");
+  EXPECT_EQ(proc::parse_env_val(env, "before-$(skylight_range_search_regression)-after"), "before-case-preserved-after");
+  EXPECT_EQ(proc::parse_env_val(env, "$(SKYLIGHT_RANGE_SEARCH_REGRESSION)"), "case-preserved");
 }
 #endif
 
@@ -220,26 +220,26 @@ TEST(ProcessTest, UnavailableLocaleDoesNotAbortCommandLookup) {
 }
 
 TEST(ProcessTest, ResolvesRelativeCommandsFromTheChildPath) {
-  const auto bin_dir = fs::temp_directory_path() / "sunshine_find_working_directory_test";  // NOSONAR(cpp:S5443): safe for tests
+  const auto bin_dir = fs::temp_directory_path() / "skylight_find_working_directory_test";  // NOSONAR(cpp:S5443): safe for tests
   fs::create_directories(bin_dir);
   const auto cleanup = util::fail_guard([&bin_dir]() {
     std::error_code ec;
     fs::remove_all(bin_dir, ec);
   });
-  const auto executable = bin_dir / "sunshine-path-probe";
+  const auto executable = bin_dir / "skylight-path-probe";
   std::ofstream(executable) << "#!/bin/sh\n";
   fs::permissions(executable, fs::perms::owner_all);
 
   boost::process::v1::environment env;
   env["PATH"] = bin_dir.string();
 
-  EXPECT_EQ(proc::find_working_directory("sunshine-path-probe --flag", env), boost::filesystem::path(bin_dir.string()));
-  EXPECT_TRUE(proc::find_working_directory("sunshine-missing-probe", env).empty());
+  EXPECT_EQ(proc::find_working_directory("skylight-path-probe --flag", env), boost::filesystem::path(bin_dir.string()));
+  EXPECT_TRUE(proc::find_working_directory("skylight-missing-probe", env).empty());
 }
 #endif
 
 TEST(ProcessTest, PrepareCommand) {
-#ifdef SUNSHINE_BUILD_FLATPAK
+#ifdef SKYLIGHT_BUILD_FLATPAK
   EXPECT_EQ(proc::prepare_command("steam"), "flatpak-spawn --host steam");
   EXPECT_EQ(proc::prepare_command("flatpak-spawn --host steam"), "flatpak-spawn --host steam");
   EXPECT_EQ(proc::prepare_command("  flatpak-spawn --host steam  "), "flatpak-spawn --host steam");
@@ -259,7 +259,7 @@ protected:
   void SetUp() override {
     BaseTest::SetUp();
     // Create test directory
-    test_dir = fs::temp_directory_path() / "sunshine_process_png_test";  // NOSONAR(cpp:S5443): safe for tests
+    test_dir = fs::temp_directory_path() / "skylight_process_png_test";  // NOSONAR(cpp:S5443): safe for tests
     fs::create_directories(test_dir);
   }
 
@@ -362,13 +362,13 @@ TEST_F(ProcessPNGTest, CheckValidPNG_NonExistentFile) {
 }
 
 TEST_F(ProcessPNGTest, CheckValidPNG_RealFile) {
-  // Test with the actual sunshine.png from the project root
+  // Test with the actual skylight.png from the project root
 
   // Only run this test if the file exists
-  if (const fs::path sunshine_png = fs::path(SUNSHINE_SOURCE_DIR) / "sunshine.png"; fs::exists(sunshine_png)) {
-    EXPECT_TRUE(proc::check_valid_png(sunshine_png));
+  if (const fs::path skylight_png = fs::path(SKYLIGHT_SOURCE_DIR) / "skylight.png"; fs::exists(skylight_png)) {
+    EXPECT_TRUE(proc::check_valid_png(skylight_png));
   } else {
-    GTEST_SKIP() << "sunshine.png not found in project root";
+    GTEST_SKIP() << "skylight.png not found in project root";
   }
 }
 
@@ -510,7 +510,7 @@ TEST_F(ProcessPNGTest, ValidateAppImagePath_ValidPNG) {
 TEST_F(ProcessPNGTest, ValidateAppImagePath_OldSteamDefault) {
   // Test the special case for old steam image path
   const std::string result = proc::validate_app_image_path("./assets/steam.png");
-  EXPECT_EQ(result, SUNSHINE_ASSETS_DIR "/steam.png");
+  EXPECT_EQ(result, SKYLIGHT_ASSETS_DIR "/steam.png");
 }
 
 /**
@@ -520,7 +520,7 @@ class ProcessRefreshTest: public BaseTest {  // NOSONAR(cpp:S3656): protected me
 protected:
   void SetUp() override {
     BaseTest::SetUp();
-    test_dir = fs::temp_directory_path() / "sunshine_process_refresh_test";  // NOSONAR(cpp:S5443): safe for tests
+    test_dir = fs::temp_directory_path() / "skylight_process_refresh_test";  // NOSONAR(cpp:S5443): safe for tests
     fs::create_directories(test_dir);
   }
 
@@ -666,11 +666,11 @@ TEST_F(ProcessUpdateTest, UpdateAppsAndEnv_PreservesSessionEnvironment) {
   proc::proc.update_apps_and_env(buildNewSource());
 
   const auto &active_env = proc::proc.get_env();
-  EXPECT_TRUE(active_env.count("SUNSHINE_APP_NAME") > 0)
-    << "SUNSHINE_APP_NAME was wiped from the environment during update_apps_and_env";
+  EXPECT_TRUE(active_env.count("SKYLIGHT_APP_NAME") > 0)
+    << "SKYLIGHT_APP_NAME was wiped from the environment during update_apps_and_env";
 
-  if (active_env.count("SUNSHINE_APP_NAME") > 0) {
-    EXPECT_EQ(active_env.at("SUNSHINE_APP_NAME").to_string(), "Desktop");
+  if (active_env.count("SKYLIGHT_APP_NAME") > 0) {
+    EXPECT_EQ(active_env.at("SKYLIGHT_APP_NAME").to_string(), "Desktop");
   }
 }
 

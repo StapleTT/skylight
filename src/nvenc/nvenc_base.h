@@ -63,7 +63,7 @@ namespace NVENC_NAMESPACE {
     bool create_encoder(
       const ::nvenc::nvenc_config &config,
       const video::config_t &client_config,
-      const video::sunshine_colorspace_t &colorspace,
+      const video::skylight_colorspace_t &colorspace,
       platf::pix_fmt_e buffer_format
     ) override;
 

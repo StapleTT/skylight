@@ -106,10 +106,10 @@ namespace audio {
    *
    * @param samples Queue of captured PCM sample buffers to encode.
    * @param config Audio stream settings negotiated with the client.
+   * @param packets Queue that receives the encoded packets.
    * @param channel_data Stream session carried with each encoded packet.
    */
-  void encodeThread(sample_queue_t samples, config_t config, stream::session_t *channel_data) {
-    auto packets = mail::man->queue<packet_t>(mail::audio_packets, max_queued_packets);
+  void encodeThread(sample_queue_t samples, config_t config, safe::mail_raw_t::queue_t<packet_t> packets, stream::session_t *channel_data) {
     auto stream = stream_configs[map_stream(config.channels, config.flags[config_t::HIGH_QUALITY])];
     if (config.flags[config_t::CUSTOM_SURROUND_PARAMS]) {
       apply_surround_params(stream, config.customStreamParams);
@@ -157,6 +157,10 @@ namespace audio {
         BOOST_LOG(warning) << *report;
       }
     }
+  }
+
+  safe::mail_raw_t::queue_t<packet_t> packet_queue(const safe::mail_t &mail, const stream::session_t *channel_data) {
+    return channel_data ? mail::man->queue<packet_t>(mail::audio_packets, max_queued_packets) : mail->queue<packet_t>(mail::audio_packets, max_queued_packets);
   }
 
   /**
@@ -242,7 +246,7 @@ namespace audio {
     platf::adjust_thread_priority(platf::thread_priority_e::critical);
 
     auto samples = std::make_shared<sample_queue_t::element_type>(max_queued_packets);
-    std::jthread thread {encodeThread, samples, config, channel_data};
+    std::jthread thread {encodeThread, samples, config, packet_queue(mail, channel_data), channel_data};
 
     auto fg = util::fail_guard([&samples, &thread, &shutdown_event]() {
       samples->stop();

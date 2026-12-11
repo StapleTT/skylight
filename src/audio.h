@@ -95,8 +95,8 @@ namespace audio {
 
     std::unique_ptr<platf::audio_control_t> control;  ///< Platform audio-control implementation.
 
-    bool restore_sink;  ///< Whether Sunshine should restore the original sink when capture ends.
-    platf::sink_t sink;  ///< Original sink captured before Sunshine switched devices.
+    bool restore_sink;  ///< Whether skylight should restore the original sink when capture ends.
+    platf::sink_t sink;  ///< Original sink captured before skylight switched devices.
   };
 
   /**
@@ -135,11 +135,23 @@ namespace audio {
   std::optional<std::string> lost_audio_report(double lost_ms, std::string_view cause, std::chrono::steady_clock::time_point now, std::chrono::steady_clock::time_point &last_report, double &pending_ms, std::chrono::steady_clock::duration interval = std::chrono::seconds(10));
 
   /**
+   * @brief Select the queue that receives a session's encoded audio packets.
+   *
+   * GameStream sessions share the broadcast sender's queue. Sessions without a GameStream channel, such as
+   * browser streams, read their packets from their own mailbox.
+   *
+   * @param mail Session mail bus.
+   * @param channel_data GameStream session carried with each packet, or null for a browser stream.
+   * @return Queue that encoded packets for this session are raised on.
+   */
+  safe::mail_raw_t::queue_t<packet_t> packet_queue(const safe::mail_t &mail, const stream::session_t *channel_data);
+
+  /**
    * @brief Capture, encode, and publish audio packets for a stream.
    *
    * @param mail Mailbox used to publish encoded audio packets.
    * @param config Audio capture and encoder settings.
-   * @param channel_data Stream session that receives the encoded packets.
+   * @param channel_data Stream session that receives the encoded packets, or null to queue packets on `mail`.
    */
   void capture(safe::mail_t mail, config_t config, stream::session_t *channel_data);
 

@@ -88,7 +88,7 @@ namespace platf {
     constexpr auto SCKIT_FRAME_POLL_INTERVAL = std::chrono::nanoseconds {std::chrono::seconds {1}} / 60;
 
     /**
-     * @brief Wrap a captured sample buffer into a Sunshine image.
+     * @brief Wrap a captured sample buffer into a skylight image.
      *
      * @param sample_buffer Sample buffer received from the capture backend.
      * @param img Image object to populate.
@@ -327,7 +327,7 @@ namespace platf {
     /**
      * @brief Create AVCodec encode device.
      *
-     * @param pix_fmt Sunshine pixel format to convert or allocate for.
+     * @param pix_fmt skylight pixel format to convert or allocate for.
      * @return Constructed AVCodec encode device object.
      */
     std::unique_ptr<avcodec_encode_device_t> make_avcodec_encode_device(pix_fmt_e pix_fmt) override {
@@ -390,7 +390,7 @@ namespace platf {
     /**
      * @brief Create a native VideoToolbox encode device.
      *
-     * @param pix_fmt Sunshine pixel format to convert or allocate for.
+     * @param pix_fmt skylight pixel format to convert or allocate for.
      * @return Constructed VideoToolbox encode device object.
      */
     std::unique_ptr<vt_encode_device_t> make_vt_encode_device(pix_fmt_e pix_fmt) override {
@@ -447,7 +447,7 @@ namespace platf {
     /**
      * @brief Create AVCodec encode device.
      *
-     * @param pix_fmt Sunshine pixel format to convert or allocate for.
+     * @param pix_fmt skylight pixel format to convert or allocate for.
      * @return Constructed AVCodec encode device object.
      */
     std::unique_ptr<avcodec_encode_device_t> make_avcodec_encode_device(pix_fmt_e pix_fmt) override {
@@ -464,7 +464,7 @@ namespace platf {
     /**
      * @brief Create a native VideoToolbox encode device.
      *
-     * @param pix_fmt Sunshine pixel format to convert or allocate for.
+     * @param pix_fmt skylight pixel format to convert or allocate for.
      * @return Constructed VideoToolbox encode device object.
      */
     std::unique_ptr<vt_encode_device_t> make_vt_encode_device(pix_fmt_e pix_fmt) override {
@@ -509,7 +509,7 @@ namespace platf {
       BOOST_LOG(debug) << "Display wake attempt did not expose the requested display ["sv << display_name << ']';
     }
 
-    auto display_power_guard = display_device::keep_display_awake("Sunshine display capture");
+    auto display_power_guard = display_device::keep_display_awake("skylight display capture");
     if (display_power_guard) {
       BOOST_LOG(debug) << "Keeping display awake for capture"sv;
     } else {

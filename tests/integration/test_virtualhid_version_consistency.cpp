@@ -32,7 +32,7 @@ TEST(VirtualHidVersionConsistencyTest, DocumentationMatchesConfiguredMinimum) {
   );
 
   for (const auto path : virtualhid_version_documents) {
-    const auto path_string = std::format("{}/{}", SUNSHINE_TEST_BIN_DIR, path);
+    const auto path_string = std::format("{}/{}", SKYLIGHT_TEST_BIN_DIR, path);
     const auto content = file_handler::read_file(path_string.c_str());
     ASSERT_FALSE(content.empty()) << "Unable to read " << path;
     EXPECT_NE(content.find(expected_text), std::string::npos)

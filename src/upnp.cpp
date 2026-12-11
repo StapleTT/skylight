@@ -32,7 +32,7 @@ namespace upnp {
   struct mapping_t {
     struct {
       std::string wan;  ///< External gateway port exposed by the mapping.
-      std::string lan;  ///< Internal Sunshine port targeted by the mapping.
+      std::string lan;  ///< Internal skylight port targeted by the mapping.
       std::string proto;  ///< Transport protocol used by the mapping.
     } port;  ///< WAN/LAN/protocol tuple for the mapped port.
 
@@ -103,17 +103,17 @@ namespace upnp {
       auto wm_http = std::to_string(net::map_port(confighttp::PORT_HTTPS));
 
       mappings.assign({
-        {{rtsp, rtsp, "TCP"s}, "Sunshine - RTSP"s},
-        {{video, video, "UDP"s}, "Sunshine - Video"s},
-        {{audio, audio, "UDP"s}, "Sunshine - Audio"s},
-        {{control, control, "UDP"s}, "Sunshine - Control"s},
-        {{gs_http, gs_http, "TCP"s}, "Sunshine - Client HTTP"s},
-        {{gs_https, gs_https, "TCP"s}, "Sunshine - Client HTTPS"s},
+        {{rtsp, rtsp, "TCP"s}, "skylight - RTSP"s},
+        {{video, video, "UDP"s}, "skylight - Video"s},
+        {{audio, audio, "UDP"s}, "skylight - Audio"s},
+        {{control, control, "UDP"s}, "skylight - Control"s},
+        {{gs_http, gs_http, "TCP"s}, "skylight - Client HTTP"s},
+        {{gs_https, gs_https, "TCP"s}, "skylight - Client HTTPS"s},
       });
 
       // Only map port for the Web Manager if it is configured to accept connection from WAN
       if (net::from_enum_string(config::nvhttp.origin_web_ui_allowed) > net::LAN) {
-        mappings.emplace_back(mapping_t {{wm_http, wm_http, "TCP"s}, "Sunshine - Web UI"s});
+        mappings.emplace_back(mapping_t {{wm_http, wm_http, "TCP"s}, "skylight - Web UI"s});
       }
 
       // Start the mapping thread
@@ -337,7 +337,7 @@ namespace upnp {
       bool mapped = false;
       IGDdatas data;
       urls_t mapped_urls;
-      auto address_family = net::get_effective_address_family(net::af_from_enum_string(config::sunshine.address_family));
+      auto address_family = net::get_effective_address_family(net::af_from_enum_string(config::skylight.address_family));
 
       // Refresh UPnP rules every few minutes. They can be lost if the router reboots,
       // WAN IP address changes, or various other conditions.
@@ -395,7 +395,7 @@ namespace upnp {
       }
     }
 
-    std::vector<mapping_t> mappings;  ///< Port mappings Sunshine should keep registered with the gateway.
+    std::vector<mapping_t> mappings;  ///< Port mappings skylight should keep registered with the gateway.
     std::jthread upnp_thread;  ///< Worker thread that refreshes mappings until shutdown.
   };
 
@@ -403,7 +403,7 @@ namespace upnp {
    * @brief Start UPnP port mapping and return its shutdown guard.
    */
   std::unique_ptr<platf::deinit_t> start() {
-    if (!config::sunshine.flags[config::flag::UPNP]) {
+    if (!config::skylight.flags[config::flag::UPNP]) {
       return nullptr;
     }
 

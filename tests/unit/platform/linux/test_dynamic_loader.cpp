@@ -17,7 +17,7 @@
   #include "src/platform/linux/misc.h"
 
 TEST(DynamicLibraryTest, FallsBackToAnAvailableLibraryAndLoadsCallableSymbols) {
-  auto *library = dyn::handle({"libsunshine-does-not-exist.so", "libc.so.6"});
+  auto *library = dyn::handle({"libskylight-does-not-exist.so", "libc.so.6"});
   ASSERT_NE(library, nullptr);
   auto close_library = util::fail_guard([library] {
     dlclose(library);
@@ -36,13 +36,13 @@ TEST(DynamicLibraryTest, MissingOptionalSymbolDoesNotFailLoading) {
     dlclose(library);
   });
   dyn::apiproc symbol = nullptr;
-  EXPECT_EQ(dyn::load(library, {{&symbol, "sunshine_missing_symbol"}}, false), 0);
+  EXPECT_EQ(dyn::load(library, {{&symbol, "skylight_missing_symbol"}}, false), 0);
   EXPECT_EQ(symbol, nullptr);
-  EXPECT_EQ(dyn::load(library, {{&symbol, "sunshine_missing_symbol"}}, true), -1);
+  EXPECT_EQ(dyn::load(library, {{&symbol, "skylight_missing_symbol"}}, true), -1);
 }
 
 TEST(DynamicLibraryTest, MissingLibraryReturnsNull) {
-  EXPECT_EQ(dyn::handle({"libsunshine-does-not-exist.so", "libsunshine-also-does-not-exist.so"}), nullptr);
+  EXPECT_EQ(dyn::handle({"libskylight-does-not-exist.so", "libskylight-also-does-not-exist.so"}), nullptr);
 }
 
 #endif

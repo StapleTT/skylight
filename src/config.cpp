@@ -1,6 +1,6 @@
 /**
  * @file src/config.cpp
- * @brief Definitions for the configuration of Sunshine.
+ * @brief Definitions for the configuration of skylight.
  */
 // standard includes
 #include <algorithm>
@@ -50,7 +50,7 @@
   #include <ffnvcodec/nvEncodeAPI.h>
 #endif
 
-#if defined(SUNSHINE_BUILD_VAAPI) && !defined(DOXYGEN)
+#if defined(SKYLIGHT_BUILD_VAAPI) && !defined(DOXYGEN)
   // For VAAPI rate control types
   #include <va/va.h>
 #endif
@@ -58,7 +58,7 @@
 namespace fs = std::filesystem;
 using namespace std::literals;
 
-constexpr auto CA_DIR = "credentials";  ///< Subdirectory under app data that stores Sunshine credentials.
+constexpr auto CA_DIR = "credentials";  ///< Subdirectory under app data that stores skylight credentials.
 const std::string PRIVATE_KEY_FILE = std::string(CA_DIR) + "/cakey.pem";  ///< Relative path to the persisted private key PEM file.
 const std::string CERTIFICATE_FILE = std::string(CA_DIR) + "/cacert.pem";  ///< Relative path to the persisted certificate PEM file.
 const std::string APPS_JSON_PATH = platf::appdata().string() + "/apps.json";  ///< Default path to the applications JSON file.
@@ -421,7 +421,7 @@ namespace config {
   }  // namespace qsv
 
   namespace vaapi {
-#if !defined(SUNSHINE_BUILD_VAAPI) || defined(DOXYGEN)
+#if !defined(SKYLIGHT_BUILD_VAAPI) || defined(DOXYGEN)
     constexpr int VA_RC_CBR = 0x00000002;  ///< CBR rate control
     constexpr int VA_RC_VBR = 0x00000004;  ///< VBR rate control
     constexpr int VA_RC_CQP = 0x00000010;  ///< CQP rate control
@@ -729,7 +729,7 @@ namespace config {
     {},  // nv
     true,  // nv_realtime_hags
     true,  // nv_opengl_vulkan_on_dxgi
-    true,  // nv_sunshine_high_power_mode
+    true,  // nv_skylight_high_power_mode
     {},  // nv_legacy
 
     {
@@ -833,8 +833,8 @@ namespace config {
     PRIVATE_KEY_FILE,
     CERTIFICATE_FILE,
 
-    platf::get_host_name(),  // sunshine_name,
-    "sunshine_state.json"s,  // file_state
+    platf::get_host_name(),  // skylight_name,
+    "skylight_state.json"s,  // file_state
     {},  // external_ip
   };
 
@@ -865,12 +865,14 @@ namespace config {
     true,  // always send scancodes
     true,  // high resolution scrolling
     true,  // native pen/touch support
+
+    R"(^(steam_app_\d+|gamescope)$)",  // browser_relative_class
   };
 
   /**
-   * @brief Default top-level Sunshine configuration values used before file and CLI overrides.
+   * @brief Default top-level skylight configuration values used before file and CLI overrides.
    */
-  sunshine_t sunshine {
+  skylight_t skylight {
     "en",  // locale
     2,  // min_log_level
     0,  // flags
@@ -878,12 +880,12 @@ namespace config {
     {},  // Username
     {},  // Password
     {},  // Password Salt
-    platf::appdata().string() + "/sunshine.conf",  // config file
+    platf::appdata().string() + "/skylight.conf",  // config file
     {},  // cmd args
     47989,  // Base port number
     "ipv4",  // Address family
     {},  // Bind address
-    platf::appdata().string() + "/sunshine.log",  // log file
+    platf::appdata().string() + "/skylight.log",  // log file
     false,  // notify_pre_releases
     true,  // system_tray
     {},  // prep commands
@@ -1015,7 +1017,7 @@ namespace config {
   }
 
   /**
-   * @brief Parse Sunshine configuration text into key-value entries.
+   * @brief Parse skylight configuration text into key-value entries.
    */
   config_map_t parse_config(const std::string_view &file_content) {
     config_map_t vars;
@@ -1042,7 +1044,7 @@ namespace config {
   }
 
   bool persist_config_option_if_missing(const std::string_view name, const std::string_view value) {
-    auto file_content = file_handler::read_file(sunshine.config_file.c_str());
+    auto file_content = file_handler::read_file(skylight.config_file.c_str());
     if (parse_config(file_content).contains(std::string {name})) {
       return false;
     }
@@ -1051,7 +1053,7 @@ namespace config {
       file_content += '\n';
     }
     file_content += std::format("{} = {}\n", name, value);
-    if (file_handler::write_file(sunshine.config_file.c_str(), file_content) != 0) {
+    if (file_handler::write_file(skylight.config_file.c_str(), file_content) != 0) {
       BOOST_LOG(warning) << "Failed to persist automatically selected config option '"sv << name << "'"sv;
       return false;
     }
@@ -1481,7 +1483,7 @@ namespace config {
     }
 
     // The framerate list must be cleared before adding values from the file configuration.
-    // If the list is not cleared, then the specified parameters do not affect the behavior of the sunshine server.
+    // If the list is not cleared, then the specified parameters do not affect the behavior of the skylight server.
     // That is, if you set only 30 fps in the configuration file, it will not work because by default, during initialization the list includes 10, 30, 60, 90 and 120 fps.
     destination.clear();
     for (auto &el : list) {
@@ -1531,7 +1533,7 @@ namespace config {
   }
 
   /**
-   * @brief Apply single-character command-line flags to the global Sunshine flags bitset.
+   * @brief Apply single-character command-line flags to the global skylight flags bitset.
    *
    * @param line Configuration line being parsed.
    * @return 0 when all flags are recognized; -1 when at least one flag is unknown.
@@ -1541,16 +1543,16 @@ namespace config {
     while (*line != '\0') {
       switch (*line) {
         case '0':
-          config::sunshine.flags[config::flag::PIN_STDIN].flip();
+          config::skylight.flags[config::flag::PIN_STDIN].flip();
           break;
         case '1':
-          config::sunshine.flags[config::flag::FRESH_STATE].flip();
+          config::skylight.flags[config::flag::FRESH_STATE].flip();
           break;
         case '2':
-          config::sunshine.flags[config::flag::FORCE_VIDEO_HEADER_REPLACE].flip();
+          config::skylight.flags[config::flag::FORCE_VIDEO_HEADER_REPLACE].flip();
           break;
         case 'p':
-          config::sunshine.flags[config::flag::UPNP].flip();
+          config::skylight.flags[config::flag::UPNP].flip();
           break;
         default:
           BOOST_LOG(warning) << "config: Unrecognized flag: ["sv << *line << ']' << std::endl;
@@ -1687,7 +1689,7 @@ namespace config {
     generic_f(vars, "nvenc_split_encode", video.nv.split_frame_encoding, nv::split_encode_from_view);
     bool_f(vars, "nvenc_realtime_hags", video.nv_realtime_hags);
     bool_f(vars, "nvenc_opengl_vulkan_on_dxgi", video.nv_opengl_vulkan_on_dxgi);
-    bool_f(vars, "nvenc_latency_over_power", video.nv_sunshine_high_power_mode);
+    bool_f(vars, "nvenc_latency_over_power", video.nv_skylight_high_power_mode);
 
 #if !defined(__ANDROID__) && !defined(__APPLE__)
     video.nv_legacy.preset = nv::ffmpeg_preset_from_quality(video.nv.quality_preset);
@@ -1799,16 +1801,16 @@ namespace config {
 
     path_f(vars, "pkey", nvhttp.pkey);
     path_f(vars, "cert", nvhttp.cert);
-    string_f(vars, "sunshine_name", nvhttp.sunshine_name);
-    path_f(vars, "log_path", config::sunshine.log_file);
+    string_f(vars, "skylight_name", nvhttp.skylight_name);
+    path_f(vars, "log_path", config::skylight.log_file);
     path_f(vars, "file_state", nvhttp.file_state);
 
     // Must be run after "file_state"
-    config::sunshine.credentials_file = config::nvhttp.file_state;
-    path_f(vars, "credentials_file", config::sunshine.credentials_file);
+    config::skylight.credentials_file = config::nvhttp.file_state;
+    path_f(vars, "credentials_file", config::skylight.credentials_file);
 
     string_f(vars, "external_ip", nvhttp.external_ip);
-    list_prep_cmd_f(vars, "global_prep_cmd", config::sunshine.prep_cmds);
+    list_prep_cmd_f(vars, "global_prep_cmd", config::skylight.prep_cmds);
 
     string_f(vars, "audio_sink", audio.sink);
     string_f(vars, "virtual_sink", audio.virtual_sink);
@@ -1823,7 +1825,7 @@ namespace config {
     string_list_f(vars, "csrf_allowed_origins", user_csrf_origins);
 
     // Start with default localhost variants
-    sunshine.csrf_allowed_origins = {
+    skylight.csrf_allowed_origins = {
       "https://localhost",
       "https://127.0.0.1",
       "https://[::1]"
@@ -1833,7 +1835,7 @@ namespace config {
     bool csrf_invalid_config = false;
     for (const auto &origin : user_csrf_origins) {
       if (origin.size() > 8 && origin.starts_with("https://")) {
-        sunshine.csrf_allowed_origins.push_back(origin);
+        skylight.csrf_allowed_origins.push_back(origin);
       } else {
         csrf_invalid_config = true;
         BOOST_LOG(warning) << "Invalid 'csrf_allowed_origins' entry rejected: "sv << origin;
@@ -1858,7 +1860,7 @@ namespace config {
 #ifndef __ANDROID__
     // TODO: Android can possibly support this
     if (!fs::exists(stream.file_apps.c_str())) {
-      fs::copy_file(SUNSHINE_ASSETS_DIR "/apps.json", stream.file_apps);
+      fs::copy_file(SKYLIGHT_ASSETS_DIR "/apps.json", stream.file_apps);
       fs::permissions(
         stream.file_apps,
         fs::perms::owner_read | fs::perms::owner_write,
@@ -1926,32 +1928,33 @@ namespace config {
 
     bool_f(vars, "high_resolution_scrolling", input.high_resolution_scrolling);
     bool_f(vars, "native_pen_touch", input.native_pen_touch);
+    string_f(vars, "browser_relative_class", input.browser_relative_class);
 
-    bool_f(vars, "notify_pre_releases", sunshine.notify_pre_releases);
-    bool_f(vars, "system_tray", sunshine.system_tray);
+    bool_f(vars, "notify_pre_releases", skylight.notify_pre_releases);
+    bool_f(vars, "system_tray", skylight.system_tray);
 
-    int port = sunshine.port;
+    int port = skylight.port;
     int_between_f(vars, "port"s, port, {1024 + nvhttp::PORT_HTTPS, 65535 - rtsp_stream::RTSP_SETUP_PORT});
-    sunshine.port = (std::uint16_t) port;
+    skylight.port = (std::uint16_t) port;
 
     // Now that we have the port, add web UI port-specific origins to CSRF allowed list
     // Web UI runs on port + 1 (PORT_HTTPS offset is 1 for confighttp)
-    const unsigned short web_ui_port = sunshine.port + 1;
-    sunshine.csrf_allowed_origins.push_back(std::format("https://localhost:{}", web_ui_port));
-    sunshine.csrf_allowed_origins.push_back(std::format("https://127.0.0.1:{}", web_ui_port));
-    sunshine.csrf_allowed_origins.push_back(std::format("https://[::1]:{}", web_ui_port));
+    const unsigned short web_ui_port = skylight.port + 1;
+    skylight.csrf_allowed_origins.push_back(std::format("https://localhost:{}", web_ui_port));
+    skylight.csrf_allowed_origins.push_back(std::format("https://127.0.0.1:{}", web_ui_port));
+    skylight.csrf_allowed_origins.push_back(std::format("https://[::1]:{}", web_ui_port));
 
-    string_restricted_f(vars, "address_family", sunshine.address_family, {"ipv4"sv, "both"sv});
-    string_f(vars, "bind_address", sunshine.bind_address);
+    string_restricted_f(vars, "address_family", skylight.address_family, {"ipv4"sv, "both"sv});
+    string_f(vars, "bind_address", skylight.bind_address);
 
     bool upnp = false;
     bool_f(vars, "upnp"s, upnp);
 
     if (upnp) {
-      config::sunshine.flags[config::flag::UPNP].flip();
+      config::skylight.flags[config::flag::UPNP].flip();
     }
 
-    string_restricted_f(vars, "locale", config::sunshine.locale, {
+    string_restricted_f(vars, "locale", config::skylight.locale, {
                                                                    "bg"sv,  // Bulgarian
                                                                    "cs"sv,  // Czech
                                                                    "de"sv,  // German
@@ -1981,24 +1984,24 @@ namespace config {
 
     if (!log_level_string.empty()) {
       if (log_level_string == "verbose"sv) {
-        sunshine.min_log_level = 0;
+        skylight.min_log_level = 0;
       } else if (log_level_string == "debug"sv) {
-        sunshine.min_log_level = 1;
+        skylight.min_log_level = 1;
       } else if (log_level_string == "info"sv) {
-        sunshine.min_log_level = 2;
+        skylight.min_log_level = 2;
       } else if (log_level_string == "warning"sv) {
-        sunshine.min_log_level = 3;
+        skylight.min_log_level = 3;
       } else if (log_level_string == "error"sv) {
-        sunshine.min_log_level = 4;
+        skylight.min_log_level = 4;
       } else if (log_level_string == "fatal"sv) {
-        sunshine.min_log_level = 5;
+        skylight.min_log_level = 5;
       } else if (log_level_string == "none"sv) {
-        sunshine.min_log_level = 6;
+        skylight.min_log_level = 6;
       } else {
         // accept digit directly
         auto val = log_level_string[0];
         if (val >= '0' && val < '7') {
-          sunshine.min_log_level = val - '0';
+          skylight.min_log_level = val - '0';
         }
       }
     }
@@ -2010,14 +2013,14 @@ namespace config {
       vars.erase(it);
     }
 
-    if (sunshine.min_log_level <= 3) {
+    if (skylight.min_log_level <= 3) {
       for (auto &[var, _] : vars) {
         std::cout << "Warning: Unrecognized configurable option ["sv << var << ']' << std::endl;
       }
     }
   }
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   /**
    * @brief Parse and apply serialized configuration text for unit tests.
    *
@@ -2054,9 +2057,9 @@ namespace config {
 #endif
       else if (*line == '-') {
         if (*(line + 1) == '-') {
-          sunshine.cmd.name = line + 2;
-          sunshine.cmd.argc = argc - x - 1;
-          sunshine.cmd.argv = argv + x + 1;
+          skylight.cmd.name = line + 2;
+          skylight.cmd.argc = argc - x - 1;
+          skylight.cmd.argv = argv + x + 1;
 
           break;
         }
@@ -2069,7 +2072,7 @@ namespace config {
 
         auto pos = std::find(line, line_end, '=');
         if (pos == line_end) {
-          sunshine.config_file = line;
+          skylight.config_file = line;
         } else {
           TUPLE_EL(var, 1, parse_option(line, line_end));
           if (!var) {
@@ -2095,12 +2098,12 @@ namespace config {
       file_handler::make_directory(platf::appdata().string());
 
       // Create empty config file if it does not exist
-      if (!fs::exists(sunshine.config_file)) {
-        std::ofstream {sunshine.config_file};
+      if (!fs::exists(skylight.config_file)) {
+        std::ofstream {skylight.config_file};
       }
 
       // Read config file
-      auto vars = parse_config(file_handler::read_file(sunshine.config_file.c_str()));
+      auto vars = parse_config(file_handler::read_file(skylight.config_file.c_str()));
 
       for (auto &[name, value] : cmd_vars) {
         vars.insert_or_assign(name, std::move(value));
@@ -2123,7 +2126,7 @@ namespace config {
     // so that service instance will do the work instead.
 
     if (!config_loaded && !shortcut_launch) {
-      BOOST_LOG(fatal) << "To relaunch Sunshine successfully, use the shortcut in the Start Menu. Do not run Sunshine.exe manually."sv;
+      BOOST_LOG(fatal) << "To relaunch skylight successfully, use the shortcut in the Start Menu. Do not run skylight.exe manually."sv;
       std::this_thread::sleep_for(10s);
 #else
     if (!config_loaded) {
@@ -2140,7 +2143,7 @@ namespace config {
       // This is a relaunch as admin to start the service
       service_ctrl::start_service();
 
-      // Always return 1 to ensure Sunshine doesn't start normally
+      // Always return 1 to ensure skylight doesn't start normally
       return 1;
     }
     if (shortcut_launch) {
@@ -2170,7 +2173,7 @@ namespace config {
         service_ctrl::wait_for_ui_ready();
       }
 
-      // Always return 1 to ensure Sunshine doesn't start normally
+      // Always return 1 to ensure skylight doesn't start normally
       return 1;
     }
 #endif

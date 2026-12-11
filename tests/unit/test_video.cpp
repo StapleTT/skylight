@@ -82,7 +82,7 @@ TEST(VideoFormatMappingTest, MapsSupportedHardwareDevicesAndRejectsUnsupportedOn
     std::pair {AV_HWDEVICE_TYPE_VAAPI, vaapi},
     std::pair {AV_HWDEVICE_TYPE_CUDA, cuda},
     std::pair {AV_HWDEVICE_TYPE_NONE, system},
-#ifdef SUNSHINE_BUILD_VULKAN
+#ifdef SKYLIGHT_BUILD_VULKAN
     std::pair {AV_HWDEVICE_TYPE_VULKAN, vulkan},
 #else
     std::pair {AV_HWDEVICE_TYPE_VULKAN, unknown},
@@ -409,7 +409,7 @@ struct AmfMaxAuSizeConfigTest: BaseTest, testing::WithParamInterface<AmfMaxAuSiz
   void SetUp() override {
     BaseTest::SetUp();
     config::video.amd.amd_max_au_size.reset();
-    config::stream.file_apps = SUNSHINE_SOURCE_DIR "/tests/unit/test_video.cpp";
+    config::stream.file_apps = SKYLIGHT_SOURCE_DIR "/tests/unit/test_video.cpp";
   }
 
   void TearDown() override {
@@ -418,7 +418,7 @@ struct AmfMaxAuSizeConfigTest: BaseTest, testing::WithParamInterface<AmfMaxAuSiz
     config::stream = original_stream;
     config::nvhttp = original_nvhttp;
     config::input = original_input;
-    config::sunshine = original_sunshine;
+    config::skylight = original_skylight;
     config::modified_config_settings = original_modified_config_settings;
     BaseTest::TearDown();
   }
@@ -428,7 +428,7 @@ struct AmfMaxAuSizeConfigTest: BaseTest, testing::WithParamInterface<AmfMaxAuSiz
   config::stream_t original_stream {config::stream};  ///< Stream configuration restored after each parameterized test.
   config::nvhttp_t original_nvhttp {config::nvhttp};  ///< HTTP configuration restored after each parameterized test.
   config::input_t original_input {config::input};  ///< Input configuration restored after each parameterized test.
-  config::sunshine_t original_sunshine {config::sunshine};  ///< Core configuration restored after each parameterized test.
+  config::skylight_t original_skylight {config::skylight};  ///< Core configuration restored after each parameterized test.
   decltype(config::modified_config_settings) original_modified_config_settings {config::modified_config_settings};  ///< Modified settings restored after each parameterized test.
 };
 
@@ -712,4 +712,63 @@ TEST_F(FrameTimestampQueueTest, ConsumesEntriesOnce) {
 
   EXPECT_EQ(ts(1), video::match_frame_timestamp(queue, 1));
   EXPECT_EQ(std::nullopt, video::match_frame_timestamp(queue, 1));
+}
+
+namespace {
+  /**
+   * @brief Encoded packet backed by a string, for payload tests.
+   */
+  struct string_packet_t: video::packet_raw_t {
+    std::string bytes;  ///< Encoded payload.
+    bool idr = false;  ///< Whether the packet is an IDR frame.
+
+    bool is_idr() override {
+      return idr;
+    }
+
+    int64_t frame_index() override {
+      return 1;
+    }
+
+    uint8_t *data() override {
+      return reinterpret_cast<uint8_t *>(bytes.data());
+    }
+
+    size_t data_size() override {
+      return bytes.size();
+    }
+  };
+}  // namespace
+
+TEST(VideoPacketPayloadTest, AppliesReplacementsToIdrFramesOnly) {
+  std::vector<video::packet_raw_t::replace_t> replacements;
+  replacements.emplace_back("SPS", "NEWSPS");
+  replacements.emplace_back("PPS", "P");
+  string_packet_t packet;
+  packet.bytes = "head SPS mid PPS tail";
+  packet.replacements = &replacements;
+
+  std::vector<std::uint8_t> storage;
+  EXPECT_EQ(video::packet_payload(packet, storage), "head SPS mid PPS tail");
+  EXPECT_TRUE(storage.empty());
+
+  packet.idr = true;
+  EXPECT_EQ(video::packet_payload(packet, storage), "head NEWSPS mid P tail");
+
+  // A sequence that is not there leaves the payload as it is.
+  std::vector<video::packet_raw_t::replace_t> absent;
+  absent.emplace_back("VPS", "X");
+  packet.replacements = &absent;
+  EXPECT_EQ(video::packet_payload(packet, storage), "head SPS mid PPS tail");
+
+  packet.replacements = nullptr;
+  EXPECT_EQ(video::packet_payload(packet, storage), "head SPS mid PPS tail");
+}
+
+TEST(VideoPacketQueueTest, BrowserSessionsUseTheirOwnMailbox) {
+  auto mail = std::make_shared<safe::mail_raw_t>();
+  EXPECT_EQ(video::packet_queue(mail, nullptr), mail->queue<video::packet_t>(mail::video_packets));
+  EXPECT_NE(video::packet_queue(mail, nullptr), mail::man->queue<video::packet_t>(mail::video_packets));
+  const auto *gamestream = reinterpret_cast<const stream::session_t *>(&mail);
+  EXPECT_EQ(video::packet_queue(mail, gamestream), mail::man->queue<video::packet_t>(mail::video_packets));
 }

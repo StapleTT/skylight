@@ -247,7 +247,7 @@ TEST(NvencFormatMappingTest, MapsSupportedFormatsAndRejectsUnsupportedOnes) {
     std::pair {yuv420p10, NV_ENC_BUFFER_FORMAT_UNDEFINED},
   };
   for (const auto &[format, expected] : cases) {
-    EXPECT_EQ(nvenc_1301::nvenc_format_from_sunshine_format(format), expected) << std::to_underlying(format);
+    EXPECT_EQ(nvenc_1301::nvenc_format_from_skylight_format(format), expected) << std::to_underlying(format);
   }
 }
 #endif

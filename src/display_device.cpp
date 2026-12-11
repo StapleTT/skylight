@@ -118,7 +118,7 @@ namespace display_device {
       std::chrono::milliseconds config_revert_delay {0};
       std::unique_ptr<RetryScheduler<SettingsManagerInterface>> sm_instance {nullptr};
       std::shared_ptr<watched_settings_persistence_t> persistence_watch {};  ///< Observes whether revert left settings stored.
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
       std::optional<std::chrono::milliseconds> test_retry_interval {};  ///< Override for the revert retry delay.
 #endif
     } DD_DATA;
@@ -130,7 +130,7 @@ namespace display_device {
      * to be deactivated before the stream starts. In this case the audio context
      * will be captured for this display and can be restored once it is turned back.
      */
-    class sunshine_audio_context_t: public AudioContextInterface {
+    class skylight_audio_context_t: public AudioContextInterface {
     public:
       [[nodiscard]] bool capture() override {
         return context_scheduler.execute([](auto &audio_context) {
@@ -424,7 +424,7 @@ namespace display_device {
         case resolution_option_e::automatic:
           {
             if (!session.enable_sops) {
-              BOOST_LOG(warning) << R"(Sunshine is configured to change resolution automatically, but the "Optimize game settings" is not set in the client! Resolution will not be changed.)";
+              BOOST_LOG(warning) << R"(skylight is configured to change resolution automatically, but the "Optimize game settings" is not set in the client! Resolution will not be changed.)";
             } else if (session.width >= 0 && session.height >= 0) {
               config.m_resolution = Resolution {
                 static_cast<unsigned int>(session.width),
@@ -439,7 +439,7 @@ namespace display_device {
         case resolution_option_e::manual:
           {
             if (!session.enable_sops) {
-              BOOST_LOG(warning) << R"(Sunshine is configured to change resolution manually, but the "Optimize game settings" is not set in the client! Resolution will not be changed.)";
+              BOOST_LOG(warning) << R"(skylight is configured to change resolution manually, but the "Optimize game settings" is not set in the client! Resolution will not be changed.)";
             } else {
               if (!parse_resolution_string(video_config.dd.manual_resolution, config.m_resolution)) {
                 BOOST_LOG(error) << "Failed to parse manual resolution string!";
@@ -742,7 +742,7 @@ namespace display_device {
 #ifdef _WIN32
       return std::make_unique<SettingsManager>(
         std::make_shared<WinDisplayDevice>(std::make_shared<WinApiLayer>(), false),
-        std::make_shared<sunshine_audio_context_t>(),
+        std::make_shared<skylight_audio_context_t>(),
         std::make_unique<PersistentState>(make_persistence_watch(persistence_filepath)),
         WinWorkarounds {
           .m_hdr_blank_delay = video_config.dd.wa.hdr_toggle_delay != std::chrono::milliseconds::zero() ? std::make_optional(video_config.dd.wa.hdr_toggle_delay) : std::nullopt
@@ -751,7 +751,7 @@ namespace display_device {
 #elif defined(__APPLE__)
       return std::make_unique<MacSettingsManager>(
         std::make_shared<MacDisplayDevice>(std::make_shared<MacApiLayer>()),
-        std::make_shared<sunshine_audio_context_t>(),
+        std::make_shared<skylight_audio_context_t>(),
         std::make_unique<MacPersistentState>(make_persistence_watch(persistence_filepath)),
         MacWorkarounds {}
       );
@@ -848,7 +848,7 @@ namespace display_device {
       }
 
       // Note: by default the executor function is immediately executed in the calling thread. With delay, we want to avoid that.
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
       const auto retry_interval {DD_DATA.test_retry_interval.value_or(DEFAULT_RETRY_INTERVAL)};
 #else
       const auto retry_interval {DEFAULT_RETRY_INTERVAL};
@@ -1073,7 +1073,7 @@ namespace display_device {
     return config;
   }
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   namespace {
     /**
      * @brief In-memory persistence used by revert tests.

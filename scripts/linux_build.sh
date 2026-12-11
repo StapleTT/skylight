@@ -217,7 +217,7 @@ Options:
   --publisher-name         The name of the publisher (not developer) of the application.
   --publisher-website      The URL of the publisher's website.
   --publisher-issue-url    The URL of the publisher's support site or issue tracker.
-                           If you provide a modified version of Sunshine, we kindly request that you use your own url.
+                           If you provide a modified version of skylight, we kindly request that you use your own url.
   --skip-cleanup           Do not restore the original gcc alternatives, or the math-vector.h file.
   --skip-cuda              Skip CUDA installation.
   --skip-libva             Skip libva installation.
@@ -760,7 +760,7 @@ function run_step_deps() {
 
   # compile doxygen if version is too low
   if ! check_version "${DOXYGEN}" "$doxygen_min" "$doxygen_max"; then
-    if [[ "${SUNSHINE_COMPILE_DOXYGEN}" == "true" ]]; then
+    if [[ "${SKYLIGHT_COMPILE_DOXYGEN}" == "true" ]]; then
       echo "Compiling doxygen"
       doxygen_url="https://github.com/doxygen/doxygen/releases/download/Release_${_doxygen_min}/${DOXYGEN}-${doxygen_min}.src.tar.gz"
       echo "${DOXYGEN} url: ${doxygen_url}"
@@ -835,44 +835,44 @@ function run_step_cmake() {
     "-DBUILD_WERROR=ON"
     "-DCMAKE_BUILD_TYPE=Release"
     "-DCMAKE_INSTALL_PREFIX=/usr"
-    "-DSUNSHINE_ASSETS_DIR=share/sunshine"
-    "-DSUNSHINE_EXECUTABLE_PATH=/usr/bin/sunshine"
-    "-DSUNSHINE_ENABLE_DRM=ON"
-    "-DSUNSHINE_ENABLE_KWIN=ON"
-    "-DSUNSHINE_ENABLE_PORTAL=ON"
-    "-DSUNSHINE_ENABLE_WAYLAND=ON"
-    "-DSUNSHINE_ENABLE_X11=ON"
+    "-DSKYLIGHT_ASSETS_DIR=share/skylight"
+    "-DSKYLIGHT_EXECUTABLE_PATH=/usr/bin/skylight"
+    "-DSKYLIGHT_ENABLE_DRM=ON"
+    "-DSKYLIGHT_ENABLE_KWIN=ON"
+    "-DSKYLIGHT_ENABLE_PORTAL=ON"
+    "-DSKYLIGHT_ENABLE_WAYLAND=ON"
+    "-DSKYLIGHT_ENABLE_X11=ON"
   )
 
   if [[ "$appimage_build" == 1 ]]; then
-    cmake_args+=("-DSUNSHINE_BUILD_APPIMAGE=ON")
+    cmake_args+=("-DSKYLIGHT_BUILD_APPIMAGE=ON")
   fi
 
   # Publisher metadata
   if [[ -n "$publisher_name" ]]; then
-    cmake_args+=("-DSUNSHINE_PUBLISHER_NAME='${publisher_name}'")
+    cmake_args+=("-DSKYLIGHT_PUBLISHER_NAME='${publisher_name}'")
   fi
   if [[ -n "$publisher_website" ]]; then
-    cmake_args+=("-DSUNSHINE_PUBLISHER_WEBSITE='${publisher_website}'")
+    cmake_args+=("-DSKYLIGHT_PUBLISHER_WEBSITE='${publisher_website}'")
   fi
   if [[ -n "$publisher_issue_url" ]]; then
-    cmake_args+=("-DSUNSHINE_PUBLISHER_ISSUE_URL='${publisher_issue_url}'")
+    cmake_args+=("-DSKYLIGHT_PUBLISHER_ISSUE_URL='${publisher_issue_url}'")
   fi
 
   # Handle doxygen docs flag
-  if ! check_version "${DOXYGEN}" "$doxygen_min" "$doxygen_max" && [[ "${SUNSHINE_COMPILE_DOXYGEN}" != "true" ]]; then
+  if ! check_version "${DOXYGEN}" "$doxygen_min" "$doxygen_max" && [[ "${SKYLIGHT_COMPILE_DOXYGEN}" != "true" ]]; then
     cmake_args+=("-DBUILD_DOCS=OFF")
   fi
 
   # Handle CUDA
   if [[ "$skip_cuda" == 0 ]]; then
-    cmake_args+=("-DSUNSHINE_ENABLE_CUDA=ON")
+    cmake_args+=("-DSKYLIGHT_ENABLE_CUDA=ON")
     if [[ -n "$nvcc_path" ]]; then
       cmake_args+=("-DCMAKE_CUDA_COMPILER:PATH=$nvcc_path")
       cmake_args+=("-DCMAKE_CUDA_HOST_COMPILER=gcc-${gcc_version}")
     fi
   else
-    cmake_args+=("-DSUNSHINE_ENABLE_CUDA=OFF")
+    cmake_args+=("-DSKYLIGHT_ENABLE_CUDA=OFF")
   fi
 
   # Cmake stuff here
@@ -887,13 +887,13 @@ function run_step_validation() {
   echo "Running step: Validation"
 
   # Run appstream validation, etc.
-  appstreamcli validate "build/dev.lizardbyte.app.Sunshine.metainfo.xml"
+  appstreamcli validate "build/io.github.staplett.skylight.metainfo.xml"
   if [[ "$distro" != "$DISTRO_UBUNTU" ]] || [[ "$version" < "$UBUNTU_APPSTREAM_GLIB_REMOVAL_VERSION" ]]; then
-    appstream-util validate "build/dev.lizardbyte.app.Sunshine.metainfo.xml"
+    appstream-util validate "build/io.github.staplett.skylight.metainfo.xml"
   fi
-  desktop-file-validate "build/dev.lizardbyte.app.Sunshine.desktop"
+  desktop-file-validate "build/io.github.staplett.skylight.desktop"
   if [[ "$appimage_build" == 0 ]]; then
-    desktop-file-validate "build/dev.lizardbyte.app.Sunshine.terminal.desktop"
+    desktop-file-validate "build/io.github.staplett.skylight.terminal.desktop"
   fi
   return 0
 }

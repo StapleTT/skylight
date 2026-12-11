@@ -84,7 +84,7 @@ namespace input {
    */
   std::shared_ptr<input_t> alloc(safe::mail_t mail, std::string session_id);
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   namespace testing {
     /**
      * @brief Replace the global platform input backend for a unit test.
@@ -141,7 +141,7 @@ namespace input {
     void process_queued_messages(std::shared_ptr<input_t> input);
 
     /**
-     * @brief Keyboard event Sunshine emitted toward the platform backend.
+     * @brief Keyboard event skylight emitted toward the platform backend.
      */
     struct keyboard_event_t {
       std::uint16_t key_code;  ///< Platform keycode after the configured keybinding remap.
@@ -193,12 +193,12 @@ namespace input {
     void send_absolute_mouse_packet(std::shared_ptr<input_t> &input, std::int16_t x, std::int16_t y, std::int16_t width, std::int16_t height);
 
     /**
-     * @brief Forget every key Sunshine tracks as pressed and cancel any pending key repeat.
+     * @brief Forget every key skylight tracks as pressed and cancel any pending key repeat.
      */
     void reset_keyboard_state();
 
     /**
-     * @brief Release every key Sunshine tracks as pressed, as a disconnect does.
+     * @brief Release every key skylight tracks as pressed, as a disconnect does.
      */
     void release_held_keys();
 
@@ -212,7 +212,7 @@ namespace input {
     void send_mouse_button_packet(std::shared_ptr<input_t> &input, std::uint8_t button, bool release);
 
     /**
-     * @brief Release every mouse button Sunshine tracks as pressed, as a disconnect does.
+     * @brief Release every mouse button skylight tracks as pressed, as a disconnect does.
      */
     void release_held_mouse_buttons();
 

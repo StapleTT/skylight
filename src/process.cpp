@@ -162,7 +162,7 @@ namespace proc {
   }
 
   std::string prepare_command(const std::string &command) {
-#ifdef SUNSHINE_BUILD_FLATPAK
+#ifdef SKYLIGHT_BUILD_FLATPAK
     constexpr auto host_command_prefix = "flatpak-spawn --host "sv;
     const auto stripped_command = boost::trim_copy(command);
     if (stripped_command.empty() || stripped_command.starts_with(host_command_prefix)) {
@@ -231,29 +231,29 @@ namespace proc {
     _app_prep_it = _app_prep_begin;
 
     // Add Stream-specific environment variables
-    _env["SUNSHINE_APP_ID"] = std::to_string(_app_id);
-    _env["SUNSHINE_APP_NAME"] = _app.name;
-    _env["SUNSHINE_CLIENT_NAME"] = launch_session->client_name;
-    _env["SUNSHINE_CLIENT_WIDTH"] = std::to_string(launch_session->width);
-    _env["SUNSHINE_CLIENT_HEIGHT"] = std::to_string(launch_session->height);
-    _env["SUNSHINE_CLIENT_FPS"] = std::to_string(launch_session->fps);
-    _env["SUNSHINE_CLIENT_HDR"] = launch_session->enable_hdr ? "true" : "false";
-    _env["SUNSHINE_CLIENT_GCMAP"] = std::to_string(launch_session->gcmap);
-    _env["SUNSHINE_CLIENT_HOST_AUDIO"] = launch_session->host_audio ? "true" : "false";
-    _env["SUNSHINE_CLIENT_ENABLE_SOPS"] = launch_session->enable_sops ? "true" : "false";
+    _env["SKYLIGHT_APP_ID"] = std::to_string(_app_id);
+    _env["SKYLIGHT_APP_NAME"] = _app.name;
+    _env["SKYLIGHT_CLIENT_NAME"] = launch_session->client_name;
+    _env["SKYLIGHT_CLIENT_WIDTH"] = std::to_string(launch_session->width);
+    _env["SKYLIGHT_CLIENT_HEIGHT"] = std::to_string(launch_session->height);
+    _env["SKYLIGHT_CLIENT_FPS"] = std::to_string(launch_session->fps);
+    _env["SKYLIGHT_CLIENT_HDR"] = launch_session->enable_hdr ? "true" : "false";
+    _env["SKYLIGHT_CLIENT_GCMAP"] = std::to_string(launch_session->gcmap);
+    _env["SKYLIGHT_CLIENT_HOST_AUDIO"] = launch_session->host_audio ? "true" : "false";
+    _env["SKYLIGHT_CLIENT_ENABLE_SOPS"] = launch_session->enable_sops ? "true" : "false";
     int channelCount = launch_session->surround_info & 65535;
     switch (channelCount) {
       case 2:
-        _env["SUNSHINE_CLIENT_AUDIO_CONFIGURATION"] = "2.0";
+        _env["SKYLIGHT_CLIENT_AUDIO_CONFIGURATION"] = "2.0";
         break;
       case 6:
-        _env["SUNSHINE_CLIENT_AUDIO_CONFIGURATION"] = "5.1";
+        _env["SKYLIGHT_CLIENT_AUDIO_CONFIGURATION"] = "5.1";
         break;
       case 8:
-        _env["SUNSHINE_CLIENT_AUDIO_CONFIGURATION"] = "7.1";
+        _env["SKYLIGHT_CLIENT_AUDIO_CONFIGURATION"] = "7.1";
         break;
     }
-    _env["SUNSHINE_CLIENT_AUDIO_SURROUND_PARAMS"] = launch_session->surround_params;
+    _env["SKYLIGHT_CLIENT_AUDIO_SURROUND_PARAMS"] = launch_session->surround_params;
 
     if (!_app.output.empty() && _app.output != "null"sv) {
 #ifdef _WIN32
@@ -409,7 +409,7 @@ namespace proc {
     // Only show the Stopped notification if we actually have an app to stop
     // Since terminate() is always run when a new app has started
     if (proc::proc.get_last_run_app_name().length() > 0 && has_run) {
-#if defined SUNSHINE_TRAY && SUNSHINE_TRAY >= 1
+#if defined SKYLIGHT_TRAY && SKYLIGHT_TRAY >= 1
       system_tray::update_tray_stopped(proc::proc.get_last_run_app_name());
 #endif
 
@@ -449,7 +449,7 @@ namespace proc {
       // Preserve session-specific environment variables for the running app
       for (const auto &var : _env) {
         std::string name = var.get_name();
-        if (name.find("SUNSHINE_APP_") == 0 || name.find("SUNSHINE_CLIENT_") == 0) {
+        if (name.find("SKYLIGHT_APP_") == 0 || name.find("SKYLIGHT_CLIENT_") == 0) {
           other._env[name] = var.to_string();
         }
       }
@@ -611,7 +611,7 @@ namespace proc {
 
     // check if image is in assets directory
     std::error_code code;
-    if (auto full_image_path = std::filesystem::path(SUNSHINE_ASSETS_DIR) / app_image_path; std::filesystem::exists(full_image_path, code)) {
+    if (auto full_image_path = std::filesystem::path(SKYLIGHT_ASSETS_DIR) / app_image_path; std::filesystem::exists(full_image_path, code)) {
       // Validate PNG signature
       if (!check_valid_png(full_image_path)) {
         BOOST_LOG(warning) << "Invalid PNG file at path ["sv << full_image_path << ']';
@@ -622,7 +622,7 @@ namespace proc {
 
     if (app_image_path == "./assets/steam.png") {
       // handle old default steam image definition
-      return SUNSHINE_ASSETS_DIR "/steam.png";
+      return SKYLIGHT_ASSETS_DIR "/steam.png";
     }
 
     // check if specified image exists
@@ -766,8 +766,8 @@ namespace proc {
 
         std::vector<proc::cmd_t> prep_cmds;
         if (!exclude_global_prep.value_or(false)) {
-          prep_cmds.reserve(config::sunshine.prep_cmds.size());
-          for (auto &prep_cmd : config::sunshine.prep_cmds) {
+          prep_cmds.reserve(config::skylight.prep_cmds.size());
+          for (auto &prep_cmd : config::skylight.prep_cmds) {
             auto do_cmd = parse_env_val(this_env, prep_cmd.do_cmd);
             auto undo_cmd = parse_env_val(this_env, prep_cmd.undo_cmd);
 

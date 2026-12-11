@@ -44,6 +44,9 @@
 #endif
 
 // local includes
+#include "browser/session.h"
+#include "browser/webrtc.h"
+#include "browser/websocket.h"
 #include "config.h"
 #include "confighttp.h"
 #include "crypto.h"
@@ -69,7 +72,7 @@ namespace confighttp {
   namespace fs = std::filesystem;
 
   /**
-   * @brief HTTPS server type used for Sunshine's configuration UI.
+   * @brief HTTPS server type used for skylight's configuration UI.
    */
   using https_server_t = SimpleWeb::Server<SimpleWeb::HTTPS>;
 
@@ -92,10 +95,10 @@ namespace confighttp {
 
   namespace {
     using license_status_provider_t = std::function<lvh::LicenseResult()>;  ///< Provider for the current libvirtualhid license status.
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
     std::optional<nlohmann::json> permission_status_override;  ///< Deterministic permission statuses for HTTP tests.
 #endif
-#if defined(linux) || defined(__FreeBSD__) || defined(SUNSHINE_TESTS)
+#if defined(linux) || defined(__FreeBSD__) || defined(SKYLIGHT_TESTS)
     using portal_token_path_provider_t = std::function<fs::path()>;  ///< Provider for the XDG Portal token path.
 #endif
 
@@ -109,7 +112,7 @@ namespace confighttp {
      * @return License status provider for the current build.
      */
     auto &virtual_input_license_status_provider() {
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
       static license_status_provider_t status_provider = lvh::get_license_status;
 #else
       static const license_status_provider_t status_provider = lvh::get_license_status;
@@ -117,14 +120,14 @@ namespace confighttp {
       return status_provider;
     }
 
-#if defined(linux) || defined(__FreeBSD__) || defined(SUNSHINE_TESTS)
+#if defined(linux) || defined(__FreeBSD__) || defined(SKYLIGHT_TESTS)
     /**
      * @brief Return the path provider for the saved XDG Portal restore token.
      *
      * @return Path provider for the current build.
      */
     auto &portal_token_path_provider() {
-  #ifdef SUNSHINE_TESTS
+  #ifdef SKYLIGHT_TESTS
       static portal_token_path_provider_t path_provider = []() {
         return platf::get_xdg_restore_token_path();
       };
@@ -174,7 +177,7 @@ namespace confighttp {
     std::string &value_;  ///< Sensitive request-local string.
   };
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   void set_virtual_input_license_status_provider_for_testing(virtual_input_license_status_provider_t status_provider) {
     virtual_input_license_status_provider() = std::move(status_provider);
   }
@@ -614,7 +617,7 @@ namespace confighttp {
 
     const SimpleWeb::CaseInsensitiveMultimap headers {
       {"Content-Type", "application/json"},
-      {"WWW-Authenticate", R"(Basic realm="Sunshine Gamestream Host", charset="UTF-8")"},
+      {"WWW-Authenticate", R"(Basic realm="skylight Gamestream Host", charset="UTF-8")"},
       {"X-Frame-Options", "DENY"},
       {"Content-Security-Policy", "frame-ancestors 'none';"}
     };
@@ -639,34 +642,21 @@ namespace confighttp {
     response->write(SimpleWeb::StatusCode::redirection_temporary_redirect, headers);
   }
 
-  /**
-   * @brief Authenticate the user.
-   * @param response The HTTP response object.
-   * @param request The HTTP request object.
-   * @return True if the user is authenticated, false otherwise.
-   */
-  bool authenticate(const resp_https_t &response, const req_https_t &request) {
+  auth_result_e check_auth(const req_https_t &request) {
     auto address = net::addr_to_normalized_string(request->remote_endpoint().address());
 
     if (const auto ip_type = net::from_address(address); ip_type > http::origin_web_ui_allowed) {
-      BOOST_LOG(info) << "Web UI: ["sv << address << "] -- denied"sv;
-      response->write(SimpleWeb::StatusCode::client_error_forbidden);
-      return false;
+      return auth_result_e::forbidden;
     }
 
-    // If credentials are shown, redirect the user to a /welcome page
-    if (config::sunshine.username.empty()) {
-      send_redirect(response, request, "/welcome");
-      return false;
+    // Without credentials, the user has to create them on the /welcome page first
+    if (config::skylight.username.empty()) {
+      return auth_result_e::no_user;
     }
-
-    auto fg = util::fail_guard([&]() {
-      send_unauthorized(response, request);
-    });
 
     const auto auth = request->header.find("authorization");
-    if (auth == request->header.end()) {
-      return false;
+    if (auth == request->header.end() || !auth->second.starts_with("Basic "sv)) {
+      return auth_result_e::unauthorized;
     }
 
     const auto &rawAuth = auth->second;
@@ -674,18 +664,41 @@ namespace confighttp {
 
     const auto index = static_cast<int>(authData.find(':'));
     if (index >= authData.size() - 1) {
-      return false;
+      return auth_result_e::unauthorized;
     }
 
     const auto username = authData.substr(0, index);
     const auto password = authData.substr(index + 1);
 
-    if (const auto hash = util::hex(crypto::hash(password + config::sunshine.salt)).to_string(); !boost::iequals(username, config::sunshine.username) || hash != config::sunshine.password) {
-      return false;
+    if (const auto hash = util::hex(crypto::hash(password + config::skylight.salt)).to_string(); !boost::iequals(username, config::skylight.username) || hash != config::skylight.password) {
+      return auth_result_e::unauthorized;
     }
 
-    fg.disable();
-    return true;
+    return auth_result_e::ok;
+  }
+
+  /**
+   * @brief Authenticate the user.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   * @return True if the user is authenticated, false otherwise.
+   */
+  bool authenticate(const resp_https_t &response, const req_https_t &request) {
+    switch (check_auth(request)) {
+      case auth_result_e::ok:
+        return true;
+      case auth_result_e::forbidden:
+        BOOST_LOG(info) << "Web UI: ["sv << net::addr_to_normalized_string(request->remote_endpoint().address()) << "] -- denied"sv;
+        response->write(SimpleWeb::StatusCode::client_error_forbidden);
+        return false;
+      case auth_result_e::no_user:
+        send_redirect(response, request, "/welcome");
+        return false;
+      case auth_result_e::unauthorized:
+        send_unauthorized(response, request);
+        return false;
+    }
+    return false;
   }
 
   /**
@@ -767,7 +780,7 @@ namespace confighttp {
    */
   std::string get_client_id(const req_https_t &request) {
     // Try to use the authenticated username as client ID
-    if (const auto auth = request->header.find("authorization"); !config::sunshine.username.empty() && auth != request->header.end()) {
+    if (const auto auth = request->header.find("authorization"); !config::skylight.username.empty() && auth != request->header.end()) {
       if (const auto &rawAuth = auth->second; rawAuth.rfind("Basic "sv, 0) == 0) {
         auto authData = SimpleWeb::Crypto::Base64::decode(rawAuth.substr("Basic "sv.length()));
         if (const auto index = static_cast<int>(authData.find(':')); index < authData.size() - 1) {
@@ -849,7 +862,7 @@ namespace confighttp {
   bool validate_csrf_token(const resp_https_t &response, const req_https_t &request, const std::string &client_id) {
     // Helper function to check if a URL starts with any allowed origin
     auto is_allowed_origin = [](const std::string_view url) {
-      return std::ranges::any_of(config::sunshine.csrf_allowed_origins, [&url](const std::string &allowed_origin) {
+      return std::ranges::any_of(config::skylight.csrf_allowed_origins, [&url](const std::string &allowed_origin) {
         // Ensure exact prefix match (with ":" or "/" after to prevent malicious.com matching allowed.com)
         if (url.rfind(allowed_origin, 0) != 0) {  // rfind with pos=0 checks if the url starts with allowed_origin
           return false;
@@ -893,7 +906,7 @@ namespace confighttp {
       if (query_it == query_params.end()) {
         auto address = net::addr_to_normalized_string(request->remote_endpoint().address());
         BOOST_LOG(error) << "Web UI: ["sv << address << "] -- CSRF protection blocked request from origin: "sv << blocked_origin;
-        BOOST_LOG(error) << "Web UI: To allow this origin, add it to the 'csrf_allowed_origins' option in your Sunshine configuration"sv;
+        BOOST_LOG(error) << "Web UI: To allow this origin, add it to the 'csrf_allowed_origins' option in your skylight configuration"sv;
         bad_request(response, "Missing CSRF token");
         return false;
       }
@@ -926,7 +939,7 @@ namespace confighttp {
 
   void getPage(const resp_https_t &response, const req_https_t &request, const bool require_auth, const bool redirect_if_username) {
     // Special handling for welcome page: redirect if the username is already set
-    if (redirect_if_username && !config::sunshine.username.empty()) {
+    if (redirect_if_username && !config::skylight.username.empty()) {
       send_redirect(response, request, "/");
       return;
     }
@@ -966,13 +979,13 @@ namespace confighttp {
    * @brief Get the favicon image.
    * @param response The HTTP response object.
    * @param request The HTTP request object.
-   * @todo combine function with getSunshineLogoImage and possibly getNodeModules
+   * @todo combine function with getskylightLogoImage and possibly getNodeModules
    * @todo use mime_types map
    */
   void getFaviconImage(const resp_https_t &response, const req_https_t &request) {
     print_req(request);
 
-    std::ifstream in(WEB_DIR "images/sunshine.ico", std::ios::binary);
+    std::ifstream in(WEB_DIR "images/skylight.ico", std::ios::binary);
     SimpleWeb::CaseInsensitiveMultimap headers;
     headers.emplace("Content-Type", "image/x-icon");
     headers.emplace("X-Frame-Options", "DENY");
@@ -981,16 +994,16 @@ namespace confighttp {
   }
 
   /**
-   * @brief Get the Sunshine logo image.
+   * @brief Get the skylight logo image.
    * @param response The HTTP response object.
    * @param request The HTTP request object.
    * @todo combine function with getFaviconImage and possibly getNodeModules
    * @todo use mime_types map
    */
-  void getSunshineLogoImage(const resp_https_t &response, const req_https_t &request) {
+  void getskylightLogoImage(const resp_https_t &response, const req_https_t &request) {
     print_req(request);
 
-    std::ifstream in(WEB_DIR "images/logo-sunshine-45.png", std::ios::binary);
+    std::ifstream in(WEB_DIR "images/logo-skylight-45.png", std::ios::binary);
     SimpleWeb::CaseInsensitiveMultimap headers;
     headers.emplace("Content-Type", "image/png");
     headers.emplace("X-Frame-Options", "DENY");
@@ -1092,7 +1105,7 @@ namespace confighttp {
       std::string content = file_handler::read_file(config::stream.file_apps.c_str());
       nlohmann::json file_tree = nlohmann::json::parse(content);
 
-      // Legacy versions of Sunshine used strings for boolean and integers, let's convert them
+      // Legacy versions of skylight used strings for boolean and integers, let's convert them
       // List of keys to convert to boolean
       const std::vector<std::string> boolean_keys = {
         "exclude-global-prep-cmd",
@@ -1576,10 +1589,10 @@ namespace confighttp {
 
     nlohmann::json output_tree;
     output_tree["status"] = true;
-    output_tree["platform"] = SUNSHINE_PLATFORM;
+    output_tree["platform"] = SKYLIGHT_PLATFORM;
     output_tree["version"] = PROJECT_VERSION;
 
-    auto vars = config::parse_config(file_handler::read_file(config::sunshine.config_file.c_str()));
+    auto vars = config::parse_config(file_handler::read_file(config::skylight.config_file.c_str()));
 
     for (auto &[name, value] : vars) {
       output_tree[name] = std::move(value);
@@ -1602,7 +1615,7 @@ namespace confighttp {
 
     nlohmann::json output_tree;
     output_tree["status"] = true;
-    output_tree["locale"] = config::sunshine.locale;
+    output_tree["locale"] = config::skylight.locale;
     send_response(response, output_tree);
   }
 
@@ -1652,7 +1665,7 @@ namespace confighttp {
         // we should migrate the config file to straight JSON and get rid of all this nonsense
         config_stream << k << " = " << (v.is_string() ? v.get<std::string>() : v.dump()) << std::endl;
       }
-      file_handler::write_file(config::sunshine.config_file.c_str(), config_stream.str());
+      file_handler::write_file(config::skylight.config_file.c_str(), config_stream.str());
       output_tree["status"] = true;
       send_response(response, output_tree);
     } catch (std::exception &e) {
@@ -1803,7 +1816,7 @@ namespace confighttp {
 
     print_req(request);
 
-    std::string content = file_handler::read_file(config::sunshine.log_file.c_str());
+    std::string content = file_handler::read_file(config::skylight.log_file.c_str());
     SimpleWeb::CaseInsensitiveMultimap headers;
     headers.emplace("Content-Type", "text/plain");
     headers.emplace("X-Frame-Options", "DENY");
@@ -1832,7 +1845,7 @@ namespace confighttp {
     if (!check_content_type(response, request, "application/json")) {
       return;
     }
-    if (!config::sunshine.username.empty() && !authenticate(response, request)) {
+    if (!config::skylight.username.empty() && !authenticate(response, request)) {
       return;
     }
 
@@ -1862,13 +1875,13 @@ namespace confighttp {
       if (newUsername.empty()) {
         errors.emplace_back("Invalid Username");
       } else {
-        auto hash = util::hex(crypto::hash(password + config::sunshine.salt)).to_string();
-        if (config::sunshine.username.empty() || (boost::iequals(username, config::sunshine.username) && hash == config::sunshine.password)) {
+        auto hash = util::hex(crypto::hash(password + config::skylight.salt)).to_string();
+        if (config::skylight.username.empty() || (boost::iequals(username, config::skylight.username) && hash == config::skylight.password)) {
           if (newPassword.empty() || newPassword != confirmPassword) {
             errors.emplace_back("Password Mismatch");
           } else {
-            http::save_user_creds(config::sunshine.credentials_file, newUsername, newPassword);
-            http::reload_user_creds(config::sunshine.credentials_file);
+            http::save_user_creds(config::skylight.credentials_file, newUsername, newPassword);
+            http::reload_user_creds(config::skylight.credentials_file);
             output_tree["status"] = true;
           }
         } else {
@@ -2083,7 +2096,7 @@ namespace confighttp {
   }
 
   /**
-   * @brief Authenticate a Web UI request and restart the Sunshine process.
+   * @brief Authenticate a Web UI request and restart the skylight process.
    *
    * @param response HTTP response used for authentication or CSRF failures.
    * @param request HTTP request carrying the client identity and CSRF token.
@@ -2118,7 +2131,7 @@ namespace confighttp {
 
     nlohmann::json output_tree;
     output_tree["permissions"] = nlohmann::json::array();
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
     if (permission_status_override) {
       output_tree["permissions"] = *permission_status_override;
       send_response(response, output_tree);
@@ -2137,7 +2150,7 @@ namespace confighttp {
     send_response(response, output_tree);
   }
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   void set_permission_statuses_for_testing(nlohmann::json permissions) {
     permission_status_override = std::move(permissions);
   }
@@ -2294,7 +2307,7 @@ namespace confighttp {
    * @brief Activate, validate, or deactivate the libvirtualhid machine license.
    *
    * Submitted license keys are used only for the synchronous broker call. They are
-   * never logged or saved in Sunshine's configuration, and extracted mutable copies
+   * never logged or saved in skylight's configuration, and extracted mutable copies
    * are overwritten before the handler returns.
    *
    * @param response HTTP response object.
@@ -2342,7 +2355,7 @@ namespace confighttp {
 #ifdef _WIN32
       config::select_all_gamepad_drivers_if_licensed(result.license.licensed());
 #endif
-#if (defined(_WIN32) || defined(__APPLE__)) && defined(SUNSHINE_TRAY) && SUNSHINE_TRAY >= 1
+#if (defined(_WIN32) || defined(__APPLE__)) && defined(SKYLIGHT_TRAY) && SKYLIGHT_TRAY >= 1
       system_tray::update_tray_virtualhid_license(result.license, false);
 #endif
 #ifdef _WIN32
@@ -2544,6 +2557,134 @@ namespace confighttp {
   }
 
   /**
+   * @brief Serve the browser stream page.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   */
+  void getStreamPage(const resp_https_t &response, const req_https_t &request) {
+    if (!authenticate(response, request)) {
+      return;
+    }
+
+    print_req(request);
+
+    const std::string content = file_handler::read_file(WEB_DIR "stream.html");
+    SimpleWeb::CaseInsensitiveMultimap headers;
+    headers.emplace("Content-Type", "text/html; charset=utf-8");
+    headers.emplace("X-Frame-Options", "DENY");
+    headers.emplace("Content-Security-Policy", "frame-ancestors 'none';");
+    response->write(content, headers);
+  }
+
+  /**
+   * @brief Start a browser stream over WebRTC: SDP offer in, answer out.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   *
+   * @api_examples{/api/browser/session|:| POST|:| {"client_id": "tab", "sdp": "v=0...", "width": 1920, "height": 1080, "fps": 60, "bitrate_kbps": 0}}
+   */
+  void startBrowserSession(const resp_https_t &response, const req_https_t &request) {
+    if (!authenticate(response, request)) {
+      return;
+    }
+    if (!validate_csrf_token(response, request, get_client_id(request))) {
+      return;
+    }
+    if (!check_content_type(response, request, "application/json")) {
+      return;
+    }
+
+    print_req(request);
+
+    std::string error;
+    auto session_request = browser::parse_request(request->content.string(), error);
+    if (!session_request) {
+      bad_request(response, error);
+      return;
+    }
+
+    auto answer = browser::webrtc::answer(session_request->sdp);
+    auto *failure = std::get_if<browser::start_error_t>(&answer);
+    std::shared_ptr<browser::session_t> session;
+    if (!failure) {
+      auto &answered = std::get<browser::webrtc::answer_t>(answer);
+      auto started = browser::start(*session_request, answered.peer);
+      if (auto *start_failure = std::get_if<browser::start_error_t>(&started)) {
+        answered.peer->close();
+        answer = *start_failure;
+        failure = std::get_if<browser::start_error_t>(&answer);
+      } else {
+        answered.peer->bind(std::get<std::shared_ptr<browser::session_t>>(started));
+      }
+    }
+
+    if (failure) {
+      nlohmann::json tree;
+      tree["status_code"] = failure->status;
+      tree["status"] = false;
+      tree["error"] = failure->message;
+      SimpleWeb::CaseInsensitiveMultimap headers;
+      headers.emplace("Content-Type", "application/json");
+      headers.emplace("X-Frame-Options", "DENY");
+      headers.emplace("Content-Security-Policy", "frame-ancestors 'none';");
+      response->write(static_cast<SimpleWeb::StatusCode>(failure->status), tree.dump(), headers);
+      return;
+    }
+
+    nlohmann::json output_tree;
+    output_tree["status"] = true;
+    output_tree["sdp"] = std::get<browser::webrtc::answer_t>(answer).sdp;
+    send_response(response, output_tree);
+  }
+
+  /**
+   * @brief Take over an upgraded connection for the browser stream's WebSocket transport.
+   *
+   * Only `/api/browser/stream` upgrades, for an authenticated user, from the page's own origin.
+   *
+   * @param socket Connection socket.
+   * @param request The HTTP request object.
+   */
+  void upgradeConnection(std::unique_ptr<browser::websocket::socket_t> &socket, const req_https_t &request) {
+    const auto header = [&request](const std::string &name) {
+      const auto it = request->header.find(name);
+      return it == request->header.end() ? std::string {} : it->second;
+    };
+    const auto reject = [&socket](std::string_view status) {
+      const auto reply = std::format("HTTP/1.1 {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", status);
+      boost::system::error_code ec;
+      boost::asio::write(*socket, boost::asio::buffer(reply), ec);
+      socket->lowest_layer().close(ec);
+    };
+
+    if (request->method != "GET" || request->path != "/api/browser/stream" || !boost::iequals(header("Upgrade"), "websocket")) {
+      reject("400 Bad Request");
+      return;
+    }
+    if (check_auth(request) != auth_result_e::ok) {
+      BOOST_LOG(info) << "Web UI: ["sv << net::addr_to_normalized_string(request->remote_endpoint().address()) << "] -- stream WebSocket not authorized"sv;
+      reject("401 Unauthorized");
+      return;
+    }
+    // Browsers attach saved credentials to cross-site WebSockets, so only the page's own origin may open one.
+    if (!browser::websocket::same_origin(header("Origin"), header("Host"))) {
+      BOOST_LOG(warning) << "Web UI: stream WebSocket from foreign origin ["sv << header("Origin") << "] refused"sv;
+      reject("403 Forbidden");
+      return;
+    }
+
+    print_req(request);
+    browser::websocket::serve(std::move(socket), {
+                                                   .target = request->path,
+                                                   .host = header("Host"),
+                                                   .key = header("Sec-WebSocket-Key"),
+                                                   .version = header("Sec-WebSocket-Version"),
+                                                   .upgrade = header("Upgrade"),
+                                                   .connection = header("Connection"),
+                                                 });
+  }
+
+  /**
    * @brief Start the HTTPS configuration server.
    */
   void start() {
@@ -2551,7 +2692,7 @@ namespace confighttp {
     const auto shutdown_event = mail::man->event<bool>(mail::shutdown);
 
     const auto port_https = net::map_port(PORT_HTTPS);
-    const auto address_family = net::af_from_enum_string(config::sunshine.address_family);
+    const auto address_family = net::af_from_enum_string(config::skylight.address_family);
 
     https_server_t server {config::nvhttp.cert, config::nvhttp.pkey};
 
@@ -2575,10 +2716,15 @@ namespace confighttp {
 
     // Public SPA routes with authentication behavior that differs from the default fallback
     server.resource["^/logout/?$"]["GET"] = page_handler(false);
+    server.resource["^/stream/?$"]["GET"] = getStreamPage;
     server.resource["^/welcome/?$"]["GET"] = page_handler(false, true);
 
     // rest api
     server.resource["^/api/browse$"]["GET"] = browseDirectory;
+    server.resource["^/api/browser/session$"]["POST"] = startBrowserSession;
+    server.on_upgrade = [](std::unique_ptr<browser::websocket::socket_t> &socket, const req_https_t &request) {
+      upgradeConnection(socket, request);
+    };
     server.resource["^/api/apps$"]["GET"] = getApps;
     server.resource["^/api/apps$"]["POST"] = saveApp;
     server.resource["^/api/apps/([0-9]+)$"]["DELETE"] = deleteApp;
@@ -2608,8 +2754,8 @@ namespace confighttp {
     server.resource["^/api/virtual-input/status$"]["GET"] = getVirtualInputStatus;
 
     // static/dynamic resources
-    server.resource["^/images/sunshine.ico$"]["GET"] = getFaviconImage;
-    server.resource["^/images/logo-sunshine-45.png$"]["GET"] = getSunshineLogoImage;
+    server.resource["^/images/skylight.ico$"]["GET"] = getFaviconImage;
+    server.resource["^/images/logo-skylight-45.png$"]["GET"] = getskylightLogoImage;
     server.resource["^/assets\\/.+$"]["GET"] = getAsset;
 
     server.config.reuse_address = true;
@@ -2640,6 +2786,8 @@ namespace confighttp {
     // Wait for any event
     shutdown_event->view();
 
+    // Browser streams may run over this server's WebSockets, so they end first.
+    browser::stop();
     server.stop();
 
     tcp.join();

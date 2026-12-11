@@ -44,7 +44,7 @@ namespace args {
       return help(name);
     }
 
-    http::save_user_creds(config::sunshine.credentials_file, argv[0], argv[1]);
+    http::save_user_creds(config::skylight.credentials_file, argv[0], argv[1]);
 
     return 0;
   }
@@ -74,8 +74,8 @@ namespace lifetime {
   char **argv;  ///< Command-line argument vector.
   std::atomic_int desired_exit_code;  ///< Desired exit code.
 
-  void exit_sunshine(int exit_code, bool async) {
-    // Store the exit code of the first exit_sunshine() call
+  void exit_skylight(int exit_code, bool async) {
+    // Store the exit code of the first exit_skylight() call
     int zero = 0;
     desired_exit_code.compare_exchange_strong(zero, exit_code);
 
@@ -103,9 +103,9 @@ namespace lifetime {
 }  // namespace lifetime
 
 void log_publisher_data() {
-  BOOST_LOG(info) << "Package Publisher: "sv << SUNSHINE_PUBLISHER_NAME;
-  BOOST_LOG(info) << "Publisher Website: "sv << SUNSHINE_PUBLISHER_WEBSITE;
-  BOOST_LOG(info) << "Get support: "sv << SUNSHINE_PUBLISHER_ISSUE_URL;
+  BOOST_LOG(info) << "Package Publisher: "sv << SKYLIGHT_PUBLISHER_NAME;
+  BOOST_LOG(info) << "Publisher Website: "sv << SKYLIGHT_PUBLISHER_WEBSITE;
+  BOOST_LOG(info) << "Get support: "sv << SKYLIGHT_PUBLISHER_ISSUE_URL;
 }
 
 #ifdef _WIN32
@@ -126,12 +126,12 @@ bool is_gamestream_enabled() {
 
 namespace service_ctrl {
   /**
-   * @brief Owns Windows service-manager handles for the Sunshine service.
+   * @brief Owns Windows service-manager handles for the skylight service.
    */
   class service_controller {
   public:
     /**
-     * @brief Explicitly open the Windows service manager and Sunshine service handle.
+     * @brief Explicitly open the Windows service manager and skylight service handle.
      *
      * @param service_desired_access SERVICE_* desired access flags.
      */
@@ -143,7 +143,7 @@ namespace service_ctrl {
         return;
       }
 
-      service_handle = OpenServiceA(scm_handle, "SunshineService", service_desired_access);
+      service_handle = OpenServiceA(scm_handle, "skylightService", service_desired_access);
       if (!service_handle) {
         auto winerr = GetLastError();
         BOOST_LOG(error) << "OpenService() failed: "sv << winerr;
@@ -162,7 +162,7 @@ namespace service_ctrl {
     }
 
     /**
-     * @brief Asynchronously starts the Sunshine service.
+     * @brief Asynchronously starts the skylight service.
      *
      * @return True when the Windows service API call succeeds.
      */
@@ -221,7 +221,7 @@ namespace service_ctrl {
   bool start_service() {
     service_controller sc {SERVICE_QUERY_STATUS | SERVICE_START};
 
-    std::cout << "Starting Sunshine..."sv;
+    std::cout << "Starting skylight..."sv;
 
     // This operation is asynchronous, so we must wait for it to complete
     if (!sc.start_service()) {

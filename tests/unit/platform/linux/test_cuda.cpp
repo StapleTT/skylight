@@ -30,7 +30,7 @@
 
   // lib includes
   #include <glad/gl.h>
-  #ifdef SUNSHINE_BUILD_CUDA
+  #ifdef SKYLIGHT_BUILD_CUDA
     #include <ffnvcodec/dynlink_loader.h>
     #include <NvFBC.h>
 
@@ -43,7 +43,7 @@ extern "C" {
   // local includes
   #include "src/platform/linux/cuda.h"
   #include "src/utility.h"
-  #ifdef SUNSHINE_BUILD_CUDA
+  #ifdef SKYLIGHT_BUILD_CUDA
     #include "src/platform/common.h"
     #include "src/platform/linux/cuda_gl_textures.h"
     #include "src/platform/linux/graphics.h"
@@ -58,7 +58,7 @@ namespace {
     bool capture_possible;  ///< Whether NvFBC reports capture support.
     std::uint32_t screen_width;  ///< Virtual desktop width.
     std::uint32_t screen_height;  ///< Virtual desktop height.
-    bool expected;  ///< Whether Sunshine should offer the virtual desktop.
+    bool expected;  ///< Whether skylight should offer the virtual desktop.
   };
 }  // namespace
 
@@ -80,7 +80,7 @@ TEST(NvFbcDisplaySelectionTest, OffersVirtualDesktopOnlyForValidNoOutputCapture)
   }
 }
 
-  #ifdef SUNSHINE_BUILD_CUDA
+  #ifdef SKYLIGHT_BUILD_CUDA
 namespace {
   /**
    * @brief Fake GL->CUDA handoff steps that record their order and check plane access.
@@ -541,7 +541,7 @@ namespace {
     std::uint32_t gl_format;  ///< Sized GL internal format.
     CUarray_format cu_format;  ///< Expected CUDA array format.
     unsigned int channels;  ///< Expected channels per pixel.
-    #ifdef SUNSHINE_BUILD_VULKAN
+    #ifdef SKYLIGHT_BUILD_VULKAN
     VkFormat vk_format;  ///< Expected Vulkan format.
     #endif
   };
@@ -550,7 +550,7 @@ namespace {
    * @brief All plane formats a stream can use.
    */
   constexpr std::array plane_format_cases {
-    #ifdef SUNSHINE_BUILD_VULKAN
+    #ifdef SKYLIGHT_BUILD_VULKAN
     plane_format_case_t {GL_R8, CU_AD_FORMAT_UNSIGNED_INT8, 1, VK_FORMAT_R8_UNORM},
     plane_format_case_t {GL_RG8, CU_AD_FORMAT_UNSIGNED_INT8, 2, VK_FORMAT_R8G8_UNORM},
     plane_format_case_t {GL_R16, CU_AD_FORMAT_UNSIGNED_INT16, 1, VK_FORMAT_R16_UNORM},
@@ -775,7 +775,7 @@ TEST_P(CudaGlInteropFormatTest, ImportsDescribeThePlane) {
   EXPECT_EQ(f.state->imported_fds.size(), 2u);
 }
 
-    #ifdef SUNSHINE_BUILD_VULKAN
+    #ifdef SKYLIGHT_BUILD_VULKAN
 TEST_P(CudaGlInteropFormatTest, VulkanImageCanAliasAGlTexture) {
   const auto &expected = GetParam();
   VkExternalMemoryImageCreateInfo external_info = {.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO};
@@ -987,14 +987,14 @@ TEST(CudaGlInteropTest, RegistrationFailureIsReported) {
 }
 
 TEST(CudaGlInteropTest, DriverMatchesTheBuild) {
-    #ifdef SUNSHINE_BUILD_VULKAN
+    #ifdef SKYLIGHT_BUILD_VULKAN
   EXPECT_NE(cuda::make_shared_memory_driver(), nullptr);
     #else
   EXPECT_EQ(cuda::make_shared_memory_driver(), nullptr);
     #endif
 }
 
-    #ifdef SUNSHINE_BUILD_VULKAN
+    #ifdef SKYLIGHT_BUILD_VULKAN
 // The real handle types are opaque. Completing them here lets the fakes hand out real, distinct addresses.
 struct VkInstance_T {};  ///< Fake Vulkan instance.
 
@@ -2233,7 +2233,7 @@ TEST(CudaErrorLoggingTest, HandlesLookupFailuresAndNullTextIndependently) {
       };
       CUgraphicsResource resource = nullptr;
       logging::log_flush();
-      std::ifstream log_file {"test_sunshine.log", std::ios::ate};
+      std::ifstream log_file {"test_skylight.log", std::ios::ate};
       ASSERT_TRUE(log_file);
       const auto log_position = log_file.tellg();
 
@@ -2261,7 +2261,7 @@ TEST(CudaErrorLoggingTest, SuccessfulCallsDoNotLookUpOrLogErrors) {
   };
   CUgraphicsResource resource = nullptr;
   logging::log_flush();
-  std::ifstream log_file {"test_sunshine.log", std::ios::ate};
+  std::ifstream log_file {"test_skylight.log", std::ios::ate};
   ASSERT_TRUE(log_file);
   const auto log_position = log_file.tellg();
 
@@ -2289,7 +2289,7 @@ TEST_F(CudaGlDriverTest, GlCommandsWaitReportsFailures) {
   EXPECT_EQ(cuda::wait_for_gl_commands(), -1);
   EXPECT_TRUE(api().live.empty());
 }
-    #endif  // SUNSHINE_BUILD_VULKAN
+    #endif  // SKYLIGHT_BUILD_VULKAN
 
 namespace {
   /**
@@ -2571,6 +2571,6 @@ TEST(NvFbcCaptureSessionTest, KeepsDirectCaptureEnabledWhenStartingOnDesktop) {
   EXPECT_EQ(driver.sessions.front().bWithCursor, NVFBC_FALSE);
   EXPECT_EQ(driver.grab_calls, 0U);
 }
-  #endif  // SUNSHINE_BUILD_CUDA
+  #endif  // SKYLIGHT_BUILD_CUDA
 
 #endif  // __linux__

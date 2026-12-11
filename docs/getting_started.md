@@ -1,14 +1,14 @@
 # Getting Started
 
-The recommended method for running Sunshine is to use the [binaries](#binaries) included in the
+The recommended method for running skylight is to use the [binaries](#binaries) included in the
 [latest release][latest-release], unless otherwise specified.
 
-[Pre-releases](https://github.com/SunshineStream/Sunshine/releases) are also available. These should be considered beta,
+[Pre-releases](https://github.com/StapleTT/skylight/releases) are also available. These should be considered beta,
 and release artifacts may be missing when merging changes on a faster cadence.
 
 ## Binaries
 
-Binaries of Sunshine are created for each release. They are available for FreeBSD, Linux, macOS, and Windows.
+Binaries of skylight are created for each release. They are available for FreeBSD, Linux, macOS, and Windows.
 Binaries can be found in the [latest release][latest-release].
 
 > [!NOTE]
@@ -23,8 +23,8 @@ Binaries can be found in the [latest release][latest-release].
 > [!WARNING]
 > The Docker images are not recommended for most users.
 
-Docker images are available on [Dockerhub.io](https://hub.docker.com/repository/docker/lizardbyte/sunshine)
-and [ghcr.io](https://github.com/orgs/LizardByte/packages?repo_name=sunshine).
+Docker images are available on [Dockerhub.io](https://hub.docker.com/repository/docker/lizardbyte/skylight)
+and [ghcr.io](https://github.com/orgs/LizardByte/packages?repo_name=skylight).
 
 See [Docker](../DOCKER_README.md) for more information.
 
@@ -35,17 +35,17 @@ See [Docker](../DOCKER_README.md) for more information.
 
    | Architecture  | Package                                                                                                                                |
    |---------------|----------------------------------------------------------------------------------------------------------------------------------------|
-   | amd64/x86_64  | [Sunshine-FreeBSD-14.4-amd64.pkg](https://github.com/SunshineStream/Sunshine/releases/latest/download/Sunshine-FreeBSD-14.3-amd64.pkg)     |
-   | arm64/aarch64 | [Sunshine-FreeBSD-14.4-aarch64.pkg](https://github.com/SunshineStream/Sunshine/releases/latest/download/Sunshine-FreeBSD-14.3-aarch64.pkg) |
+   | amd64/x86_64  | [skylight-FreeBSD-14.4-amd64.pkg](https://github.com/StapleTT/skylight/releases/latest/download/skylight-FreeBSD-14.3-amd64.pkg)     |
+   | arm64/aarch64 | [skylight-FreeBSD-14.4-aarch64.pkg](https://github.com/StapleTT/skylight/releases/latest/download/skylight-FreeBSD-14.3-aarch64.pkg) |
 
 2. Open terminal and run the following command.
    ```sh
-   sudo pkg install ./Sunshine-FreeBSD-14.4-{arch}.pkg
+   sudo pkg install ./skylight-FreeBSD-14.4-{arch}.pkg
    ```
 
 #### Uninstall
 ```sh
-sudo pkg delete Sunshine
+sudo pkg delete skylight
 ```
 
 ### Linux
@@ -60,9 +60,9 @@ available for manual download from each GitHub release.
 CUDA is used for NVFBC capture and direct GPU-memory NVENC encoding.
 
 > [!IMPORTANT]
-> CUDA support is selected when Sunshine is compiled. If you build Sunshine for an NVIDIA GPU yourself, including
-> through the AUR or for a third-party repository such as Omarchy, install the CUDA Toolkit before building Sunshine.
-> Installing CUDA after Sunshine has been compiled does not add CUDA support; Sunshine must be rebuilt.
+> CUDA support is selected when skylight is compiled. If you build skylight for an NVIDIA GPU yourself, including
+> through the AUR or for a third-party repository such as Omarchy, install the CUDA Toolkit before building skylight.
+> Installing CUDA after skylight has been compiled does not add CUDA support; skylight must be rebuilt.
 >
 > This requirement does not apply when installing a prebuilt package supplied by LizardByte. In particular, the
 > Arch Linux package from LizardByte's [pacman-repo](https://github.com/LizardByte/pacman-repo) is already built with
@@ -85,17 +85,17 @@ see [NVIDIA's CUDA compatibility guide](https://docs.nvidia.com/deploy/cuda-comp
 
 ##### Install
 
-1. Download `sunshine_{version}_alpine{distro-version}_{arch}.apk` from the [latest release][latest-release].
+1. Download `skylight_{version}_alpine{distro-version}_{arch}.apk` from the [latest release][latest-release].
 2. Install the package as root. Release APKs use a per-build signing key, so explicitly allow the downloaded package.
 
    ```sh
-   apk add --allow-untrusted ./sunshine_{version}_alpine{distro-version}_{arch}.apk
+   apk add --allow-untrusted ./skylight_{version}_alpine{distro-version}_{arch}.apk
    ```
 
 ##### Uninstall
 
 ```sh
-apk del sunshine
+apk del skylight
 ```
 
 #### AppImage
@@ -110,25 +110,25 @@ apk del sunshine
 > Install your GPU's VA-API driver to use VA-API encoding. Both libva libraries must come from the same system package version.
 
 ##### Install
-1. Download `Sunshine_{version}_{arch}.AppImage`
+1. Download `skylight_{version}_{arch}.AppImage`
    into your home directory.
    ```bash
    cd ~
-   wget https://github.com/SunshineStream/Sunshine/releases/latest/download/Sunshine_{version}_{arch}.AppImage
+   wget https://github.com/StapleTT/skylight/releases/latest/download/skylight_{version}_{arch}.AppImage
    ```
 2. Open terminal and run the following command.
    ```bash
-   ./Sunshine_{version}_{arch}.AppImage --install
+   ./skylight_{version}_{arch}.AppImage --install
    ```
 
 ##### Run
 ```bash
-./Sunshine_{version}_{arch}.AppImage --install && ./Sunshine_{version}_{arch}.AppImage
+./skylight_{version}_{arch}.AppImage --install && ./skylight_{version}_{arch}.AppImage
 ```
 
 ##### Uninstall
 ```bash
-./Sunshine_{version}_{arch}.AppImage --remove
+./skylight_{version}_{arch}.AppImage --remove
 ```
 
 #### ArchLinux
@@ -137,7 +137,7 @@ apk del sunshine
 > Use AUR packages at your own risk.
 
 > [!IMPORTANT]
-> NVIDIA users installing Sunshine from LizardByte's pacman-repo do not need the CUDA Toolkit. If Sunshine is compiled
+> NVIDIA users installing skylight from LizardByte's pacman-repo do not need the CUDA Toolkit. If skylight is compiled
 > locally from the AUR or by another package provider, such as Omarchy, the builder must install the CUDA Toolkit before
 > compilation. Installing CUDA after the package was built cannot enable CUDA support in that package.
 
@@ -145,15 +145,15 @@ apk del sunshine
 Follow the instructions at LizardByte's [pacman-repo](https://github.com/LizardByte/pacman-repo) to add
 the repository. Then run the following command.
 ```bash
-pacman -S sunshine
+pacman -S skylight
 ```
 
 ##### Install PKGBUILD Archive
 Open terminal and run the following command.
 ```bash
-wget https://github.com/SunshineStream/Sunshine/releases/latest/download/sunshine.pkg.tar.gz
-tar -xvf sunshine.pkg.tar.gz
-cd sunshine
+wget https://github.com/StapleTT/skylight/releases/latest/download/skylight.pkg.tar.gz
+tar -xvf skylight.pkg.tar.gz
+cd skylight
 
 # install optional dependencies
 pacman -S cuda  # Nvidia GPU encoding support
@@ -164,7 +164,7 @@ makepkg -si
 
 ##### Uninstall
 ```bash
-pacman -R sunshine
+pacman -R skylight
 ```
 
 #### Debian/Ubuntu
@@ -183,22 +183,22 @@ automatically selects the appropriate Debian or Ubuntu release.
     ```}
 }
 
-Install Sunshine after configuring the repository.
+Install skylight after configuring the repository.
 
 ```bash
 sudo apt update
-sudo apt install sunshine
+sudo apt install skylight
 ```
 
 ##### Install from GitHub releases
 
-Download `sunshine_{version}-1+{distro}{distro-version}_{arch}.deb` and run the following command.
+Download `skylight_{version}-1+{distro}{distro-version}_{arch}.deb` and run the following command.
 ```bash
-sudo apt install ./sunshine_{version}-1+{distro}{distro-version}_{arch}.deb
+sudo apt install ./skylight_{version}-1+{distro}{distro-version}_{arch}.deb
 ```
 
 > [!NOTE]
-> The `{version}` is the Sunshine version. The `1+{distro}{distro-version}` suffix is the Debian package revision and
+> The `{version}` is the skylight version. The `1+{distro}{distro-version}` suffix is the Debian package revision and
 > identifies the distro used to build it. The `{arch}` is the architecture of your operating system.
 
 > [!TIP]
@@ -206,7 +206,7 @@ sudo apt install ./sunshine_{version}-1+{distro}{distro-version}_{arch}.deb
 
 ##### Uninstall
 ```bash
-sudo apt remove sunshine
+sudo apt remove skylight
 ```
 
 #### Fedora/OpenSUSE
@@ -228,32 +228,32 @@ automatically selects Fedora or openSUSE and the appropriate release.
     ```}
 }
 
-Install Sunshine with your distribution's package manager.
+Install skylight with your distribution's package manager.
 
 @tabs_grouped{distribution|:|
   @tab{ Fedora |:| ```bash
-    sudo dnf install Sunshine
+    sudo dnf install skylight
     ```}
   @tab{ openSUSE |:| ```bash
-    sudo zypper install Sunshine
+    sudo zypper install skylight
     ```}
 }
 
 ##### Install from GitHub releases
 
-Download `Sunshine-{version}-1.{distro+version}.{arch}.rpm` and run the following command.
+Download `skylight-{version}-1.{distro+version}.{arch}.rpm` and run the following command.
 
 @tabs_grouped{distribution|:|
   @tab{ Fedora |:| ```bash
-    sudo dnf install ./Sunshine-{version}-1.{distro+version}.{arch}.rpm
+    sudo dnf install ./skylight-{version}-1.{distro+version}.{arch}.rpm
     ```}
   @tab{ openSUSE |:| ```bash
-    sudo zypper install ./Sunshine-{version}-1.{distro+version}.{arch}.rpm
+    sudo zypper install ./skylight-{version}-1.{distro+version}.{arch}.rpm
     ```}
 }
 
 > [!NOTE]
-> The `{version}` is the Sunshine version. The `1` is the RPM package release. The `{distro+version}` is the distro and
+> The `{version}` is the skylight version. The `1` is the RPM package release. The `{distro+version}` is the distro and
 > distro version of the distro we built the package on. The `{arch}` is the architecture of your operating system.
 
 > [!TIP]
@@ -263,17 +263,17 @@ Download `Sunshine-{version}-1.{distro+version}.{arch}.rpm` and run the followin
 
 @tabs_grouped{distribution|:|
   @tab{ Fedora |:| ```bash
-    sudo dnf remove Sunshine
+    sudo dnf remove skylight
     ```}
   @tab{ openSUSE |:| ```bash
-    sudo zypper remove Sunshine
+    sudo zypper remove skylight
     ```}
 }
 
 ##### Install (Copr)
 
 > [!IMPORTANT]
-> Stable builds are only available if the Sunshine release was made after the Fedora version release.
+> Stable builds are only available if the skylight release was made after the Fedora version release.
 > Because of this, it is often recommended to use the beta copr; however, you do not need to regularly update.
 > This could lead to annoyances in rare cases where there may be a breaking change.
 
@@ -289,12 +289,12 @@ Download `Sunshine-{version}-1.{distro+version}.{arch}.rpm` and run the followin
 
 2. Install the package.
    ```bash
-   sudo dnf install Sunshine
+   sudo dnf install skylight
    ```
 
 ##### Uninstall
 ```bash
-sudo dnf remove Sunshine
+sudo dnf remove skylight
 ```
 
 #### Flatpak
@@ -306,7 +306,7 @@ sudo dnf remove Sunshine
 Using this package requires that you have [Flatpak](https://flatpak.org/setup) installed.
 
 ##### Download (local option)
-1. Download `sunshine_{arch}.flatpak` and run the following command.
+1. Download `skylight_{arch}.flatpak` and run the following command.
 
    > [!NOTE]
    > Replace `{arch}` with your system architecture.
@@ -314,45 +314,45 @@ Using this package requires that you have [Flatpak](https://flatpak.org/setup) i
 ##### Install (system level)
 **Flathub**
 ```bash
-flatpak install --system flathub dev.lizardbyte.app.Sunshine
+flatpak install --system flathub io.github.staplett.skylight
 ```
 
 **Local**
 ```bash
-flatpak install --system ./sunshine_{arch}.flatpak
+flatpak install --system ./skylight_{arch}.flatpak
 ```
 
 ##### Install (user level)
 **Flathub**
 ```bash
-flatpak install --user flathub dev.lizardbyte.app.Sunshine
+flatpak install --user flathub io.github.staplett.skylight
 ```
 
 **Local**
 ```bash
-flatpak install --user ./sunshine_{arch}.flatpak
+flatpak install --user ./skylight_{arch}.flatpak
 ```
 
 ##### Additional installation (required)
 Run this command after installing or updating the Flatpak so the privileged host
-udev rules stay synchronized with Sunshine:
+udev rules stay synchronized with skylight:
 
 ```bash
-flatpak run --command=additional-install.sh dev.lizardbyte.app.Sunshine
+flatpak run --command=additional-install.sh io.github.staplett.skylight
 ```
 
 The script prompts for administrator authorization. If a step fails, resolve the
-reported error and rerun the command before starting Sunshine.
+reported error and rerun the command before starting skylight.
 
 ##### Run with NVFBC capture (X11 Only) or XDG Portal (Wayland Only)
 ```bash
-flatpak run dev.lizardbyte.app.Sunshine
+flatpak run io.github.staplett.skylight
 ```
 
 ##### Uninstall
 ```bash
-flatpak run --command=remove-additional-install.sh dev.lizardbyte.app.Sunshine
-flatpak uninstall --delete-data dev.lizardbyte.app.Sunshine
+flatpak run --command=remove-additional-install.sh io.github.staplett.skylight
+flatpak uninstall --delete-data io.github.staplett.skylight
 ```
 
 #### Homebrew
@@ -367,17 +367,17 @@ This package requires that you have [Homebrew](https://docs.brew.sh/Installation
 brew update
 brew upgrade
 brew tap LizardByte/homebrew
-brew install sunshine
-sudo "$(brew --prefix sunshine)/bin/postinst"
+brew install skylight
+sudo "$(brew --prefix skylight)/bin/postinst"
 ```
 
 ##### Uninstall
 ```bash
-brew uninstall sunshine
+brew uninstall skylight
 ```
 
 > [!TIP]
-> For beta you can replace `sunshine` with `sunshine-beta` in the above commands.
+> For beta you can replace `skylight` with `skylight-beta` in the above commands.
 
 ### macOS
 
@@ -389,11 +389,11 @@ To use gamepads, download the macOS universal libvirtualhid DMG from the link ab
 **Install libvirtualhid.command** to install Virtual HID Broker. In **System Settings > Privacy & Security >
 Device Control and Data Access**, add `/Applications/VirtualHIDBroker.app` and enable it. Restart the broker if
 you changed this permission with `sudo launchctl kickstart -k system/dev.lizardbyte.app.libvirtualhid`.
-Activate the machine license in Sunshine’s
+Activate the machine license in skylight’s
 **Troubleshooting > Virtual HID Broker License** section. In **Configuration > Input**, turn on **Enable Gamepad Input**
 and choose the emulated gamepad. The Gamepad Backend setting can be set to **None** to disable gamepads without affecting
-keyboard or mouse input. Sunshine’s menu bar **Virtual HID Broker** submenu shows the license status and links
-for license management and downloads. Sunshine’s DMG does not contain the broker. Keyboard and mouse input use the
+keyboard or mouse input. skylight’s menu bar **Virtual HID Broker** submenu shows the license status and links
+for license management and downloads. skylight’s DMG does not contain the broker. Keyboard and mouse input use the
 standard macOS synthetic-input permission path.
 
 #### DMG
@@ -406,16 +406,16 @@ Prebuilt DMG packages require macOS 15.0 (Sequoia) or newer.
 
    | Architecture          | Package                                                                                                                |
    |-----------------------|------------------------------------------------------------------------------------------------------------------------|
-   | arm64 (Apple Silicon) | [Sunshine-macOS-arm64.dmg](https://github.com/SunshineStream/Sunshine/releases/latest/download/Sunshine-macOS-arm64.dmg)   |
-   | x86_64 (Intel)        | [Sunshine-macOS-x86_64.dmg](https://github.com/SunshineStream/Sunshine/releases/latest/download/Sunshine-macOS-x86_64.dmg) |
+   | arm64 (Apple Silicon) | [skylight-macOS-arm64.dmg](https://github.com/StapleTT/skylight/releases/latest/download/skylight-macOS-arm64.dmg)   |
+   | x86_64 (Intel)        | [skylight-macOS-x86_64.dmg](https://github.com/StapleTT/skylight/releases/latest/download/skylight-macOS-x86_64.dmg) |
 
 2. Open the downloaded `.dmg` file.
-3. Drag `Sunshine.app` into the `Applications` folder.
+3. Drag `skylight.app` into the `Applications` folder.
 4. Eject the disk image.
 
 ##### Uninstall
-1. Quit Sunshine if it is running.
-2. Open `Finder`, navigate to `Applications`, and drag `Sunshine.app` to the Trash.
+1. Quit skylight if it is running.
+2. Open `Finder`, navigate to `Applications`, and drag `skylight.app` to the Trash.
 
 #### Homebrew
 This package requires that you have [Homebrew](https://docs.brew.sh/Installation) installed.
@@ -425,21 +425,21 @@ This package requires that you have [Homebrew](https://docs.brew.sh/Installation
 brew update
 brew upgrade
 brew tap LizardByte/homebrew
-brew install sunshine
+brew install skylight
 ```
 
 ##### Uninstall
 ```bash
-brew uninstall sunshine
+brew uninstall skylight
 ```
 
 > [!TIP]
-> For beta you can replace `sunshine` with `sunshine-beta` in the above commands.
+> For beta you can replace `skylight` with `skylight-beta` in the above commands.
 
 ### Windows
 
 > [!NOTE]
-> Sunshine supports ARM64 on Windows; however, this should be considered experimental. This version does not properly
+> skylight supports ARM64 on Windows; however, this should be considered experimental. This version does not properly
 > support GPU scheduling and any hardware acceleration.
 
 #### Installer (recommended)
@@ -452,18 +452,18 @@ brew uninstall sunshine
 
    | Architecture          | Installer                                                                                                                                    |
    |-----------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
-   | AMD64/x64 (Intel/AMD) | [Sunshine-Windows-AMD64-installer.msi](https://github.com/SunshineStream/Sunshine/releases/latest/download/Sunshine-Windows-AMD64-installer.msi) |
-   | ARM64                 | [Sunshine-Windows-ARM64-installer.msi](https://github.com/SunshineStream/Sunshine/releases/latest/download/Sunshine-Windows-ARM64-installer.msi) |
+   | AMD64/x64 (Intel/AMD) | [skylight-Windows-AMD64-installer.msi](https://github.com/StapleTT/skylight/releases/latest/download/skylight-Windows-AMD64-installer.msi) |
+   | ARM64                 | [skylight-Windows-ARM64-installer.msi](https://github.com/StapleTT/skylight/releases/latest/download/skylight-Windows-ARM64-installer.msi) |
 
 > [!TIP]
 > Installer logs can be found in the following directory:
-> `%%TEMP%/Sunshine/logs/install/`
+> `%%TEMP%/skylight/logs/install/`
 
 > [!CAUTION]
 > You should carefully select or unselect the options you want to install. Do not blindly install or
 > enable features.
 
-To uninstall, find Sunshine in the list <a href="ms-settings:installed-apps">here</a> and select "Uninstall" from the
+To uninstall, find skylight in the list <a href="ms-settings:installed-apps">here</a> and select "Uninstall" from the
 overflow menu. Different versions of Windows may provide slightly different steps for uninstall.
 
 #### Standalone (lite version)
@@ -476,8 +476,8 @@ overflow menu. Different versions of Windows may provide slightly different step
 
    | Architecture          | Installer                                                                                                                          |
    |-----------------------|------------------------------------------------------------------------------------------------------------------------------------|
-   | AMD64/x64 (Intel/AMD) | [Sunshine-Windows-AMD64-lite.zip](https://github.com/SunshineStream/Sunshine/releases/latest/download/Sunshine-Windows-AMD64-lite.zip) |
-   | ARM64                 | [Sunshine-Windows-ARM64-lite.zip](https://github.com/SunshineStream/Sunshine/releases/latest/download/Sunshine-Windows-ARM64lite.zip)  |
+   | AMD64/x64 (Intel/AMD) | [skylight-Windows-AMD64-lite.zip](https://github.com/StapleTT/skylight/releases/latest/download/skylight-Windows-AMD64-lite.zip) |
+   | ARM64                 | [skylight-Windows-ARM64-lite.zip](https://github.com/StapleTT/skylight/releases/latest/download/skylight-Windows-ARM64lite.zip)  |
 
 2. Open command prompt as administrator
 3. Firewall rules
@@ -534,41 +534,41 @@ After adding yourself to the group, log out and log back in for the changes to t
 
 **Start once**
 ```bash
-systemctl --user start app-dev.lizardbyte.app.Sunshine
+systemctl --user start app-io.github.staplett.skylight
 ```
 
 **Start on boot**
 ```bash
-systemctl --user --now enable app-dev.lizardbyte.app.Sunshine
+systemctl --user --now enable app-io.github.staplett.skylight
 ```
 
 > [!NOTE]
-> The service has been renamed to "app-dev.lizardbyte.app.Sunshine" in order to increase compatibility with
-> XDG Desktop Portal, but it is also aliased to "sunshine.service" for convenience.
+> The service has been renamed to "app-io.github.staplett.skylight" in order to increase compatibility with
+> XDG Desktop Portal, but it is also aliased to "skylight.service" for convenience.
 
 ### macOS
-On first launch, Sunshine requests Screen Recording and keyboard and mouse control when those features are enabled.
+On first launch, skylight requests Screen Recording and keyboard and mouse control when those features are enabled.
 It also requests Microphone access if you configured a custom **Audio Sink**, and optional Notifications access when
 the system tray is enabled. Open **Troubleshooting > Permissions** in the Web UI to review these permissions or
-open their System Settings pages. Sunshine restarts once after missing required permissions are granted, including
+open their System Settings pages. skylight restarts once after missing required permissions are granted, including
 when a permission was removed and later restored.
 If macOS offers **Quit & Reopen** after you allow Screen Recording, choose it so the running process receives the new
-access. Sunshine exits its tray and server threads before macOS reopens it.
+access. skylight exits its tray and server threads before macOS reopens it.
 
-On macOS 15 and newer, macOS requests Local Network access when Sunshine advertises itself with Bonjour. System Audio
+On macOS 15 and newer, macOS requests Local Network access when skylight advertises itself with Bonjour. System Audio
 Recording access is requested once at startup with a brief audio tap, when the first stream captures audio if startup
 access was unavailable, or when you use its Web UI button. The button also opens Screen & System Audio Recording
-settings. macOS does not offer Sunshine a passive status check for Local Network
+settings. macOS does not offer skylight a passive status check for Local Network
 or System Audio Recording, so the Web UI identifies them as permissions handled when used. The Local Network button
 opens **Privacy & Security**; choose **Local Network** there to manage app access.
-Sunshine uses libvirtualhid to send keyboard and mouse events through CoreGraphics. Virtual gamepads use the separately
-installed Virtual HID Broker described in the macOS gamepad setup above. Sunshine shows the broker's availability and
+skylight uses libvirtualhid to send keyboard and mouse events through CoreGraphics. Virtual gamepads use the separately
+installed Virtual HID Broker described in the macOS gamepad setup above. skylight shows the broker's availability and
 license under **Troubleshooting > Virtual Input**.
-If a macOS privacy switch is enabled but Sunshine still reports access denied, remove that Sunshine entry and add the
+If a macOS privacy switch is enabled but skylight still reports access denied, remove that skylight entry and add the
 installed app again. Development builds should use a consistent Apple-issued signing identity so macOS can recognize
 the app across updates.
 
-Sunshine supports native system audio capture on macOS 14.0 (Sonoma) and newer via Apple’s Audio Tap API.
+skylight supports native system audio capture on macOS 14.0 (Sonoma) and newer via Apple’s Audio Tap API.
 To use it, simply leave the **Audio Sink** setting blank.
 
 If you prefer to manage your own loopback device, you can still use
@@ -583,12 +583,12 @@ and enter its device name in the [audio_sink](configuration.md#audio_sink) field
 > Gamepads are not currently supported.
 
 ### Windows
-Sunshine supports two virtual gamepad backends on Windows. You can install the
+skylight supports two virtual gamepad backends on Windows. You can install the
 [Virtual HID Broker](https://github.com/LizardByte/libvirtualhid/releases/latest) separately as an optional paid upgrade.
 Its Windows package includes a broker service and user-mode driver for a Raw Input keyboard and mouse plus full virtual
 gamepad support. ViGEmBus remains available as a limited alternative for Xbox 360 and DualShock 4 gamepads, but it has reached end of life.
 
-When Virtual HID Broker is used, Sunshine requires libvirtualhid version `2026.914.1218.10` or newer.
+When Virtual HID Broker is used, skylight requires libvirtualhid version `2026.914.1218.10` or newer.
 
 Compared with the ViGEmBus fallback, Virtual HID Broker can create Xbox One, Xbox Series, DualSense, Nintendo Switch
 Pro, and Generic gamepads in addition to Xbox 360 and DualShock 4. It can also expose controller-specific features such
@@ -605,36 +605,36 @@ mouse so applications using Raw Input can receive them. Absolute mouse positioni
 injection. When the driver-backed mouse cannot be created, libvirtualhid retains its legacy SendInput fallback.
 
 The Virtual HID Broker requires an active paid machine license for driver-backed devices, including gamepads and the Raw
-Input keyboard and mouse. Sunshine shows the current license status and actions on the Web UI Troubleshooting page and
-in the **Virtual HID Broker** system tray submenu. In **Configuration > Input**, choose whether Sunshine may use **All
-Available Drivers**, only **Virtual HID Broker**, or only **ViGEmBus**. Sunshine continues to show the selection prompt
-until this setting is saved. If an active Virtual HID Broker license is already present, Sunshine selects **All Available
-Drivers** automatically. That policy prefers Virtual HID Broker. When its license is not valid, Sunshine falls back to
+Input keyboard and mouse. skylight shows the current license status and actions on the Web UI Troubleshooting page and
+in the **Virtual HID Broker** system tray submenu. In **Configuration > Input**, choose whether skylight may use **All
+Available Drivers**, only **Virtual HID Broker**, or only **ViGEmBus**. skylight continues to show the selection prompt
+until this setting is saved. If an active Virtual HID Broker license is already present, skylight selects **All Available
+Drivers** automatically. That policy prefers Virtual HID Broker. When its license is not valid, skylight falls back to
 ViGEmBus for Xbox 360 and DualShock 4 gamepads and to SendInput for keyboard and mouse. Selecting only **ViGEmBus**
 suppresses Virtual HID Broker startup notifications and limits the available emulated gamepads to Xbox 360 and
 DualShock 4. **None** disables all virtual gamepads and their startup notices without affecting keyboard or mouse
-input. Sunshine recreates the shared keyboard and mouse after a successful license action, so switching between
-the HID and SendInput paths does not require restarting Sunshine.
+input. skylight recreates the shared keyboard and mouse after a successful license action, so switching between
+the HID and SendInput paths does not require restarting skylight.
 
 After installing or updating virtual input drivers, it is recommended to restart your computer.
 
 ## Usage
 
 ### Basic usage
-If Sunshine is not installed/running as a service, then start Sunshine with the following command, unless a start
+If skylight is not installed/running as a service, then start skylight with the following command, unless a start
 command is listed in the specified package [install](#install) instructions above.
 
 > [!NOTE]
-> A service is a process that runs in the background. This is the default when installing Sunshine from the
-> Windows installer. Running multiple instances of Sunshine is not advised.
+> A service is a process that runs in the background. This is the default when installing skylight from the
+> Windows installer. Running multiple instances of skylight is not advised.
 
 ```bash
-sunshine
+skylight
 ```
 
 ### Specify config file
 ```bash
-sunshine <directory of conf file>/sunshine.conf
+skylight <directory of conf file>/skylight.conf
 ```
 
 > [!NOTE]
@@ -642,30 +642,30 @@ sunshine <directory of conf file>/sunshine.conf
 > If no config file is entered, the default location will be used.
 > The configuration file specified will be created if it doesn't exist.
 
-### Start Sunshine over SSH (Linux/X11)
+### Start skylight over SSH (Linux/X11)
 Assuming you are already logged into the host, you can use this command
 
 ```bash
-ssh <user>@<ip_address> 'export DISPLAY=:0; sunshine'
+ssh <user>@<ip_address> 'export DISPLAY=:0; skylight'
 ```
 
 If you are logged into the host with only a tty (teletypewriter), you can use `startx` to start the X server prior to
-executing Sunshine. You nay need to add `sleep` between `startx` and `sunshine` to allow more time for the display to
+executing skylight. You nay need to add `sleep` between `startx` and `skylight` to allow more time for the display to
 be ready.
 
 ```bash
-ssh <user>@<ip_address> 'startx &; export DISPLAY=:0; sunshine'
+ssh <user>@<ip_address> 'startx &; export DISPLAY=:0; skylight'
 ```
 
 > [!TIP]
 > You could also use the `~/.bash_profile` or `~/.bashrc` files to set up the `DISPLAY` variable.
 
-@seealso{See [Remote SSH Headless Setup](https://app.lizardbyte.dev/2023-09-14-remote-ssh-headless-sunshine-setup)
+@seealso{See [Remote SSH Headless Setup](https://app.lizardbyte.dev/2023-09-14-remote-ssh-headless-skylight-setup)
 on how to set up a headless streaming server without autologin and dummy plugs (X11 + NVidia GPUs)}
 
 ### Configuration
 
-Sunshine is configured via the web ui, which is available on [https://localhost:47990](https://localhost:47990)
+skylight is configured via the web ui, which is available on [https://localhost:47990](https://localhost:47990)
 by default. You may replace *localhost* with your internal ip address.
 
 > [!NOTE]
@@ -681,7 +681,7 @@ by default. You may replace *localhost* with your internal ip address.
    ![Applications](images/applications.png)
 3. Adjust any configuration settings as needed. You can search for options in the search bar.
    ![Configuration](images/configuration-search.png)
-4. Find Moonlight clients and other tools for Sunshine in the `Featured Apps` tab.
+4. Find Moonlight clients and other tools for skylight in the `Featured Apps` tab.
    ![Featured Apps](images/featured-apps.png)
 5. In Moonlight, you may need to add the PC manually.
 6. When Moonlight requests for you insert the pin:
@@ -702,13 +702,13 @@ To get a list of available arguments, run the following command.
 
 @tabs_grouped{linux-package|:|
    @tab{ General |:| ```bash
-      sunshine --help
+      skylight --help
       ```}
    @tab{ AppImage |:| ```bash
-      ./Sunshine_{version}_{arch}.AppImage --help
+      ./skylight_{version}_{arch}.AppImage --help
       ```}
    @tab{ Flatpak |:| ```bash
-      flatpak run --command=sunshine dev.lizardbyte.app.Sunshine --help
+      flatpak run --command=skylight io.github.staplett.skylight --help
       ```}
 }
 
@@ -724,11 +724,11 @@ All shortcuts start with `Ctrl+Alt+Shift`, just like Moonlight.
 * You can use Environment variables in place of values
 * `$(HOME)` will be replaced by the value of `$HOME`
 * `$$` will be replaced by `$`, e.g. `$$(HOME)` will be become `$(HOME)`
-* `env` - Adds or overwrites Environment variables for the commands/applications run by Sunshine.
+* `env` - Adds or overwrites Environment variables for the commands/applications run by skylight.
   This can only be changed by modifying the `apps.json` file directly.
 
 ### Considerations
-* On Windows, Sunshine uses the Desktop Duplication API which only supports capturing from the GPU used for display.
+* On Windows, skylight uses the Desktop Duplication API which only supports capturing from the GPU used for display.
   If you want to capture and encode on the eGPU, connect a display or HDMI dummy display dongle to it and run the games
   on that display.
 * When an application is started, if there is an application already running, it will be terminated.
@@ -744,9 +744,9 @@ All shortcuts start with `Ctrl+Alt+Shift`, just like Moonlight.
   the name "Desktop" and "desktop.png" as the image path.
 * If inputs (mouse, keyboard, gamepads...) aren't working after connecting:
 
-  * On FreeBSD/Linux, add the user running sunshine to the `input` group.
+  * On FreeBSD/Linux, add the user running skylight to the `input` group.
 
-* The FreeBSD version of Sunshine is missing some features that are present on Linux.
+* The FreeBSD version of skylight is missing some features that are present on Linux.
   The following are known limitations.
 
   * Only X11 and Wayland capture are supported
@@ -798,4 +798,4 @@ Guides are available [here](guides.md).
 Tutorials and Guides are community generated. Want to contribute? Reach out to us on our discord server.}
 
 
-[latest-release]: https://github.com/SunshineStream/Sunshine/releases/latest
+[latest-release]: https://github.com/StapleTT/skylight/releases/latest

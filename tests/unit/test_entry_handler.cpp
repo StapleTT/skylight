@@ -29,14 +29,14 @@ private:
 protected:
   void SetUp() override {
     BaseTest::SetUp();
-    original_bind_address = config::sunshine.bind_address;
-    original_port = config::sunshine.port;
-    config::sunshine.port = 47989;
+    original_bind_address = config::skylight.bind_address;
+    original_port = config::skylight.port;
+    config::skylight.port = 47989;
   }
 
   void TearDown() override {
-    config::sunshine.bind_address = original_bind_address;
-    config::sunshine.port = original_port;
+    config::skylight.bind_address = original_bind_address;
+    config::skylight.port = original_port;
     BaseTest::TearDown();
   }
 };
@@ -45,7 +45,7 @@ protected:
  * @brief Test that Web UI URLs use localhost when no bind address is configured.
  */
 TEST_F(LaunchUiUrlTest, UsesLocalhostWithoutBindAddress) {
-  config::sunshine.bind_address = "";
+  config::skylight.bind_address = "";
 
   EXPECT_EQ(get_launch_ui_url(), "https://localhost:47990");
   EXPECT_EQ(get_launch_ui_url("/pin"), "https://localhost:47990/pin");
@@ -55,7 +55,7 @@ TEST_F(LaunchUiUrlTest, UsesLocalhostWithoutBindAddress) {
  * @brief Test that Web UI URLs use the configured IPv4 bind address.
  */
 TEST_F(LaunchUiUrlTest, UsesConfiguredIPv4Address) {
-  config::sunshine.bind_address = "198.51.100.56";
+  config::skylight.bind_address = "198.51.100.56";
 
   EXPECT_EQ(get_launch_ui_url(), "https://198.51.100.56:47990");
 }
@@ -64,7 +64,7 @@ TEST_F(LaunchUiUrlTest, UsesConfiguredIPv4Address) {
  * @brief Test that Web UI URLs enclose configured IPv6 bind addresses in brackets.
  */
 TEST_F(LaunchUiUrlTest, EscapesConfiguredIPv6Address) {
-  config::sunshine.bind_address = "2001:db8::1";
+  config::skylight.bind_address = "2001:db8::1";
 
   EXPECT_EQ(get_launch_ui_url("/config"), "https://[2001:db8::1]:47990/config");
 }
@@ -74,9 +74,9 @@ TEST(EntryHandlerTests, LogPublisherDataTest) {
   log_publisher_data();
 
   // check if specific log messages exist
-  ASSERT_TRUE(log_checker::line_starts_with("test_sunshine.log", "Info: Package Publisher: "));
-  ASSERT_TRUE(log_checker::line_starts_with("test_sunshine.log", "Info: Publisher Website: "));
-  ASSERT_TRUE(log_checker::line_starts_with("test_sunshine.log", "Info: Get support: "));
+  ASSERT_TRUE(log_checker::line_starts_with("test_skylight.log", "Info: Package Publisher: "));
+  ASSERT_TRUE(log_checker::line_starts_with("test_skylight.log", "Info: Publisher Website: "));
+  ASSERT_TRUE(log_checker::line_starts_with("test_skylight.log", "Info: Get support: "));
 }
 
 /**
@@ -93,18 +93,18 @@ protected:
    */
   void SetUp() override {
     BaseTest::SetUp();
-    original_credentials_file = config::sunshine.credentials_file;
-    const auto directory = std::filesystem::temp_directory_path() / boost::filesystem::unique_path("sunshine-test-creds-%%%%%%%%%%%%%%%%").string();  // NOSONAR(cpp:S5443): The directory is reserved before use.
+    original_credentials_file = config::skylight.credentials_file;
+    const auto directory = std::filesystem::temp_directory_path() / boost::filesystem::unique_path("skylight-test-creds-%%%%%%%%%%%%%%%%").string();  // NOSONAR(cpp:S5443): The directory is reserved before use.
     ASSERT_TRUE(std::filesystem::create_directory(directory));
     credentials_path_ = directory / "credentials.json";
-    config::sunshine.credentials_file = credentials_path_.string();
+    config::skylight.credentials_file = credentials_path_.string();
   }
 
   /**
    * @brief Restore the original path and clean up the fixture's directory.
    */
   void TearDown() override {
-    config::sunshine.credentials_file = original_credentials_file;
+    config::skylight.credentials_file = original_credentials_file;
     if (!credentials_path_.empty()) {
       EXPECT_NO_THROW(std::filesystem::remove_all(credentials_path_.parent_path()));
     }
@@ -121,16 +121,16 @@ protected:
  */
 TEST_F(CredsCommandTest, MissingArgumentsPrintHelpWithoutSavingCredentials) {
   std::array<char *, 1> no_args {nullptr};
-  EXPECT_EQ(args::creds("sunshine", 0, no_args.data()), 0);
-  EXPECT_TRUE(coutBuffer().str().contains("Usage: sunshine"));
+  EXPECT_EQ(args::creds("skylight", 0, no_args.data()), 0);
+  EXPECT_TRUE(coutBuffer().str().contains("Usage: skylight"));
   EXPECT_FALSE(std::filesystem::exists(credentials_path()));
   coutBuffer().str({});
 
   // Only the username was supplied. The password slot is the argv terminator.
   std::string username {"user"};
   std::array<char *, 2> one_arg {username.data(), nullptr};
-  EXPECT_EQ(args::creds("sunshine", 1, one_arg.data()), 0);
-  EXPECT_TRUE(coutBuffer().str().contains("Usage: sunshine"));
+  EXPECT_EQ(args::creds("skylight", 1, one_arg.data()), 0);
+  EXPECT_TRUE(coutBuffer().str().contains("Usage: skylight"));
   EXPECT_FALSE(std::filesystem::exists(credentials_path()));
 }
 
@@ -141,15 +141,15 @@ TEST_F(CredsCommandTest, HelpArgumentDoesNotSaveCredentials) {
   std::string help {"help"};
   std::string secret {"secret"};
   std::array<char *, 3> help_username {help.data(), secret.data(), nullptr};
-  EXPECT_EQ(args::creds("sunshine", 2, help_username.data()), 0);
-  EXPECT_TRUE(coutBuffer().str().contains("Usage: sunshine"));
+  EXPECT_EQ(args::creds("skylight", 2, help_username.data()), 0);
+  EXPECT_TRUE(coutBuffer().str().contains("Usage: skylight"));
   EXPECT_FALSE(std::filesystem::exists(credentials_path()));
   coutBuffer().str({});
 
   std::string username {"user"};
   std::array<char *, 3> help_password {username.data(), help.data(), nullptr};
-  EXPECT_EQ(args::creds("sunshine", 2, help_password.data()), 0);
-  EXPECT_TRUE(coutBuffer().str().contains("Usage: sunshine"));
+  EXPECT_EQ(args::creds("skylight", 2, help_password.data()), 0);
+  EXPECT_TRUE(coutBuffer().str().contains("Usage: skylight"));
   EXPECT_FALSE(std::filesystem::exists(credentials_path()));
 }
 
@@ -160,6 +160,6 @@ TEST_F(CredsCommandTest, SavesProvidedCredentials) {
   std::string username {"user"};
   std::string secret {"secret"};
   std::array<char *, 3> argv {username.data(), secret.data(), nullptr};
-  EXPECT_EQ(args::creds("sunshine", 2, argv.data()), 0);
+  EXPECT_EQ(args::creds("skylight", 2, argv.data()), 0);
   EXPECT_TRUE(std::filesystem::exists(credentials_path()));
 }

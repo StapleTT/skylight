@@ -201,7 +201,7 @@ namespace wl {
     return bus_id;
   }
 
-#ifdef SUNSHINE_BUILD_CUDA
+#ifdef SKYLIGHT_BUILD_CUDA
   static std::optional<std::string> default_cuda_pci_bus_id(int cuda_index) {
     return cuda::device_pci_bus_id(cuda_index);
   }
@@ -243,7 +243,7 @@ namespace wl {
       return true;
     }
 
-#ifdef SUNSHINE_BUILD_CUDA
+#ifdef SKYLIGHT_BUILD_CUDA
     if (hwdevice_type == cuda) {
       // Zero-copy is only valid when capture and NVENC run on the same GPU, so
       // compare PCI identity against the CUDA encode device instead of trusting
@@ -358,7 +358,7 @@ namespace wl {
       }
 
       mem_type = hwdevice_type;
-#ifdef SUNSHINE_BUILD_CUDA
+#ifdef SKYLIGHT_BUILD_CUDA
       // Cross-GPU NVENC cannot import tiled dmabufs, so resolve once here whether capture
       // must allocate linear buffers instead. The render node cannot change mid-stream, and
       // snapshot() runs per frame and must not redo device queries (or repeat warnings) per frame.
@@ -524,7 +524,7 @@ namespace wl {
      * @brief Wait until the next frame may be asked for.
      *
      * Paced capture sleeps to a clock of its own and then asks for a frame.
-     * That request makes the compositor commit at a time Sunshine chose, and
+     * That request makes the compositor commit at a time skylight chose, and
      * the same picture can be captured twice while another is never seen.
      *
      * Event-driven capture has no clock. The request is answered by the next
@@ -670,7 +670,7 @@ namespace wl {
 
       gl::ctx.BindTexture(GL_TEXTURE_2D, (*rgb_opt)->tex[0]);
 
-      // Don't remove these lines, see https://github.com/LizardByte/Sunshine/issues/453
+      // Don't remove these lines, see https://github.com/LizardByte/skylight/issues/453
       int h;
       int w;
       gl::ctx.GetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &w);
@@ -721,17 +721,17 @@ namespace wl {
     /**
      * @brief Create AVCodec encode device.
      *
-     * @param pix_fmt Sunshine pixel format to convert or allocate for.
+     * @param pix_fmt skylight pixel format to convert or allocate for.
      * @return Constructed AVCodec encode device object.
      */
     std::unique_ptr<platf::avcodec_encode_device_t> make_avcodec_encode_device(platf::pix_fmt_e pix_fmt) override {
-#ifdef SUNSHINE_BUILD_VAAPI
+#ifdef SKYLIGHT_BUILD_VAAPI
       if (mem_type == platf::mem_type_e::vaapi) {
         return va::make_avcodec_encode_device(width, height, false);
       }
 #endif
 
-#ifdef SUNSHINE_BUILD_CUDA
+#ifdef SKYLIGHT_BUILD_CUDA
       if (mem_type == platf::mem_type_e::cuda) {
         return cuda::make_avcodec_encode_device(width, height, false);
       }
@@ -836,23 +836,23 @@ namespace wl {
     /**
      * @brief Create AVCodec encode device.
      *
-     * @param pix_fmt Sunshine pixel format to convert or allocate for.
+     * @param pix_fmt skylight pixel format to convert or allocate for.
      * @return Constructed AVCodec encode device object.
      */
     std::unique_ptr<platf::avcodec_encode_device_t> make_avcodec_encode_device(platf::pix_fmt_e pix_fmt) override {
-#ifdef SUNSHINE_BUILD_VAAPI
+#ifdef SKYLIGHT_BUILD_VAAPI
       if (mem_type == platf::mem_type_e::vaapi) {
         return va::make_avcodec_encode_device(width, height, 0, 0, true);
       }
 #endif
 
-#ifdef SUNSHINE_BUILD_CUDA
+#ifdef SKYLIGHT_BUILD_CUDA
       if (mem_type == platf::mem_type_e::cuda) {
         return cuda::make_avcodec_gl_encode_device(width, height, 0, 0);
       }
 #endif
 
-#ifdef SUNSHINE_BUILD_VULKAN
+#ifdef SKYLIGHT_BUILD_VULKAN
       if (mem_type == platf::mem_type_e::vulkan) {
         return vk::make_avcodec_encode_device_vram(width, height, 0, 0);
       }
@@ -879,7 +879,7 @@ namespace wl {
      */
     void init_encoder_modifiers(platf::mem_type_e hwdevice_type) {
       if (hwdevice_type == platf::mem_type_e::vulkan) {
-#ifdef SUNSHINE_BUILD_VULKAN
+#ifdef SKYLIGHT_BUILD_VULKAN
         encoder_modifiers = vk::get_supported_capture_modifiers();
         if (!encoder_modifiers.empty()) {
           intersected_modifiers = wl::intersect_modifiers(interface.supported_modifiers, encoder_modifiers);
@@ -921,7 +921,7 @@ namespace platf {
       return wlr;
     }
 
-#ifndef SUNSHINE_BUILD_CUDA
+#ifndef SKYLIGHT_BUILD_CUDA
     if (hwdevice_type == cuda) {
       BOOST_LOG(warning) << "This build does not include CUDA support. Falling back to GPU -> RAM -> GPU for NVENC."sv;
     }

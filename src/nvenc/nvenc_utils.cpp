@@ -35,9 +35,9 @@ namespace NVENC_NAMESPACE {
 #endif
 
   /**
-   * @brief Convert a Sunshine pixel format to the matching NVENC buffer format.
+   * @brief Convert a skylight pixel format to the matching NVENC buffer format.
    */
-  NV_ENC_BUFFER_FORMAT nvenc_format_from_sunshine_format(platf::pix_fmt_e format) {
+  NV_ENC_BUFFER_FORMAT nvenc_format_from_skylight_format(platf::pix_fmt_e format) {
     switch (format) {
       using enum platf::pix_fmt_e;
       case nv12:
@@ -61,12 +61,12 @@ namespace NVENC_NAMESPACE {
   }
 
   /**
-   * @brief Convert Sunshine colorspace metadata to NVENC VUI metadata.
+   * @brief Convert skylight colorspace metadata to NVENC VUI metadata.
    */
-  nvenc_colorspace_t nvenc_colorspace_from_sunshine_colorspace(const video::sunshine_colorspace_t &sunshine_colorspace) {
+  nvenc_colorspace_t nvenc_colorspace_from_skylight_colorspace(const video::skylight_colorspace_t &skylight_colorspace) {
     nvenc_colorspace_t colorspace;
 
-    switch (sunshine_colorspace.colorspace) {
+    switch (skylight_colorspace.colorspace) {
       case video::colorspace_e::rec601:
         // Rec. 601
         colorspace.primaries = NV_ENC_VUI_COLOR_PRIMARIES_SMPTE170M;
@@ -84,7 +84,7 @@ namespace NVENC_NAMESPACE {
       case video::colorspace_e::bt2020sdr:
         // Rec. 2020
         colorspace.primaries = NV_ENC_VUI_COLOR_PRIMARIES_BT2020;
-        assert(sunshine_colorspace.bit_depth == 10);
+        assert(skylight_colorspace.bit_depth == 10);
         colorspace.tranfer_function = NV_ENC_VUI_TRANSFER_CHARACTERISTIC_BT2020_10;
         colorspace.matrix = NV_ENC_VUI_MATRIX_COEFFS_BT2020_NCL;
         break;
@@ -92,13 +92,13 @@ namespace NVENC_NAMESPACE {
       case video::colorspace_e::bt2020:
         // Rec. 2020 with ST 2084 perceptual quantizer
         colorspace.primaries = NV_ENC_VUI_COLOR_PRIMARIES_BT2020;
-        assert(sunshine_colorspace.bit_depth == 10);
+        assert(skylight_colorspace.bit_depth == 10);
         colorspace.tranfer_function = NV_ENC_VUI_TRANSFER_CHARACTERISTIC_SMPTE2084;
         colorspace.matrix = NV_ENC_VUI_MATRIX_COEFFS_BT2020_NCL;
         break;
     }
 
-    colorspace.full_range = sunshine_colorspace.full_range;
+    colorspace.full_range = skylight_colorspace.full_range;
 
     return colorspace;
   }

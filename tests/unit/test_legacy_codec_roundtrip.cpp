@@ -183,7 +183,7 @@ namespace {
   /**
    * @brief Select the FFmpeg executable that decodes the round-trip streams.
    *
-   * An installed test binary can outlive its build tree, so the `SUNSHINE_TEST_FFMPEG_EXECUTABLE`
+   * An installed test binary can outlive its build tree, so the `SKYLIGHT_TEST_FFMPEG_EXECUTABLE`
    * environment variable replaces the path configured at build time when it is set and non-empty.
    *
    * @param override_path Value of the environment variable, empty when it is unset.
@@ -206,11 +206,11 @@ namespace {
 /**
  * @brief Negotiate a forced codec, encode BGRA frames, and decode the resulting key and inter frames.
  *
- * The stream is decoded by a separate FFmpeg process, so Sunshine's own FFmpeg libraries need only the encoders.
+ * The stream is decoded by a separate FFmpeg process, so skylight's own FFmpeg libraries need only the encoders.
  */
 TEST_P(LegacyCodecRoundTripTest, DecodesProductionPacketsForTheNegotiatedCodec) {
-  const auto ffmpeg = select_ffmpeg_executable(lizardbyte::common::get_env("SUNSHINE_TEST_FFMPEG_EXECUTABLE"), SUNSHINE_TEST_FFMPEG_EXECUTABLE);
-  ASSERT_FALSE(ffmpeg.empty()) << "Set SUNSHINE_TEST_FFMPEG_EXECUTABLE to an FFmpeg executable with MPEG-2 and H.263+ decoders";
+  const auto ffmpeg = select_ffmpeg_executable(lizardbyte::common::get_env("SKYLIGHT_TEST_FFMPEG_EXECUTABLE"), SKYLIGHT_TEST_FFMPEG_EXECUTABLE);
+  ASSERT_FALSE(ffmpeg.empty()) << "Set SKYLIGHT_TEST_FFMPEG_EXECUTABLE to an FFmpeg executable with MPEG-2 and H.263+ decoders";
   ASSERT_TRUE(std::filesystem::is_regular_file(ffmpeg)) << "FFmpeg executable not found: " << ffmpeg.string();
 
   const auto format = GetParam();
@@ -243,8 +243,8 @@ TEST_P(LegacyCodecRoundTripTest, DecodesProductionPacketsForTheNegotiatedCodec) 
   ASSERT_TRUE(session);
 
   const bool mpeg2 = config.videoFormat == video::format_mpeg2;
-  const auto stream_path = std::filesystem::path {SUNSHINE_TEST_BIN_DIR} / (mpeg2 ? "legacy_roundtrip.m2v" : "legacy_roundtrip.h263");
-  const auto log_path = std::filesystem::path {SUNSHINE_TEST_BIN_DIR} / (mpeg2 ? "legacy_roundtrip_mpeg2.log" : "legacy_roundtrip_h263p.log");
+  const auto stream_path = std::filesystem::path {SKYLIGHT_TEST_BIN_DIR} / (mpeg2 ? "legacy_roundtrip.m2v" : "legacy_roundtrip.h263");
+  const auto log_path = std::filesystem::path {SKYLIGHT_TEST_BIN_DIR} / (mpeg2 ? "legacy_roundtrip_mpeg2.log" : "legacy_roundtrip_h263p.log");
   std::ofstream stream_file(stream_path, std::ios::binary | std::ios::trunc);
   ASSERT_TRUE(stream_file) << stream_path.string();
 

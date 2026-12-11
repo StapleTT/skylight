@@ -39,7 +39,7 @@ TEST(PlatformPermissionsTest, RequiredPermissionsIgnoreOptionalAndOnUseStatuses)
 TEST(PlatformPermissionsTest, DirectoryAccessRequiresAnExistingDirectory) {
   namespace fs = std::filesystem;
   const auto path = fs::current_path() /
-                    std::format("sunshine-permissions-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+                    std::format("skylight-permissions-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   ASSERT_TRUE(fs::create_directory(path));
   EXPECT_TRUE(platf::can_access_directory(path));
   EXPECT_FALSE(platf::can_access_directory(path / "missing"));

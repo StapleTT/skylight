@@ -1,7 +1,7 @@
 # common compile definitions
 # this file will also load platform specific definitions
 
-list(APPEND SUNSHINE_COMPILE_OPTIONS -Wall -Wno-sign-compare)
+list(APPEND SKYLIGHT_COMPILE_OPTIONS -Wall -Wno-sign-compare)
 # Wall - enable all warnings
 # Werror - treat warnings as errors
 # Wno-maybe-uninitialized/Wno-uninitialized - disable warnings for maybe uninitialized variables
@@ -14,44 +14,44 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 
     # GCC 12 and higher will complain about maybe-uninitialized
     if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 12)
-        list(APPEND SUNSHINE_COMPILE_OPTIONS -Wno-maybe-uninitialized)
+        list(APPEND SKYLIGHT_COMPILE_OPTIONS -Wno-maybe-uninitialized)
 
         # Disable the bogus warning that may prevent compilation (only for GCC 12).
         # See https://gcc.gnu.org/bugzilla/show_bug.cgi?id=105651.
         if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 13)
-            list(APPEND SUNSHINE_COMPILE_OPTIONS -Wno-restrict)
+            list(APPEND SKYLIGHT_COMPILE_OPTIONS -Wno-restrict)
         endif()
     endif()
 
     # GCC 15 will complain about uninitialized variables in some cases (Simple-Web-Server)
     if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 15)
-        list(APPEND SUNSHINE_COMPILE_OPTIONS -Wno-uninitialized)
+        list(APPEND SKYLIGHT_COMPILE_OPTIONS -Wno-uninitialized)
     endif()
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "^(Apple)?Clang$")
     # Clang specific compile options
 
     # Clang doesn't actually complain about this this, so disabling for now
-    # list(APPEND SUNSHINE_COMPILE_OPTIONS -Wno-uninitialized)
+    # list(APPEND SKYLIGHT_COMPILE_OPTIONS -Wno-uninitialized)
 
     # Warn for missing positional field initializers but not designated initializers
     if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 19)
-        list(APPEND SUNSHINE_COMPILE_OPTIONS -Wmissing-field-initializers)
-        list(APPEND SUNSHINE_COMPILE_OPTIONS -Wno-missing-designated-field-initializers)
+        list(APPEND SKYLIGHT_COMPILE_OPTIONS -Wmissing-field-initializers)
+        list(APPEND SKYLIGHT_COMPILE_OPTIONS -Wno-missing-designated-field-initializers)
     endif()
 
     # Some libc++ versions on Apple and FreeBSD guard std::jthread behind this flag.
     if(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")
-        list(APPEND SUNSHINE_COMPILE_OPTIONS -fexperimental-library)
-        list(APPEND SUNSHINE_LINK_OPTIONS -fexperimental-library)
+        list(APPEND SKYLIGHT_COMPILE_OPTIONS -fexperimental-library)
+        list(APPEND SKYLIGHT_LINK_OPTIONS -fexperimental-library)
     endif()
 endif()
 if(BUILD_WERROR)
-    list(APPEND SUNSHINE_COMPILE_OPTIONS -Werror)
+    list(APPEND SKYLIGHT_COMPILE_OPTIONS -Werror)
 endif()
 
 # setup assets directory
-if(NOT SUNSHINE_ASSETS_DIR)
-    set(SUNSHINE_ASSETS_DIR "assets")
+if(NOT SKYLIGHT_ASSETS_DIR)
+    set(SKYLIGHT_ASSETS_DIR "assets")
 endif()
 
 # platform specific compile definitions
@@ -69,7 +69,7 @@ endif()
 
 # libvirtualhid
 CPMGetPackage(libvirtualhid)
-list(APPEND SUNSHINE_EXTERNAL_LIBRARIES libvirtualhid::libvirtualhid)
+list(APPEND SKYLIGHT_EXTERNAL_LIBRARIES libvirtualhid::libvirtualhid)
 list(APPEND PLATFORM_TARGET_FILES
         "${CMAKE_SOURCE_DIR}/src/platform/virtualhid_input.h"
         "${CMAKE_SOURCE_DIR}/src/platform/virtualhid_input.cpp")
@@ -114,7 +114,7 @@ if(WIN32)
                 NVENC_NAMESPACE=nvenc_${sdk_version}
                 NVENC_SDK_VERSION=${sdk_version}
         )
-        target_compile_options(${target_name} PRIVATE ${SUNSHINE_COMPILE_OPTIONS})
+        target_compile_options(${target_name} PRIVATE ${SKYLIGHT_COMPILE_OPTIONS})
     endfunction()
 
     add_nvenc_sdk_implementation(nvenc_sdk_1100 1100 "${NV_CODEC_HEADERS_11_INCLUDE_DIR}")
@@ -132,7 +132,14 @@ endif()
 
 list(APPEND PLATFORM_TARGET_FILES ${NVENC_SOURCES})
 
-set(SUNSHINE_TARGET_FILES
+# Host desktop integration for browser streams: clipboard, mouse mode and cursor shapes
+if(UNIX AND NOT APPLE)
+    set(SKYLIGHT_BROWSER_DESKTOP_FILES "${CMAKE_SOURCE_DIR}/src/browser/desktop_linux.cpp")
+else()
+    set(SKYLIGHT_BROWSER_DESKTOP_FILES "${CMAKE_SOURCE_DIR}/src/browser/desktop_stub.cpp")
+endif()
+
+set(SKYLIGHT_TARGET_FILES
         "${moonlight-common-c_SOURCE_DIR}/src/Input.h"
         "${moonlight-common-c_SOURCE_DIR}/src/Rtsp.h"
         "${moonlight-common-c_SOURCE_DIR}/src/RtspParser.c"
@@ -180,6 +187,17 @@ set(SUNSHINE_TARGET_FILES
         "${CMAKE_SOURCE_DIR}/src/input.h"
         "${CMAKE_SOURCE_DIR}/src/audio.cpp"
         "${CMAKE_SOURCE_DIR}/src/audio.h"
+        "${CMAKE_SOURCE_DIR}/src/browser/desktop.cpp"
+        "${CMAKE_SOURCE_DIR}/src/browser/desktop.h"
+        "${CMAKE_SOURCE_DIR}/src/browser/input.cpp"
+        "${CMAKE_SOURCE_DIR}/src/browser/input.h"
+        "${CMAKE_SOURCE_DIR}/src/browser/session.cpp"
+        "${CMAKE_SOURCE_DIR}/src/browser/session.h"
+        "${CMAKE_SOURCE_DIR}/src/browser/webrtc.cpp"
+        "${CMAKE_SOURCE_DIR}/src/browser/webrtc.h"
+        "${CMAKE_SOURCE_DIR}/src/browser/websocket.cpp"
+        "${CMAKE_SOURCE_DIR}/src/browser/websocket.h"
+        ${SKYLIGHT_BROWSER_DESKTOP_FILES}
         "${CMAKE_SOURCE_DIR}/src/platform/common.h"
         "${CMAKE_SOURCE_DIR}/src/platform/permissions.cpp"
         "${CMAKE_SOURCE_DIR}/src/platform/permissions.h"
@@ -199,15 +217,15 @@ set(SUNSHINE_TARGET_FILES
         "${CMAKE_SOURCE_DIR}/src/stat_trackers.cpp"
         ${PLATFORM_TARGET_FILES})
 
-if(NOT SUNSHINE_ASSETS_DIR_DEF)
-    set(SUNSHINE_ASSETS_DIR_DEF "${SUNSHINE_ASSETS_DIR}")
+if(NOT SKYLIGHT_ASSETS_DIR_DEF)
+    set(SKYLIGHT_ASSETS_DIR_DEF "${SKYLIGHT_ASSETS_DIR}")
 endif()
-list(APPEND SUNSHINE_DEFINITIONS SUNSHINE_ASSETS_DIR="${SUNSHINE_ASSETS_DIR_DEF}")
+list(APPEND SKYLIGHT_DEFINITIONS SKYLIGHT_ASSETS_DIR="${SKYLIGHT_ASSETS_DIR_DEF}")
 
 # Publisher metadata
-list(APPEND SUNSHINE_DEFINITIONS SUNSHINE_PUBLISHER_NAME="${SUNSHINE_PUBLISHER_NAME}")
-list(APPEND SUNSHINE_DEFINITIONS SUNSHINE_PUBLISHER_WEBSITE="${SUNSHINE_PUBLISHER_WEBSITE}")
-list(APPEND SUNSHINE_DEFINITIONS SUNSHINE_PUBLISHER_ISSUE_URL="${SUNSHINE_PUBLISHER_ISSUE_URL}")
+list(APPEND SKYLIGHT_DEFINITIONS SKYLIGHT_PUBLISHER_NAME="${SKYLIGHT_PUBLISHER_NAME}")
+list(APPEND SKYLIGHT_DEFINITIONS SKYLIGHT_PUBLISHER_WEBSITE="${SKYLIGHT_PUBLISHER_WEBSITE}")
+list(APPEND SKYLIGHT_DEFINITIONS SKYLIGHT_PUBLISHER_ISSUE_URL="${SKYLIGHT_PUBLISHER_ISSUE_URL}")
 
 include_directories(
         BEFORE
@@ -216,7 +234,7 @@ include_directories(
         "${moonlight-common-c_SOURCE_DIR}/enet/include"
         "${moonlight-common-c_SOURCE_DIR}/nanors"
         "${moonlight-common-c_SOURCE_DIR}/nanors/deps/obl"
-        "${SUNSHINE_DEPENDENCY_INCLUDE_DIR}"
+        "${SKYLIGHT_DEPENDENCY_INCLUDE_DIR}"
         ${OPENSSL_INCLUDE_DIR}
         ${Opus_INCLUDE_DIR}
         ${FFMPEG_INCLUDE_DIRS}
@@ -227,12 +245,13 @@ if(NOT APPLE)
     include_directories(BEFORE SYSTEM "${NV_CODEC_HEADERS_13_1_INCLUDE_DIR}")
 endif()
 
-list(APPEND SUNSHINE_EXTERNAL_LIBRARIES
+list(APPEND SKYLIGHT_EXTERNAL_LIBRARIES
         ${MINIUPNP_LIBRARIES}
         ${CMAKE_THREAD_LIBS_INIT}
         enet
         libdisplaydevice::display_device
         lizardbyte::common
+        LibDataChannel::LibDataChannel
         nlohmann_json::nlohmann_json
         ${Opus_LIBRARY}
         ${FFMPEG_LIBRARIES}
@@ -241,10 +260,10 @@ list(APPEND SUNSHINE_EXTERNAL_LIBRARIES
         ${PLATFORM_LIBRARIES})
 
 # tray icon
-if(SUNSHINE_ENABLE_TRAY)
-    list(APPEND SUNSHINE_EXTERNAL_LIBRARIES tray::tray)
+if(SKYLIGHT_ENABLE_TRAY)
+    list(APPEND SKYLIGHT_EXTERNAL_LIBRARIES tray::tray)
 else()
-    set(SUNSHINE_TRAY 0)
+    set(SKYLIGHT_TRAY 0)
     message(STATUS "Tray icon disabled")
 endif()
-list(APPEND SUNSHINE_DEFINITIONS SUNSHINE_TRAY=${SUNSHINE_TRAY})
+list(APPEND SKYLIGHT_DEFINITIONS SKYLIGHT_TRAY=${SKYLIGHT_TRAY})

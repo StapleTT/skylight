@@ -91,19 +91,19 @@ jobs:
           fi
 
           cmake -S . -B "${ALPINE_PACKAGE_DIR}" \
-            -DSUNSHINE_CONFIGURE_ONLY=ON \
-            -DSUNSHINE_CONFIGURE_APKBUILD=ON \
-            -DSUNSHINE_SUB_VERSION="${sub_version}"
+            -DSKYLIGHT_CONFIGURE_ONLY=ON \
+            -DSKYLIGHT_CONFIGURE_APKBUILD=ON \
+            -DSKYLIGHT_SUB_VERSION="${sub_version}"
 
           mkdir -p apk
           mv "${ALPINE_PACKAGE_DIR}/APKBUILD" apk/
-          mv "${ALPINE_PACKAGE_DIR}/sunshine.post-install" apk/
-          mv "${ALPINE_PACKAGE_DIR}/sunshine.post-upgrade" apk/
+          mv "${ALPINE_PACKAGE_DIR}/skylight.post-install" apk/
+          mv "${ALPINE_PACKAGE_DIR}/skylight.post-upgrade" apk/
           chown -R builder:abuild apk
 
           cd apk
-          sh -n sunshine.post-install
-          sh -n sunshine.post-upgrade
+          sh -n skylight.post-install
+          sh -n skylight.post-upgrade
           sudo -u builder apkbuild-lint APKBUILD
 
       - name: Build Alpine package
@@ -123,19 +123,19 @@ jobs:
         id: package
         run: |
           set -eux
-          package_file="$(find /home/builder/packages -type f -name 'sunshine-*.apk' -print -quit)"
+          package_file="$(find /home/builder/packages -type f -name 'skylight-*.apk' -print -quit)"
           test -n "${package_file}"
 
           apk add --allow-untrusted "${package_file}"
 
-          file /usr/bin/sunshine | tee sunshine-file.txt
-          grep -Fq 'dynamically linked' sunshine-file.txt
-          ldd /usr/bin/sunshine | tee sunshine-ldd.txt
-          grep -Eq 'libc\.musl|ld-musl' sunshine-ldd.txt
-          scanelf -n /usr/bin/sunshine
-          /usr/bin/sunshine --version
+          file /usr/bin/skylight | tee skylight-file.txt
+          grep -Fq 'dynamically linked' skylight-file.txt
+          ldd /usr/bin/skylight | tee skylight-ldd.txt
+          grep -Eq 'libc\.musl|ld-musl' skylight-ldd.txt
+          scanelf -n /usr/bin/skylight
+          /usr/bin/skylight --version
 
-          rule_file="$(find /lib /usr/lib -path '*/udev/rules.d/60-sunshine.rules' -print -quit)"
+          rule_file="$(find /lib /usr/lib -path '*/udev/rules.d/60-skylight.rules' -print -quit)"
           test -n "${rule_file}"
           grep -Fq 'IMPORT{parent}="HID_*"' "${rule_file}"
           grep -Fq 'ENV{HID_PHYS}=="libvirtualhid/uhid/*"' "${rule_file}"
@@ -144,13 +144,13 @@ jobs:
             cat udevadm-test.txt
             exit 1
           fi
-          test -f /etc/modules-load.d/60-sunshine.conf
-          grep -Fxq 'uhid' /etc/modules-load.d/60-sunshine.conf
-          getcap /usr/bin/sunshine | grep -Eq 'cap_sys_admin,cap_sys_nice[=+]p'
+          test -f /etc/modules-load.d/60-skylight.conf
+          grep -Fxq 'uhid' /etc/modules-load.d/60-skylight.conf
+          getcap /usr/bin/skylight | grep -Eq 'cap_sys_admin,cap_sys_nice[=+]p'
 
           mkdir -p artifacts
           cp "${package_file}" \
-            "artifacts/sunshine_${BUILD_VERSION}_alpine${{ matrix.alpine_version }}_${{ matrix.arch }}.apk"
+            "artifacts/skylight_${BUILD_VERSION}_alpine${{ matrix.alpine_version }}_${{ matrix.arch }}.apk"
 
       - name: Upload coverage artifact
         if: >-

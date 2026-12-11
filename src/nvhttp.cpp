@@ -46,12 +46,12 @@ using namespace std::literals;
 
 namespace nvhttp {
 
-  static constexpr std::string_view EMPTY_PROPERTY_TREE_ERROR_MSG = "Property tree is empty. Probably, control flow got interrupted by an unexpected C++ exception. This is a bug in Sunshine. Moonlight-qt will report Malformed XML (missing root element)."sv;
+  static constexpr std::string_view EMPTY_PROPERTY_TREE_ERROR_MSG = "Property tree is empty. Probably, control flow got interrupted by an unexpected C++ exception. This is a bug in skylight. Moonlight-qt will report Malformed XML (missing root element)."sv;
 
   namespace fs = std::filesystem;
   namespace pt = boost::property_tree;
 
-  crypto::cert_chain_t cert_chain;  ///< Enabled paired-client certificates accepted by Sunshine's GameStream HTTPS server.
+  crypto::cert_chain_t cert_chain;  ///< Enabled paired-client certificates accepted by skylight's GameStream HTTPS server.
 
   /**
    * @brief Get the mutex protecting paired-client authorization state.
@@ -64,18 +64,18 @@ namespace nvhttp {
   }
 
   /**
-   * @brief HTTPS server backend that adds Sunshine's client-certificate verification.
+   * @brief HTTPS server backend that adds skylight's client-certificate verification.
    */
-  class SunshineHTTPSServer: public SimpleWeb::ServerBase<SunshineHTTPS> {
+  class skylightHTTPSServer: public SimpleWeb::ServerBase<skylightHTTPS> {
   public:
     /**
-     * @brief Initialize the HTTPS server with Sunshine's certificate and key files.
+     * @brief Initialize the HTTPS server with skylight's certificate and key files.
      *
      * @param certification_file Path to the server certificate file.
      * @param private_key_file Path to the matching private key file.
      */
-    SunshineHTTPSServer(const std::string &certification_file, const std::string &private_key_file):
-        ServerBase<SunshineHTTPS>::ServerBase(443) {
+    skylightHTTPSServer(const std::string &certification_file, const std::string &private_key_file):
+        ServerBase<skylightHTTPS>::ServerBase(443) {
       // Disabling TLS 1.0 and 1.1 (see RFC 8996)
       context.set_options(boost::asio::ssl::context::no_tlsv1);
       context.set_options(boost::asio::ssl::context::no_tlsv1_1);
@@ -87,7 +87,7 @@ namespace nvhttp {
     std::function<void(std::shared_ptr<Response>, std::shared_ptr<Request>)> on_verify_failed;  ///< Handler used to return the pairing challenge when client verification fails.
 
   protected:
-    boost::asio::ssl::context context {boost::asio::ssl::context::tls_server};  ///< TLS server context configured with Sunshine's certificate and protocol policy.
+    boost::asio::ssl::context context {boost::asio::ssl::context::tls_server};  ///< TLS server context configured with skylight's certificate and protocol policy.
 
     /**
      * @brief Enable client-certificate verification after the listening socket is bound.
@@ -161,7 +161,7 @@ namespace nvhttp {
   /**
    * @brief HTTPS server type used for GameStream endpoints requiring TLS.
    */
-  using https_server_t = SunshineHTTPSServer;
+  using https_server_t = skylightHTTPSServer;
   /**
    * @brief Plain HTTP server type used for GameStream endpoints without TLS.
    */
@@ -175,7 +175,7 @@ namespace nvhttp {
     std::string pkey;  ///< Private key PEM string or path.
   };
 
-  conf_intern_t conf_intern;  ///< TLS credential paths loaded from Sunshine's runtime configuration.
+  conf_intern_t conf_intern;  ///< TLS credential paths loaded from skylight's runtime configuration.
 
   /**
    * @brief Certificate entry associated with a client name and UUID.
@@ -221,11 +221,11 @@ namespace nvhttp {
   /**
    * @brief Shared HTTPS response object passed to GameStream handlers.
    */
-  using resp_https_t = std::shared_ptr<typename SimpleWeb::ServerBase<SunshineHTTPS>::Response>;
+  using resp_https_t = std::shared_ptr<typename SimpleWeb::ServerBase<skylightHTTPS>::Response>;
   /**
    * @brief Shared HTTPS request object received by GameStream handlers.
    */
-  using req_https_t = std::shared_ptr<typename SimpleWeb::ServerBase<SunshineHTTPS>::Request>;
+  using req_https_t = std::shared_ptr<typename SimpleWeb::ServerBase<skylightHTTPS>::Request>;
   /**
    * @brief Shared HTTP response object passed to redirect and discovery handlers.
    */
@@ -304,7 +304,7 @@ namespace nvhttp {
   }
 
   /**
-   * @brief Convert a PEM certificate to Sunshine's canonical OpenSSL serialization.
+   * @brief Convert a PEM certificate to skylight's canonical OpenSSL serialization.
    *
    * @param cert_pem PEM-encoded certificate to canonicalize.
    * @return Canonical PEM text, or an empty string when the certificate is invalid.
@@ -472,7 +472,7 @@ namespace nvhttp {
     client_root.named_devices.emplace_back(std::move(named_cert));
     rebuild_client_cert_chain();
 
-    if (!config::sunshine.flags[config::flag::FRESH_STATE]) {
+    if (!config::skylight.flags[config::flag::FRESH_STATE]) {
       save_state();
     }
     return uuid;
@@ -925,7 +925,7 @@ namespace nvhttp {
    * @brief HTTPS tunnel session used for encrypted client requests.
    */
   template<>
-  struct tunnel<SunshineHTTPS> {
+  struct tunnel<skylightHTTPS> {
     static auto constexpr to_string = "HTTPS"sv;  ///< To string.
   };
 
@@ -1006,7 +1006,7 @@ namespace nvhttp {
     pt::ptree &tree,
     const std::string &unique_id
   ) {
-    const bool pin_stdin = config::sunshine.flags[config::flag::PIN_STDIN];
+    const bool pin_stdin = config::skylight.flags[config::flag::PIN_STDIN];
     auto make_session = [&]() {
       pair_session_t fresh_sess;
       fresh_sess.client.uniqueID = unique_id;
@@ -1050,7 +1050,7 @@ namespace nvhttp {
     }
 
     if (!pin_stdin) {
-#if defined SUNSHINE_TRAY && SUNSHINE_TRAY >= 1
+#if defined SKYLIGHT_TRAY && SKYLIGHT_TRAY >= 1
       system_tray::update_tray_require_pin();
 #endif
       return true;
@@ -1256,7 +1256,7 @@ namespace nvhttp {
     print_req<T>(request);
 
     int pair_status = 0;
-    if constexpr (std::is_same_v<SunshineHTTPS, T>) {
+    if constexpr (std::is_same_v<skylightHTTPS, T>) {
       auto args = request->parse_query_string();
       auto clientID = args.find("uniqueid"s);
 
@@ -1270,7 +1270,7 @@ namespace nvhttp {
     pt::ptree tree;
 
     tree.put("root.<xmlattr>.status_code", 200);
-    tree.put("root.hostname", config::nvhttp.sunshine_name);
+    tree.put("root.hostname", config::nvhttp.skylight_name);
 
     tree.put("root.appversion", VERSION);
     tree.put("root.GfeVersion", GFE_VERSION);
@@ -1281,7 +1281,7 @@ namespace nvhttp {
 
     // Only include the MAC address for requests sent from paired clients over HTTPS.
     // For HTTP requests, use a placeholder MAC address that Moonlight knows to ignore.
-    if constexpr (std::is_same_v<SunshineHTTPS, T>) {
+    if constexpr (std::is_same_v<skylightHTTPS, T>) {
       tree.put("root.mac", platf::get_mac_address(net::addr_to_normalized_string(local_endpoint.address())));
     } else {
       tree.put("root.mac", "00:00:00:00:00:00");
@@ -1342,7 +1342,7 @@ namespace nvhttp {
    * @param request HTTP request data from the client.
    */
   void applist(resp_https_t response, req_https_t request) {
-    print_req<SunshineHTTPS>(request);
+    print_req<skylightHTTPS>(request);
     proc::refresh(config::stream.file_apps);
 
     pt::ptree tree;
@@ -1378,7 +1378,7 @@ namespace nvhttp {
    * @param request HTTP request data from the client.
    */
   void launch(bool &host_audio, resp_https_t response, req_https_t request) {
-    print_req<SunshineHTTPS>(request);
+    print_req<skylightHTTPS>(request);
 
     pt::ptree tree;
     bool revert_display_configuration {false};
@@ -1496,7 +1496,7 @@ namespace nvhttp {
    * @param request HTTP request data from the client.
    */
   void resume(bool &host_audio, resp_https_t response, req_https_t request) {
-    print_req<SunshineHTTPS>(request);
+    print_req<skylightHTTPS>(request);
 
     pt::ptree tree;
     auto g = util::fail_guard([&]() {
@@ -1593,7 +1593,7 @@ namespace nvhttp {
    * @param request HTTP request data from the client.
    */
   void cancel(resp_https_t response, req_https_t request) {
-    print_req<SunshineHTTPS>(request);
+    print_req<skylightHTTPS>(request);
 
     pt::ptree tree;
     auto g = util::fail_guard([&tree, &response]() {
@@ -1625,7 +1625,7 @@ namespace nvhttp {
    * @param request HTTP request data from the client.
    */
   void appasset(resp_https_t response, req_https_t request) {
-    print_req<SunshineHTTPS>(request);
+    print_req<skylightHTTPS>(request);
     // Simple-Web-Server adds Content-Length only before the close flag is set.
     auto close_connection = util::fail_guard([&response]() {
       response->close_connection_after_response = true;
@@ -1683,9 +1683,9 @@ namespace nvhttp {
 
     auto port_http = net::map_port(PORT_HTTP);
     auto port_https = net::map_port(PORT_HTTPS);
-    auto address_family = net::af_from_enum_string(config::sunshine.address_family);
+    auto address_family = net::af_from_enum_string(config::skylight.address_family);
 
-    bool clean_slate = config::sunshine.flags[config::flag::FRESH_STATE];
+    bool clean_slate = config::skylight.flags[config::flag::FRESH_STATE];
 
     if (!clean_slate) {
       load_state();
@@ -1764,10 +1764,10 @@ namespace nvhttp {
       tree.put("root.<xmlattr>.status_message"s, "The client is not authorized. Certificate verification failed."s);
     };
 
-    https_server.default_resource["GET"] = not_found<SunshineHTTPS>;
-    https_server.resource["^/serverinfo$"]["GET"] = serverinfo<SunshineHTTPS>;
+    https_server.default_resource["GET"] = not_found<skylightHTTPS>;
+    https_server.resource["^/serverinfo$"]["GET"] = serverinfo<skylightHTTPS>;
     https_server.resource["^/pair$"]["GET"] = [](auto resp, auto req) {
-      pair<SunshineHTTPS>(resp, req);
+      pair<skylightHTTPS>(resp, req);
     };
     https_server.resource["^/applist$"]["GET"] = applist;
     https_server.resource["^/appasset$"]["GET"] = appasset;
@@ -1885,9 +1885,9 @@ namespace nvhttp {
     return {true, {}};
   }
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   namespace test_support {
-    std::unique_ptr<SimpleWeb::ServerBase<SunshineHTTPS>> make_https_server(
+    std::unique_ptr<SimpleWeb::ServerBase<skylightHTTPS>> make_https_server(
       const std::string &certificate_file,
       const std::string &private_key_file,
       std::shared_ptr<SimpleWeb::ScopeRunner> &handler_scope
@@ -1895,10 +1895,10 @@ namespace nvhttp {
       /**
        * @brief Expose the production HTTPS handler scope to lifetime regression tests.
        */
-      class test_https_server_t: public SunshineHTTPSServer {
+      class test_https_server_t: public skylightHTTPSServer {
       public:
-        using SunshineHTTPSServer::handler_runner;
-        using SunshineHTTPSServer::SunshineHTTPSServer;
+        using skylightHTTPSServer::handler_runner;
+        using skylightHTTPSServer::skylightHTTPSServer;
       };
 
       auto server = std::make_unique<test_https_server_t>(certificate_file, private_key_file);

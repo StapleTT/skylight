@@ -19,7 +19,7 @@ jobs:
   build_linux:
     name: ${{ matrix.name }}
     env:
-      APP_ID: dev.lizardbyte.app.Sunshine
+      APP_ID: io.github.staplett.skylight
       M_ARCH: ${{ matrix.arch }}
       VERSION: ${{ inputs.release_version }}
     permissions:
@@ -89,13 +89,13 @@ jobs:
         if: startsWith(matrix.name, 'AppImage')
         working-directory: build
         run: |
-          # install sunshine to the DESTDIR
+          # install skylight to the DESTDIR
           DESTDIR=AppDir ninja install
-          test -f AppDir/usr/share/sunshine/udev/rules.d/60-sunshine.rules
+          test -f AppDir/usr/share/skylight/udev/rules.d/60-skylight.rules
           grep -Fq 'IMPORT{parent}="HID_*"' \
-            AppDir/usr/share/sunshine/udev/rules.d/60-sunshine.rules
+            AppDir/usr/share/skylight/udev/rules.d/60-skylight.rules
           grep -Fq 'ENV{HID_PHYS}=="libvirtualhid/uhid/*"' \
-            AppDir/usr/share/sunshine/udev/rules.d/60-sunshine.rules
+            AppDir/usr/share/skylight/udev/rules.d/60-skylight.rules
 
           # custom AppRun file
           cp -f ../packaging/linux/AppImage/AppRun ./AppDir/
@@ -103,7 +103,7 @@ jobs:
 
           # variables
           DESKTOP_FILE="${DESKTOP_FILE:-${APP_ID}.desktop}"
-          ICON_FILE="${ICON_FILE:-sunshine.png}"
+          ICON_FILE="${ICON_FILE:-skylight.png}"
           LINUXDEPLOY_GH="https://github.com/linuxdeploy/linuxdeploy"
 
           # AppImage
@@ -123,7 +123,7 @@ jobs:
           "./linuxdeploy-${M_ARCH}.AppImage" \
             --appdir ./AppDir \
             --plugin qt \
-            --executable ./sunshine \
+            --executable ./skylight \
             --exclude-library 'libva.so*' \
             --exclude-library 'libva-*.so*' \
             --icon-file "../$ICON_FILE" \
@@ -131,18 +131,18 @@ jobs:
             --output appimage
 
           # Keep the host's libva core, backends, and driver configuration together.
-          readelf -d ./sunshine | grep -F 'Shared library: [libva.so.2]'
-          readelf -d ./sunshine | grep -F 'Shared library: [libva-drm.so.2]'
+          readelf -d ./skylight | grep -F 'Shared library: [libva.so.2]'
+          readelf -d ./skylight | grep -F 'Shared library: [libva-drm.so.2]'
           test -z "$(find ./AppDir \( -name 'libva.so*' -o -name 'libva-*.so*' \) -print -quit)"
 
           # print original name of AppImage file
-          echo "AppImage file: $(ls Sunshine*.AppImage)"
+          echo "AppImage file: $(ls skylight*.AppImage)"
 
           # move
-          mv Sunshine*.AppImage "../artifacts/Sunshine_${VERSION}_${M_ARCH}.AppImage"
+          mv skylight*.AppImage "../artifacts/skylight_${VERSION}_${M_ARCH}.AppImage"
 
           # permissions
-          chmod +x "../artifacts/Sunshine_${VERSION}_${M_ARCH}.AppImage"
+          chmod +x "../artifacts/skylight_${VERSION}_${M_ARCH}.AppImage"
 
       - name: Delete CUDA
         # free up space on the runner
@@ -166,7 +166,7 @@ jobs:
           python -m pip install -e "${APPIMAGELINT_REPOSITORY}@${APPIMAGELINT_REF}#egg=appimagelint"
           appimagelint --help
 
-          appimagelint "./artifacts/Sunshine_${VERSION}_${M_ARCH}.AppImage"
+          appimagelint "./artifacts/skylight_${VERSION}_${M_ARCH}.AppImage"
 
       - name: Install screenshot dependency
         run: |
@@ -199,7 +199,7 @@ jobs:
       - name: Run tests
         id: test
         working-directory: build/tests
-        run: ./test_sunshine --gtest_color=yes --gtest_output=xml:test_results.xml
+        run: ./test_skylight --gtest_color=yes --gtest_output=xml:test_results.xml
 
       - name: Upload system tray screenshots
         if: >-
@@ -207,7 +207,7 @@ jobs:
           (steps.test.outcome == 'success' || steps.test.outcome == 'failure')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: sunshine-screenshots-${{ matrix.name }}
+          name: skylight-screenshots-${{ matrix.name }}
           path: build/tests/screenshots
           if-no-files-found: error
 

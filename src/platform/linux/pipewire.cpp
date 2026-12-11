@@ -66,13 +66,13 @@ constexpr uint32_t SPA_META_SYNC_TIMELINE_UNSCHEDULED_RELEASE = 1U << 0;  ///< F
 
 #if PW_CHECK_VERSION(0, 3, 75)
 // Runtime linked library version checks are available. Check for pipewire 0.3.64 which documented object serial support and deprecated node id.
-const bool SUNSHINE_USE_PIPEWIRE_OBJECT_SERIAL = pw_check_library_version(0, 3, 64);
+const bool SKYLIGHT_USE_PIPEWIRE_OBJECT_SERIAL = pw_check_library_version(0, 3, 64);
 #elifdef PW_KEY_TARGET_OBJECT
 // Runtime linked library version checks are UNAVAILABLE but necessary PW_KEY_TARGET_OBJECT for object serial support is available.
-constexpr bool SUNSHINE_USE_PIPEWIRE_OBJECT_SERIAL = true;
+constexpr bool SKYLIGHT_USE_PIPEWIRE_OBJECT_SERIAL = true;
 #else
 // Pipewire object serials are unsupported without PW_KEY_TARGET_OBJECT (we define it here so compilation won't break but don't use it).
-constexpr bool SUNSHINE_USE_PIPEWIRE_OBJECT_SERIAL = false;  ///< Whether PipeWire object serials should be used for matching.
+constexpr bool SKYLIGHT_USE_PIPEWIRE_OBJECT_SERIAL = false;  ///< Whether PipeWire object serials should be used for matching.
   /**
    * @def PW_KEY_TARGET_OBJECT
    * @brief Macro for PW KEY TARGET OBJECT.
@@ -96,7 +96,7 @@ using namespace std::literals;
 
 namespace pipewire {
   /**
-   * @brief PipeWire SPA format mapped to Sunshine pixel format.
+   * @brief PipeWire SPA format mapped to skylight pixel format.
    */
   struct format_map_t {
     uint64_t fourcc;  ///< DRM fourcc pixel format.
@@ -286,7 +286,7 @@ namespace pipewire {
       .merge_fences = []([[maybe_unused]] int fence_fd, [[maybe_unused]] int other_fence_fd) {
 #ifdef SYNC_IOC_MERGE
         struct sync_merge_data merge {};
-        "sunshine"sv.copy(merge.name, sizeof(merge.name) - 1);
+        "skylight"sv.copy(merge.name, sizeof(merge.name) - 1);
         merge.fd2 = other_fence_fd;
         return ioctl(fence_fd, SYNC_IOC_MERGE, &merge) == 0 ? merge.fence : -1;
 #else
@@ -631,11 +631,11 @@ namespace pipewire {
     }
 
     /**
-     * @brief Check and log whether the active session will require Sunshine to perform pacing.
+     * @brief Check and log whether the active session will require skylight to perform pacing.
      *
      * @param requested_framerate The framerate that we requested.
      * @param requested_delay The delay corresponding to the requested framerate.
-     * @return True when Sunshine pacing is required.
+     * @return True when skylight pacing is required.
      */
     bool is_pacing_required(AVRational requested_framerate, std::chrono::nanoseconds requested_delay) {
       AVRational negotiated_rate =
@@ -649,9 +649,9 @@ namespace pipewire {
 
       if (!variable_rate && rate_comparison < 0) {
         BOOST_LOG(warning)
-          << "[pipewire] Sunshine frame pacing: disabled (negotiated rate lower than requested rate)"sv;
+          << "[pipewire] skylight frame pacing: disabled (negotiated rate lower than requested rate)"sv;
       } else {
-        BOOST_LOG(info) << "[pipewire] Sunshine frame pacing: "sv
+        BOOST_LOG(info) << "[pipewire] skylight frame pacing: "sv
                         << (pacing_required ? std::format("enabled ({}ms)", std::chrono::duration<double, std::milli>(requested_delay).count()) : "disabled (event-driven capture)");
       }
 
@@ -744,7 +744,7 @@ namespace pipewire {
         struct pw_properties *props = pw_properties_new(PW_KEY_MEDIA_TYPE, "Video", PW_KEY_MEDIA_CATEGORY, "Capture", PW_KEY_MEDIA_ROLE, "Screen", nullptr);
 
         BOOST_LOG(debug) << "[pipewire] Create PW stream"sv;
-        stream_data.stream = pw_stream_new(core, "Sunshine Video Capture", props);
+        stream_data.stream = pw_stream_new(core, "skylight Video Capture", props);
         pw_stream_add_listener(stream_data.stream, &stream_data.stream_listener, &stream_events, &stream_data);
 
         std::array<uint8_t, SPA_POD_BUFFER_SIZE> buffer;
@@ -779,7 +779,7 @@ namespace pipewire {
         }
 
         // Connection via pipewire object serial if it is supported and the serial is valid (lower 32-bits != SPA_ID_INVALID, see also PW_KEY_OBJECT_SERIAL docs)
-        if (SUNSHINE_USE_PIPEWIRE_OBJECT_SERIAL && (object_serial & SPA_ID_INVALID) != SPA_ID_INVALID) {
+        if (SKYLIGHT_USE_PIPEWIRE_OBJECT_SERIAL && (object_serial & SPA_ID_INVALID) != SPA_ID_INVALID) {
           pw_properties_setf(props, PW_KEY_TARGET_OBJECT, "%" PRIu64, object_serial);
           BOOST_LOG(debug) << "[pipewire] Connect PW stream on object serial: "sv << object_serial;
           result = pw_stream_connect(stream_data.stream, PW_DIRECTION_INPUT, PW_ID_ANY, (enum pw_stream_flags)(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS), params.data(), n_params);
@@ -1019,7 +1019,7 @@ namespace pipewire {
     }
 
     /**
-     * @brief Copy PipeWire metadata into the Sunshine image descriptor.
+     * @brief Copy PipeWire metadata into the skylight image descriptor.
      *
      * @param img_descriptor Image descriptor receiving timestamps, sequence, and damage flags.
      * @param buf Raw byte buffer used for serialization.
@@ -1052,7 +1052,7 @@ namespace pipewire {
     }
 
     /**
-     * @brief Populate a Sunshine image descriptor from PipeWire DMA-BUF planes.
+     * @brief Populate a skylight image descriptor from PipeWire DMA-BUF planes.
      *
      * @param img_descriptor Image descriptor receiving duplicated fds and plane layout.
      * @param buf Raw byte buffer used for serialization.
@@ -1077,7 +1077,7 @@ namespace pipewire {
     }
 
     /**
-     * @brief Copy the latest PipeWire frame into Sunshine's image buffer.
+     * @brief Copy the latest PipeWire frame into skylight's image buffer.
      *
      * @param img Image or frame object to read from or populate.
      * @param buffer_type Buffer type selected for this display and its encoder.
@@ -1663,7 +1663,7 @@ namespace pipewire {
       if (fps.den != 1) {
         BOOST_LOG(info) << "[pipewire] Requested frame rate: "sv << fps.num << "/"sv << fps.den << ", approx. "sv << av_q2d(fps) << " fps"sv;
       } else if (fps.num == 0 && fps.den == 1) {
-        BOOST_LOG(info) << "[pipewire] Requested variable frame rate (Sunshine pacing required: "sv << std::chrono::duration<double, std::milli>(delay).count() << "ms)"sv;
+        BOOST_LOG(info) << "[pipewire] Requested variable frame rate (skylight pacing required: "sv << std::chrono::duration<double, std::milli>(delay).count() << "ms)"sv;
       } else {
         BOOST_LOG(info) << "[pipewire] Requested frame rate: "sv << fps.num << "fps"sv;
       }
@@ -1687,7 +1687,7 @@ namespace pipewire {
       // Verify or update display parameters for streaming to ensure absolute touch inputs work as expected
       verify_and_update_display_parameters();
 
-      // Determine if pts metadata should be sourced from Pipewire or sampled by Sunshine at time of capture.
+      // Determine if pts metadata should be sourced from Pipewire or sampled by skylight at time of capture.
       pipewire.prefer_pipewire_pts = pipewire.use_pipewire_pts(compositor, display_name);
 
       if (!shared_state) {
@@ -1875,12 +1875,12 @@ namespace pipewire {
     /**
      * @brief Create AVCodec encode device.
      *
-     * @param pix_fmt Sunshine pixel format to convert or allocate for.
+     * @param pix_fmt skylight pixel format to convert or allocate for.
      * @return Constructed AVCodec encode device object.
      */
     std::unique_ptr<platf::avcodec_encode_device_t> make_avcodec_encode_device(platf::pix_fmt_e pix_fmt) override {
       const bool dmabuf = capture_buffer_type() == SPA_DATA_DmaBuf;
-#ifdef SUNSHINE_BUILD_VULKAN
+#ifdef SKYLIGHT_BUILD_VULKAN
       if (mem_type == platf::mem_type_e::vulkan && !dmabuf) {
         return nullptr;
       }
@@ -2249,17 +2249,17 @@ namespace pipewire {
      * @return The encode device that will consume captured frames.
      */
     virtual std::unique_ptr<platf::avcodec_encode_device_t> make_converter(platf::mem_type_e type, bool vram) {
-#ifdef SUNSHINE_BUILD_VAAPI
+#ifdef SKYLIGHT_BUILD_VAAPI
       if (type == platf::mem_type_e::vaapi) {
         return va::make_avcodec_encode_device(width, height, vram);
       }
 #endif
-#ifdef SUNSHINE_BUILD_VULKAN
+#ifdef SKYLIGHT_BUILD_VULKAN
       if (type == platf::mem_type_e::vulkan) {
         return vk::make_avcodec_encode_device_vram(width, height, 0, 0);
       }
 #endif
-#ifdef SUNSHINE_BUILD_CUDA
+#ifdef SKYLIGHT_BUILD_CUDA
       if (type == platf::mem_type_e::cuda) {
         if (vram) {
           return cuda::make_avcodec_gl_encode_device(width, height, 0, 0);

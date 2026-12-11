@@ -102,7 +102,7 @@ jobs:
           release: ${{ matrix.bsd_release }}
           run: |
             set -e
-            # Keep FreeBSD off Sunshine's default dependency path: lizardbyte-common[c]
+            # Keep FreeBSD off skylight's default dependency path: lizardbyte-common[c]
             # includes clang-format, which has no FreeBSD wheel and is slow to build.
             set -- \
               --locked \
@@ -149,17 +149,17 @@ jobs:
             -DCMAKE_INSTALL_PREFIX=/usr/local \
             -DGLAD_SKIP_PIP_INSTALL=ON \
             -DPython_EXECUTABLE="${GITHUB_WORKSPACE}/.venv/bin/python" \
-            -DSUNSHINE_ASSETS_DIR=share/assets \
-            -DSUNSHINE_EXECUTABLE_PATH=/usr/local/bin/sunshine \
-            -DSUNSHINE_ENABLE_CUDA=OFF \
-            -DSUNSHINE_ENABLE_DRM=OFF \
-            -DSUNSHINE_ENABLE_KWIN=ON \
-            -DSUNSHINE_ENABLE_PORTAL=ON \
-            -DSUNSHINE_ENABLE_WAYLAND=ON \
-            -DSUNSHINE_ENABLE_X11=ON \
-            -DSUNSHINE_PUBLISHER_NAME="LizardByte" \
-            -DSUNSHINE_PUBLISHER_WEBSITE="https://app.lizardbyte.dev" \
-            -DSUNSHINE_PUBLISHER_ISSUE_URL="https://app.lizardbyte.dev/support"
+            -DSKYLIGHT_ASSETS_DIR=share/assets \
+            -DSKYLIGHT_EXECUTABLE_PATH=/usr/local/bin/skylight \
+            -DSKYLIGHT_ENABLE_CUDA=OFF \
+            -DSKYLIGHT_ENABLE_DRM=OFF \
+            -DSKYLIGHT_ENABLE_KWIN=ON \
+            -DSKYLIGHT_ENABLE_PORTAL=ON \
+            -DSKYLIGHT_ENABLE_WAYLAND=ON \
+            -DSKYLIGHT_ENABLE_X11=ON \
+            -DSKYLIGHT_PUBLISHER_NAME="LizardByte" \
+            -DSKYLIGHT_PUBLISHER_WEBSITE="https://app.lizardbyte.dev" \
+            -DSKYLIGHT_PUBLISHER_ISSUE_URL="https://app.lizardbyte.dev/support"
 
       - name: Build
         shell: freebsd {0}
@@ -180,13 +180,13 @@ jobs:
           cpack -G FREEBSD
 
           # move compiled files to artifacts
-          mv ./cpack_artifacts/Sunshine.pkg \
-            ../artifacts/Sunshine-FreeBSD-${{ matrix.bsd_release }}-${{ matrix.cmake_processor }}.pkg
+          mv ./cpack_artifacts/skylight.pkg \
+            ../artifacts/skylight-FreeBSD-${{ matrix.bsd_release }}-${{ matrix.cmake_processor }}.pkg
 
       - name: Debug
         if: always()
         shell: bash
-        working-directory: build/cpack_artifacts/_CPack_Packages/FreeBSD/FREEBSD/Sunshine
+        working-directory: build/cpack_artifacts/_CPack_Packages/FreeBSD/FREEBSD/skylight
         run: |
           echo "FreeBSD CPack Debug"
           echo "===== Staging Directory Contents ====="
@@ -199,14 +199,14 @@ jobs:
           # use tar to print the contents of the pkg
           cd "${GITHUB_WORKSPACE}/artifacts"
           echo "===== Package Contents ====="
-          tar -tvf Sunshine-FreeBSD-${{ matrix.bsd_release }}-${{ matrix.cmake_processor }}.pkg
+          tar -tvf skylight-FreeBSD-${{ matrix.bsd_release }}-${{ matrix.cmake_processor }}.pkg
           echo ""
           echo "===== Package Statistics ====="
           echo -n "Total files in package: "
-          tar -tf Sunshine-FreeBSD-${{ matrix.bsd_release }}-${{ matrix.cmake_processor }}.pkg 2>&1 | wc -l
+          tar -tf skylight-FreeBSD-${{ matrix.bsd_release }}-${{ matrix.cmake_processor }}.pkg 2>&1 | wc -l
           echo ""
           echo "Package file size:"
-          ls -lh Sunshine-FreeBSD-${{ matrix.bsd_release }}-${{ matrix.cmake_processor }}.pkg
+          ls -lh skylight-FreeBSD-${{ matrix.bsd_release }}-${{ matrix.cmake_processor }}.pkg
 
       - name: Test
         id: test
@@ -222,7 +222,7 @@ jobs:
           XVFB_PID=$!
           trap 'kill "${XVFB_PID}" 2>/dev/null || true; wait "${XVFB_PID}" 2>/dev/null || true' EXIT
 
-          ./test_sunshine --gtest_color=yes --gtest_output=xml:test_results.xml
+          ./test_skylight --gtest_color=yes --gtest_output=xml:test_results.xml
 
       - name: Generate gcov report
         id: test_report

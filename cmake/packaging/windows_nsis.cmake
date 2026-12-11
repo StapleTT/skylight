@@ -18,11 +18,11 @@ SET(CPACK_NSIS_EXTRA_INSTALL_COMMANDS
         IfSilent +3 0
         nsExec::ExecToLog \
           'powershell -ExecutionPolicy Bypass \
-          -File \\\"$INSTDIR\\\\scripts\\\\sunshine-setup.ps1\\\" -Action install'
+          -File \\\"$INSTDIR\\\\scripts\\\\skylight-setup.ps1\\\" -Action install'
         Goto +2
         nsExec::ExecToLog \
           'powershell -ExecutionPolicy Bypass \
-          -File \\\"$INSTDIR\\\\scripts\\\\sunshine-setup.ps1\\\" -Action install -Silent'
+          -File \\\"$INSTDIR\\\\scripts\\\\skylight-setup.ps1\\\" -Action install -Silent'
         install_done:
         ")
 
@@ -33,7 +33,7 @@ set(CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS
         ${NSIS_LOGSET_COMMAND}
         nsExec::ExecToLog \
           'powershell -ExecutionPolicy Bypass \
-          -File \\\"$INSTDIR\\\\scripts\\\\sunshine-setup.ps1\\\" -Action uninstall'
+          -File \\\"$INSTDIR\\\\scripts\\\\skylight-setup.ps1\\\" -Action uninstall'
         MessageBox MB_YESNO|MB_ICONQUESTION \
           'Do you want to remove $INSTDIR (this includes the configuration, cover images, and settings)?' \
           /SD IDNO IDNO no_delete
@@ -65,7 +65,7 @@ set(CPACK_NSIS_URL_INFO_ABOUT "${CMAKE_PROJECT_HOMEPAGE_URL}")
 set(CPACK_NSIS_CONTACT "${CMAKE_PROJECT_HOMEPAGE_URL}/support")
 
 set(CPACK_NSIS_MENU_LINKS
-        "https://docs.lizardbyte.dev/projects/sunshine" "Sunshine documentation"
+        "https://docs.lizardbyte.dev/projects/sunshine" "skylight documentation"
         "https://app.lizardbyte.dev" "LizardByte Web Site"
         "https://app.lizardbyte.dev/support" "LizardByte Support")
 set(CPACK_NSIS_MANIFEST_DPI_AWARE true)

@@ -56,10 +56,10 @@ namespace platf::virtualhid {
   namespace {
 
     /**
-     * @brief Gamepad profile exposed through Sunshine config.
+     * @brief Gamepad profile exposed through skylight config.
      */
     struct gamepad_profile_t {
-      std::string_view name;  ///< Sunshine config value.
+      std::string_view name;  ///< skylight config value.
       lvh::GamepadProfileKind kind;  ///< libvirtualhid profile kind.
       lvh::DeviceProfile (*profile)();  ///< Profile factory.
     };
@@ -84,7 +84,7 @@ namespace platf::virtualhid {
     }
 
     /**
-     * @brief Forward one libvirtualhid diagnostic to Sunshine's logger.
+     * @brief Forward one libvirtualhid diagnostic to skylight's logger.
      *
      * @param level libvirtualhid diagnostic severity.
      * @param message Diagnostic message.
@@ -130,9 +130,9 @@ namespace platf::virtualhid {
     }
 
     /**
-     * @brief Convert Sunshine absolute-input geometry to libvirtualhid bounds.
+     * @brief Convert skylight absolute-input geometry to libvirtualhid bounds.
      *
-     * @param touch_port Sunshine desktop and display geometry.
+     * @param touch_port skylight desktop and display geometry.
      * @return Full virtual-desktop bounds followed by the streamed viewport.
      */
     std::pair<lvh::PointerViewport, lvh::PointerViewport> pointer_viewports(const touch_port_t &touch_port) {
@@ -237,7 +237,7 @@ namespace platf::virtualhid {
 
     std::string gamepad_stable_id(const gamepad_id_t &id, const lvh::DeviceProfile &profile) {
       if (profile.gamepad_kind != lvh::GamepadProfileKind::dualshock4 && profile.gamepad_kind != lvh::GamepadProfileKind::dualsense) {
-        return std::format("sunshine-gamepad-{}", id.globalIndex);
+        return std::format("skylight-gamepad-{}", id.globalIndex);
       }
 
       if (config::input.virtualhid_randomize_mac || id.globalIndex < 0 || id.globalIndex > 255) {
@@ -546,7 +546,7 @@ namespace platf::virtualhid {
     lvh::CreateKeyboardOptions options;
     options.profile = lvh::profiles::keyboard();
     apply_target_seat(options.profile);
-    options.stable_id = "sunshine-keyboard";
+    options.stable_id = "skylight-keyboard";
     auto created = runtime->create_keyboard(options);
     if (created) {
       keyboard = std::move(created.keyboard);
@@ -570,7 +570,7 @@ namespace platf::virtualhid {
     lvh::CreateMouseOptions options;
     options.profile = lvh::profiles::mouse();
     apply_target_seat(options.profile);
-    options.stable_id = "sunshine-mouse";
+    options.stable_id = "skylight-mouse";
     options.desktop = desktop;
     options.viewport = viewport;
     auto created = runtime->create_mouse(options);
@@ -601,7 +601,7 @@ namespace platf::virtualhid {
       lvh::CreateTouchscreenOptions options;
       options.profile = lvh::profiles::touchscreen();
       apply_target_seat(options.profile);
-      options.stable_id = "sunshine-touchscreen";
+      options.stable_id = "skylight-touchscreen";
       auto created = global->runtime->create_touchscreen(options);
       if (created) {
         touch = std::move(created.touchscreen);
@@ -613,7 +613,7 @@ namespace platf::virtualhid {
       lvh::CreatePenTabletOptions options;
       options.profile = lvh::profiles::pen_tablet();
       apply_target_seat(options.profile);
-      options.stable_id = "sunshine-pen-tablet";
+      options.stable_id = "skylight-pen-tablet";
       auto created = global->runtime->create_pen_tablet(options);
       if (created) {
         pen = std::move(created.pen_tablet);
@@ -716,7 +716,7 @@ namespace platf::virtualhid {
 
     const auto &selection = profile_for_metadata(metadata);
     auto profile = selection.profile();
-    profile.name = std::format("Sunshine {}", profile.name);
+    profile.name = std::format("skylight {}", profile.name);
     apply_target_seat(profile);
     if (config::input.gamepad != "auto"sv) {
       BOOST_LOG(info) << "Gamepad "sv << id.globalIndex << " will be "sv << profile.name << " (manual selection)"sv;
@@ -781,7 +781,7 @@ namespace platf::virtualhid {
     return nr >= 0 && nr < context.gamepads.size() && context.gamepads[nr] && context.gamepads[nr]->adapter;
   }
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   lvh::GamepadStateAdapter *gamepad_adapter_for_testing(input_context_t &context, int nr) {
     return has_gamepad(context, nr) ? context.gamepads[nr]->adapter.get() : nullptr;
   }

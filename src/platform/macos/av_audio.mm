@@ -48,7 +48,7 @@ namespace platf {
       if (authorization_status == AVAuthorizationStatusRestricted) {
         BOOST_LOG(error) << "Microphone access is restricted by macOS."sv;
       } else {
-        BOOST_LOG(error) << "Microphone access was denied. Enable Sunshine in System Settings -> Privacy & Security -> Microphone."sv;
+        BOOST_LOG(error) << "Microphone access was denied. Enable skylight in System Settings -> Privacy & Security -> Microphone."sv;
       }
     }
 
@@ -660,13 +660,13 @@ namespace platf {
   CATapDescription *tapDescription = [[CATapDescription alloc] initStereoGlobalTapButExcludeProcesses:excludeProcesses];
 
   // Set unique name and UUID for this instance
-  NSString *uniqueName = [NSString stringWithFormat:@"SunshineAVAudio-Tap-%p", (void *) self];
+  NSString *uniqueName = [NSString stringWithFormat:@"skylightAVAudio-Tap-%p", (void *) self];
   NSUUID *uniqueUUID = [[NSUUID alloc] init];
 
   tapDescription.name = uniqueName;
   tapDescription.UUID = uniqueUUID;
 
-  if (std::getenv("SUNSHINE_PUBLIC_AUDIO_TAP")) {
+  if (std::getenv("SKYLIGHT_PUBLIC_AUDIO_TAP")) {
     // Shows the tap in Audio MIDI Setup and HALLab where it's easier to inspect
     BOOST_LOG(debug) << "Setting tap as public (visible in Audio MIDI Setup and HALLab)"sv;
     [tapDescription setPrivate:NO];
@@ -722,12 +722,12 @@ namespace platf {
   };
 
   NSDictionary *aggregateProperties = @{
-    @kAudioAggregateDeviceNameKey: [NSString stringWithFormat:@"SunshineAggregate-%p", (void *) self],
-    @kAudioAggregateDeviceUIDKey: [NSString stringWithFormat:@"com.lizardbyte.sunshine.aggregate-%p", (void *) self],
+    @kAudioAggregateDeviceNameKey: [NSString stringWithFormat:@"skylightAggregate-%p", (void *) self],
+    @kAudioAggregateDeviceUIDKey: [NSString stringWithFormat:@"com.lizardbyte.skylight.aggregate-%p", (void *) self],
     @kAudioAggregateDeviceTapListKey: @[subTapDictionary],
     @kAudioAggregateDeviceTapAutoStartKey: @NO,
     // Shows the tap in Audio MIDI Setup and HALLab where it's easier to inspect when set
-    @kAudioAggregateDeviceIsPrivateKey: std::getenv("SUNSHINE_PUBLIC_AUDIO_TAP") ? @NO : @YES,
+    @kAudioAggregateDeviceIsPrivateKey: std::getenv("SKYLIGHT_PUBLIC_AUDIO_TAP") ? @NO : @YES,
   };
 
   BOOST_LOG(debug) << "Creating aggregate device with tap UID: "sv << [tapUIDString UTF8String];

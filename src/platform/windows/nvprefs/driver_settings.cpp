@@ -10,8 +10,8 @@
 
 namespace {
 
-  const auto sunshine_application_profile_name = L"SunshineStream";
-  const auto sunshine_application_path = L"sunshine.exe";
+  const auto skylight_application_profile_name = L"skylightStream";
+  const auto skylight_application_path = L"skylight.exe";
 
   void nvapi_error_message(NvAPI_Status status) {
     NvAPI_ShortString message = {};
@@ -219,7 +219,7 @@ namespace nvprefs {
     NvAPI_Status status;
 
     NvAPI_UnicodeString profile_name = {};
-    fill_nvapi_string(profile_name, sunshine_application_profile_name);
+    fill_nvapi_string(profile_name, skylight_application_profile_name);
 
     NvDRSProfileHandle profile_handle = nullptr;
     status = NvAPI_DRS_FindProfileByName(session_handle, profile_name, &profile_handle);
@@ -228,7 +228,7 @@ namespace nvprefs {
       // Create application profile if missing
       NVDRS_PROFILE profile = {};
       profile.version = NVDRS_PROFILE_VER1;
-      fill_nvapi_string(profile.profileName, sunshine_application_profile_name);
+      fill_nvapi_string(profile.profileName, skylight_application_profile_name);
       status = NvAPI_DRS_CreateProfile(session_handle, &profile, &profile_handle);
       if (status != NVAPI_OK) {
         nvapi_error_message(status);
@@ -238,19 +238,19 @@ namespace nvprefs {
       modified = true;
     }
 
-    NvAPI_UnicodeString sunshine_path = {};
-    fill_nvapi_string(sunshine_path, sunshine_application_path);
+    NvAPI_UnicodeString skylight_path = {};
+    fill_nvapi_string(skylight_path, skylight_application_path);
 
     NVDRS_APPLICATION application = {};
     application.version = NVDRS_APPLICATION_VER_V1;
-    status = NvAPI_DRS_GetApplicationInfo(session_handle, profile_handle, sunshine_path, &application);
+    status = NvAPI_DRS_GetApplicationInfo(session_handle, profile_handle, skylight_path, &application);
 
     if (status != NVAPI_OK) {
       // Add application to application profile if missing
       application.version = NVDRS_APPLICATION_VER_V1;
       application.isPredefined = 0;
-      fill_nvapi_string(application.appName, sunshine_application_path);
-      fill_nvapi_string(application.userFriendlyName, sunshine_application_path);
+      fill_nvapi_string(application.appName, skylight_application_path);
+      fill_nvapi_string(application.userFriendlyName, skylight_application_path);
       fill_nvapi_string(application.launcher, L"");
 
       status = NvAPI_DRS_CreateApplication(session_handle, profile_handle, &application);
@@ -266,9 +266,9 @@ namespace nvprefs {
     setting.version = NVDRS_SETTING_VER1;
     status = NvAPI_DRS_GetSetting(session_handle, profile_handle, PREFERRED_PSTATE_ID, &setting);
 
-    if (!get_nvprefs_options().sunshine_high_power_mode) {
+    if (!get_nvprefs_options().skylight_high_power_mode) {
       if (status == NVAPI_OK && setting.settingLocation == NVDRS_CURRENT_PROFILE_LOCATION) {
-        // User requested to not use high power mode for sunshine.exe,
+        // User requested to not use high power mode for skylight.exe,
         // remove the setting from application profile if it's been set previously
 
         status = NvAPI_DRS_DeleteProfileSetting(session_handle, profile_handle, PREFERRED_PSTATE_ID);
@@ -279,7 +279,7 @@ namespace nvprefs {
         }
         modified = true;
 
-        info_message(std::wstring(L"Removed PREFERRED_PSTATE for ") + sunshine_application_path);
+        info_message(std::wstring(L"Removed PREFERRED_PSTATE for ") + skylight_application_path);
       }
     } else if (status != NVAPI_OK || setting.settingLocation != NVDRS_CURRENT_PROFILE_LOCATION || setting.u32CurrentValue != PREFERRED_PSTATE_PREFER_MAX) {
       // Set power setting if needed
@@ -298,7 +298,7 @@ namespace nvprefs {
       }
       modified = true;
 
-      info_message(std::wstring(L"Changed PREFERRED_PSTATE to PREFERRED_PSTATE_PREFER_MAX for ") + sunshine_application_path);
+      info_message(std::wstring(L"Changed PREFERRED_PSTATE to PREFERRED_PSTATE_PREFER_MAX for ") + skylight_application_path);
     }
 
     return true;

@@ -6,7 +6,7 @@
 // test includes
 #include "../../tests_common.h"
 
-#ifndef SUNSHINE_BUILD_PORTAL
+#ifndef SKYLIGHT_BUILD_PORTAL
 TEST_F(BaseTest, XdgRestoreTokenPathUsesLegacyFilenameWithoutPortal) {
   EXPECT_EQ(platf::get_xdg_restore_token_path(), platf::appdata() / "portal_token");
 }
@@ -42,7 +42,7 @@ namespace {
       if (HasFatalFailure() || IsSkipped()) {
         return;
       }
-      auto directory_template = (std::filesystem::temp_directory_path() / "sunshine-portal-token-XXXXXX").string();  // NOSONAR(cpp:S5443): mkdtemp creates a private unique directory.
+      auto directory_template = (std::filesystem::temp_directory_path() / "skylight-portal-token-XXXXXX").string();  // NOSONAR(cpp:S5443): mkdtemp creates a private unique directory.
       const auto *directory = mkdtemp(directory_template.data());
       ASSERT_NE(directory, nullptr);
       token_directory_ = directory;

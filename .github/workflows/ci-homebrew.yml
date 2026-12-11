@@ -157,15 +157,15 @@ jobs:
             -B build \
             -S . \
             -DGITHUB_DEFAULT_BRANCH="${default_branch}" \
-            -DSUNSHINE_CONFIGURE_HOMEBREW=ON \
-            -DSUNSHINE_CONFIGURE_ONLY=ON
+            -DSKYLIGHT_CONFIGURE_HOMEBREW=ON \
+            -DSKYLIGHT_CONFIGURE_ONLY=ON
 
           # copy formula to artifacts
           mkdir -p homebrew
-          cp -f ./build/sunshine.rb ./homebrew/sunshine.rb
+          cp -f ./build/skylight.rb ./homebrew/skylight.rb
 
           # testing
-          cat ./homebrew/sunshine.rb
+          cat ./homebrew/skylight.rb
 
       - name: Setup Xvfb
         if: matrix.release != true && runner.os == 'Linux'
@@ -186,7 +186,7 @@ jobs:
         uses: LizardByte/actions/actions/release_homebrew@master  # action requires too many updates to pin
         with:
           actionlint_config: "---\n# empty config"
-          formula_file: ${{ github.workspace }}/homebrew/sunshine.rb
+          formula_file: ${{ github.workspace }}/homebrew/skylight.rb
           git_email: ${{ secrets.GIT_EMAIL }}
           git_username: ${{ inputs.git_username }}
           publish: false
@@ -201,15 +201,15 @@ jobs:
         run: |
           set -euo pipefail
 
-          homebrew_temp="${RUNNER_TEMP}/sunshine-homebrew-test"
-          homebrew_testpath="${homebrew_temp}/sunshine/test"
+          homebrew_temp="${RUNNER_TEMP}/skylight-homebrew-test"
+          homebrew_testpath="${homebrew_temp}/skylight/test"
           mkdir -p "${homebrew_testpath}/tests"
           cp "${ACTION_TESTPATH}/coverage-buildpath.txt" "${homebrew_testpath}/coverage-buildpath.txt"
 
-          brew install --only-dependencies --include-test lizardbyte/homebrew/sunshine
+          brew install --only-dependencies --include-test lizardbyte/homebrew/skylight
 
-          formula_prefix="$(brew --prefix lizardbyte/homebrew/sunshine)"
-          test_binary="${formula_prefix}/bin/test_sunshine"
+          formula_prefix="$(brew --prefix lizardbyte/homebrew/skylight)"
+          test_binary="${formula_prefix}/bin/test_skylight"
           test_runtime="${formula_prefix}/libexec/tests"
           if [[ ! -x "${test_binary}" ]]; then
             echo "::error::Homebrew test binary was not installed at ${test_binary}"
@@ -220,16 +220,16 @@ jobs:
             exit 1
           fi
           # The formula stages the build-deps tools ffmpeg here; it is not part of the bottle.
-          export SUNSHINE_TEST_FFMPEG_EXECUTABLE="${ACTION_TESTPATH}/ffmpeg"
-          if [[ ! -x "${SUNSHINE_TEST_FFMPEG_EXECUTABLE}" ]]; then
-            echo "::error::FFmpeg test executable was not staged at ${SUNSHINE_TEST_FFMPEG_EXECUTABLE}"
+          export SKYLIGHT_TEST_FFMPEG_EXECUTABLE="${ACTION_TESTPATH}/ffmpeg"
+          if [[ ! -x "${SKYLIGHT_TEST_FFMPEG_EXECUTABLE}" ]]; then
+            echo "::error::FFmpeg test executable was not staged at ${SKYLIGHT_TEST_FFMPEG_EXECUTABLE}"
             exit 1
           fi
 
           cd "${test_runtime}"
           set +e
           if [[ "${RUNNER_OS}" == "macOS" ]]; then
-            LLVM_PROFILE_FILE="${homebrew_testpath}/sunshine-%p.profraw" \
+            LLVM_PROFILE_FILE="${homebrew_testpath}/skylight-%p.profraw" \
             "${test_binary}" \
                 --gtest_color=yes \
                 --gtest_output="xml:${homebrew_testpath}/tests/test_results.xml"
@@ -254,7 +254,7 @@ jobs:
 
           HOMEBREW_TEMP="${homebrew_temp}" \
             HOMEBREW_TEST_ARTIFACTS_DIR="${homebrew_testpath}" \
-            brew test lizardbyte/homebrew/sunshine
+            brew test lizardbyte/homebrew/skylight
 
           mkdir -p "${ACTION_TESTPATH}/tests"
           cp "${homebrew_testpath}/${coverage_file}" "${ACTION_TESTPATH}/${coverage_file}"
@@ -282,7 +282,7 @@ jobs:
         if: matrix.release
         run: |
           # variables
-          formula_file="homebrew/sunshine.rb"
+          formula_file="homebrew/skylight.rb"
 
           # remove the formula version
           sed -i '/^  version .*$/d' $formula_file
@@ -301,14 +301,14 @@ jobs:
         if: matrix.release
         run: |
           # variables
-          formula_file="homebrew/sunshine-beta.rb"
+          formula_file="homebrew/skylight-beta.rb"
 
           # rename the file
-          mv homebrew/sunshine.rb $formula_file
+          mv homebrew/skylight.rb $formula_file
 
           # update the formula
-          sed -i 's/class Sunshine < Formula/class SunshineBeta < Formula/' $formula_file
-          sed -i 's/conflicts_with "sunshine-beta"/conflicts_with "sunshine"/' $formula_file
+          sed -i 's/class skylight < Formula/class skylightBeta < Formula/' $formula_file
+          sed -i 's/conflicts_with "skylight-beta"/conflicts_with "skylight"/' $formula_file
 
           # update livecheck to check for latest stable or pre-release
           # shellcheck disable=SC1004

@@ -1,10 +1,10 @@
 [project]
-name = "Sunshine"
+name = "skylight"
 version = "0.0.0"
 description = "Self-hosted game stream host for Moonlight."
-repository = "https://github.com/SunshineStream/Sunshine"
-logo = "sunshine.svg"
-favicon = "sunshine.ico"
+repository = "https://github.com/StapleTT/skylight"
+logo = "skylight.svg"
+favicon = "skylight.ico"
 
 [build]
 output = "_site"
@@ -14,7 +14,7 @@ clean = true
 
 [[targets]]
 name = "docs"
-title = "Sunshine documentation"
+title = "skylight documentation"
 framework = "doxygen"
 source = "."
 home = true
@@ -30,7 +30,7 @@ inputs = [
   "docs/legal.md",
   "docs/configuration.md",
   "docs/app_examples.md",
-  "docs/awesome_sunshine.md",
+  "docs/awesome_skylight.md",
   "docs/guides.md",
   "docs/performance_tuning.md",
   "docs/api.md",
@@ -47,8 +47,8 @@ predefined = [
   "__linux__",
   "__MACH__",
   "_WIN32",
-  "SUNSHINE_BUILD_WAYLAND",
-  "SUNSHINE_TRAY=1",
+  "SKYLIGHT_BUILD_WAYLAND",
+  "SKYLIGHT_TRAY=1",
 ]
 extra_stylesheets = [
   "docs/doc-styles.css",

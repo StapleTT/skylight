@@ -1,15 +1,15 @@
 # common target definitions
 # this file will also load platform specific macros
 
-if(APPLE AND NOT SUNSHINE_BUILD_HOMEBREW)
-    add_executable(sunshine MACOSX_BUNDLE ${SUNSHINE_TARGET_FILES})
+if(APPLE AND NOT SKYLIGHT_BUILD_HOMEBREW)
+    add_executable(skylight MACOSX_BUNDLE ${SKYLIGHT_TARGET_FILES})
 else()
-    add_executable(sunshine ${SUNSHINE_TARGET_FILES})
+    add_executable(skylight ${SKYLIGHT_TARGET_FILES})
 endif()
-target_include_directories(sunshine BEFORE PRIVATE "${CMAKE_SOURCE_DIR}")
+target_include_directories(skylight BEFORE PRIVATE "${CMAKE_SOURCE_DIR}")
 
-foreach(dep ${SUNSHINE_TARGET_DEPENDENCIES})
-    add_dependencies(sunshine ${dep})  # compile these before sunshine
+foreach(dep ${SKYLIGHT_TARGET_DEPENDENCIES})
+    add_dependencies(skylight ${dep})  # compile these before skylight
 endforeach()
 
 # platform specific target definitions
@@ -25,26 +25,26 @@ elseif(UNIX)
     endif()
 endif()
 
-target_link_libraries(sunshine ${SUNSHINE_EXTERNAL_LIBRARIES} ${EXTRA_LIBS})
-target_compile_definitions(sunshine PUBLIC ${SUNSHINE_DEFINITIONS})
+target_link_libraries(skylight ${SKYLIGHT_EXTERNAL_LIBRARIES} ${EXTRA_LIBS})
+target_compile_definitions(skylight PUBLIC ${SKYLIGHT_DEFINITIONS})
 
 # CLion complains about unknown flags after running cmake, and cannot add symbols to the index for cuda files
 if(CUDA_INHERIT_COMPILE_OPTIONS)
-    foreach(flag IN LISTS SUNSHINE_COMPILE_OPTIONS)
-        list(APPEND SUNSHINE_COMPILE_OPTIONS_CUDA "$<$<COMPILE_LANGUAGE:CUDA>:--compiler-options=${flag}>")
+    foreach(flag IN LISTS SKYLIGHT_COMPILE_OPTIONS)
+        list(APPEND SKYLIGHT_COMPILE_OPTIONS_CUDA "$<$<COMPILE_LANGUAGE:CUDA>:--compiler-options=${flag}>")
     endforeach()
 endif()
 
-target_compile_options(sunshine PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${SUNSHINE_COMPILE_OPTIONS}>;$<$<COMPILE_LANGUAGE:CUDA>:${SUNSHINE_COMPILE_OPTIONS_CUDA};-std=c++17>)  # cmake-lint: disable=C0301
-target_link_options(sunshine PRIVATE ${SUNSHINE_LINK_OPTIONS})
+target_compile_options(skylight PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${SKYLIGHT_COMPILE_OPTIONS}>;$<$<COMPILE_LANGUAGE:CUDA>:${SKYLIGHT_COMPILE_OPTIONS_CUDA};-std=c++17>)  # cmake-lint: disable=C0301
+target_link_options(skylight PRIVATE ${SKYLIGHT_LINK_OPTIONS})
 
 # Homebrew build fails the vite build if we set these environment variables
-if(${SUNSHINE_BUILD_HOMEBREW})
+if(${SKYLIGHT_BUILD_HOMEBREW})
     set(NPM_SOURCE_ASSETS_DIR "")
     set(NPM_ASSETS_DIR "")
     set(NPM_BUILD_HOMEBREW "true")
 else()
-    set(NPM_SOURCE_ASSETS_DIR ${SUNSHINE_SOURCE_ASSETS_DIR})
+    set(NPM_SOURCE_ASSETS_DIR ${SKYLIGHT_SOURCE_ASSETS_DIR})
     set(NPM_ASSETS_DIR ${CMAKE_BINARY_DIR})
     set(NPM_BUILD_HOMEBREW "")
 endif()
@@ -95,10 +95,10 @@ add_custom_target(web-ui ALL
         COMMENT "Installing NPM Dependencies and Building the Web UI"
         COMMAND "${CMAKE_COMMAND}" -E env "${NPM_PATH}" ${NPM_COMMAND} "${NPM}" ci ${NPM_INSTALL_FLAGS}
         COMMAND "${CMAKE_COMMAND}" -E env "${NPM_PATH}"
-                "SUNSHINE_BUILD_HOMEBREW=${NPM_BUILD_HOMEBREW}"
-                "SUNSHINE_SOURCE_ASSETS_DIR=${NPM_SOURCE_ASSETS_DIR}"
-                "SUNSHINE_ASSETS_DIR=${NPM_ASSETS_DIR}"
-                "SUNSHINE_LIBVIRTUALHID_ICON=${libvirtualhid_SOURCE_DIR}/libvirtualhid.svg"
+                "SKYLIGHT_BUILD_HOMEBREW=${NPM_BUILD_HOMEBREW}"
+                "SKYLIGHT_SOURCE_ASSETS_DIR=${NPM_SOURCE_ASSETS_DIR}"
+                "SKYLIGHT_ASSETS_DIR=${NPM_ASSETS_DIR}"
+                "SKYLIGHT_LIBVIRTUALHID_ICON=${libvirtualhid_SOURCE_DIR}/libvirtualhid.svg"
                 ${NPM_COMMAND} "${NPM}" run build
         VERBATIM)
 

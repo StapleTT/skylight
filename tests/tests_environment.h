@@ -1,16 +1,16 @@
 /**
  * @file tests/tests_environment.h
- * @brief Declarations for SunshineEnvironment.
+ * @brief Declarations for skylightEnvironment.
  */
 #pragma once
 
 // test includes
 #include "tests_common.h"
 
-struct SunshineEnvironment: testing::Environment {
+struct skylightEnvironment: testing::Environment {
   void SetUp() override {
     mail::man = std::make_shared<safe::mail_raw_t>();
-    deinit_log = logging::init(0, "test_sunshine.log");
+    deinit_log = logging::init(0, "test_skylight.log");
   }
 
   void TearDown() override {

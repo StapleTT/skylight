@@ -1,5 +1,5 @@
 {
-  "dev.lizardbyte.app.Sunshine": [
+  "io.github.staplett.skylight": [
     "external-gitmodule-url-found",
     "finish-args-flatpak-spawn-access",
     "finish-args-home-filesystem-access"

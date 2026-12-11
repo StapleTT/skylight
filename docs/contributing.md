@@ -14,7 +14,7 @@ Read our contribution guide in our organization level
 * The Web UI uses [Vite](https://vitejs.dev) as its build system.
 * The Web UI is a [Vue Router](https://router.vuejs.org) single-page application. Vite builds one `index.html` entry
   document, and the route implementations remain split into Vue components in `./src_assets/common/assets/web`.
-* Browser routes use history mode. Sunshine serves the same `index.html` entry document for every Web UI route,
+* Browser routes use history mode. skylight serves the same `index.html` entry document for every Web UI route,
   while API and static asset routes continue to be handled independently by the configuration server.
 * The Style System is provided by [Bootstrap](https://getbootstrap.com).
 * Icons are provided by [Lucide](https://lucide.dev) and [Simple Icons](https://simpleicons.org).
@@ -41,7 +41,7 @@ npm test
 ```
 
 ### Localization
-Sunshine and related LizardByte projects are being localized into various languages.
+skylight and related LizardByte projects are being localized into various languages.
 The default language is `en` (English).
 
 ![](https://app.lizardbyte.dev/dashboard/crowdin/LizardByte_graph.svg)
@@ -55,7 +55,7 @@ The translations occur on [CrowdIn][crowdin-url].
 Anyone is free to contribute to the localization there.
 
 ##### Translation Basics
-* The brand names *LizardByte* and *Sunshine* should never be translated.
+* The brand names *LizardByte* and *skylight* should never be translated.
 * Other brand names should never be translated. Examples include *AMD*, *Intel*, and *NVIDIA*.
 
 ##### CrowdIn Integration
@@ -71,14 +71,14 @@ next release.
 #### Extraction
 
 ##### Web UI
-Sunshine uses [Vue I18n](https://vue-i18n.intlify.dev) for localizing the UI.
+skylight uses [Vue I18n](https://vue-i18n.intlify.dev) for localizing the UI.
 The following is a simple example of how to use it.
 
 * Add the string to the `./src_assets/common/assets/web/public/assets/locale/en.json` file, in English.
   ```json
   {
    "index": {
-     "welcome": "Hello, Sunshine!"
+     "welcome": "Hello, skylight!"
    }
   }
   ```
@@ -91,7 +91,7 @@ The following is a simple example of how to use it.
   > Due to the integration with Crowdin, it is important to only add strings to the *en.json* file,
   > and to not modify any other language files. After the PR is merged, the translations can take place
   > on [CrowdIn][crowdin-url]. Once the translations are complete, a PR will be made
-  > to merge the translations into Sunshine.
+  > to merge the translations into skylight.
 
 * Use the string in the Vue component.
   ```html
@@ -120,7 +120,7 @@ uv run --locked --no-sync lb-update-clang-format
 ```
 
 #### Unit Testing
-Sunshine uses [Google Test](https://github.com/google/googletest) for unit testing. Google Test is included in the
+skylight uses [Google Test](https://github.com/google/googletest) for unit testing. Google Test is included in the
 repo as a submodule. The test sources are located in the `./tests` directory.
 
 The tests need to be compiled into an executable, and then run. The tests are built using the normal build process, but
@@ -129,13 +129,13 @@ can be disabled by setting the `BUILD_TESTS` CMake option to `OFF`.
 To run the tests, execute the following command.
 
 ```bash
-./build/tests/test_sunshine
+./build/tests/test_skylight
 ```
 
 To see all available options, run the tests with the `--help` flag.
 
 ```bash
-./build/tests/test_sunshine --help
+./build/tests/test_skylight --help
 ```
 
 > [!TIP]

@@ -50,7 +50,7 @@
 #include <boost/asio/ip/host_name.hpp>
 #include <lizardbyte/common/env.h>
 
-#ifdef SUNSHINE_BUILD_DRM
+#ifdef SKYLIGHT_BUILD_DRM
   #include <dirent.h>
   #include <xf86drm.h>
   #include <xf86drmMode.h>
@@ -69,13 +69,13 @@
 #include "vaapi.h"
 
 #ifdef __GNUC__
-  #define SUNSHINE_GNUC_EXTENSION __extension__
+  #define SKYLIGHT_GNUC_EXTENSION __extension__
 #else
   /**
-   * @def SUNSHINE_GNUC_EXTENSION
-   * @brief Macro for SUNSHINE GNUC EXTENSION.
+   * @def SKYLIGHT_GNUC_EXTENSION
+   * @brief Macro for SKYLIGHT GNUC EXTENSION.
    */
-  #define SUNSHINE_GNUC_EXTENSION
+  #define SKYLIGHT_GNUC_EXTENSION
 #endif
 
 #ifndef SOL_IP
@@ -141,7 +141,7 @@ namespace dyn {
     for (auto &func : funcs) {
       TUPLE_2D_REF(fn, name, func);
 
-      *fn = SUNSHINE_GNUC_EXTENSION(apiproc) dlsym(handle, name);
+      *fn = SKYLIGHT_GNUC_EXTENSION(apiproc) dlsym(handle, name);
 
       if (!*fn && strict) {
         BOOST_LOG(error) << "Couldn't find function: "sv << name;
@@ -206,7 +206,7 @@ namespace platf {
 
     // Without a session the encoder probe fails too, and its final message
     // points at the display instead of at the missing session.
-    BOOST_LOG(error) << "Neither WAYLAND_DISPLAY nor DISPLAY is set, so Sunshine is not running inside a graphical session. "sv
+    BOOST_LOG(error) << "Neither WAYLAND_DISPLAY nor DISPLAY is set, so skylight is not running inside a graphical session. "sv
                      << "If it runs as a systemd user service, make sure the session exports its environment to systemd, "sv
                      << "for example with \"systemctl --user import-environment WAYLAND_DISPLAY DISPLAY\"."sv;
     return true;
@@ -224,7 +224,7 @@ namespace platf {
    * as warnings but do not fail the call.
    */
   int open_drm_card_fd(const std::filesystem::path &path, int flags) {
-#ifdef SUNSHINE_BUILD_DRM
+#ifdef SKYLIGHT_BUILD_DRM
     int fd = open(path.c_str(), flags | O_CLOEXEC);
     if (fd < 0) {
       BOOST_LOG(error) << "Couldn't open: "sv << path.string() << ": "sv << strerror(errno);
@@ -285,7 +285,7 @@ namespace platf {
     return fd;
 #else
   #ifndef __FreeBSD__
-    BOOST_LOG(info) << "Sunshine compiled without DRM support. Cannot control Linux DRM master state for "sv << path.string();
+    BOOST_LOG(info) << "skylight compiled without DRM support. Cannot control Linux DRM master state for "sv << path.string();
   #endif
     return open(path.c_str(), flags | O_CLOEXEC);
 #endif
@@ -328,24 +328,24 @@ namespace platf {
       // May be set if running under a systemd service with the ConfigurationDirectory= option set.
       if (std::string dir; lizardbyte::common::get_env("CONFIGURATION_DIRECTORY", dir) && !dir.empty()) {
         found = true;
-        config_path = fs::path(dir) / "sunshine"sv;
+        config_path = fs::path(dir) / "skylight"sv;
       }
       // Otherwise, follow the XDG base directory specification:
       // https://specifications.freedesktop.org/basedir-spec/basedir-spec-latest.html
       if (std::string dir; !found && lizardbyte::common::get_env("XDG_CONFIG_HOME", dir) && !dir.empty()) {
         found = true;
-        config_path = fs::path(dir) / "sunshine"sv;
+        config_path = fs::path(dir) / "skylight"sv;
       }
       // As a last resort, use the home directory
       if (!found) {
         migrate_config = false;
-        config_path = homedir / ".config" / "sunshine";
+        config_path = homedir / ".config" / "skylight";
       }
 
       // migrate from the old config location if necessary
-      if (std::string migrate_envvar; migrate_config && found && lizardbyte::common::get_env("SUNSHINE_MIGRATE_CONFIG", migrate_envvar) && migrate_envvar == "1") {
+      if (std::string migrate_envvar; migrate_config && found && lizardbyte::common::get_env("SKYLIGHT_MIGRATE_CONFIG", migrate_envvar) && migrate_envvar == "1") {
         std::error_code ec;
-        fs::path old_config_path = homedir / ".config" / "sunshine";
+        fs::path old_config_path = homedir / ".config" / "skylight";
         if (old_config_path != config_path && fs::exists(old_config_path, ec)) {
           if (!fs::exists(config_path, ec)) {
             std::cout << "Migrating config from "sv << old_config_path << " to "sv << config_path << std::endl;
@@ -390,7 +390,7 @@ namespace platf {
    * @return Path of token that may include the session desktop as a suffix (e.g. .gnome, .kde).
    */
   std::filesystem::path get_xdg_restore_token_path() {
-#ifdef SUNSHINE_BUILD_PORTAL
+#ifdef SKYLIGHT_BUILD_PORTAL
     return portal::get_saved_token_path();
 #else
     return appdata() / "portal_token";
@@ -627,7 +627,7 @@ namespace platf {
   }
 
   /**
-   * @brief Request a Sunshine process restart on exit.
+   * @brief Request a skylight process restart on exit.
    */
   void restart_on_exit() {
     std::array<char, PATH_MAX> executable;
@@ -652,12 +652,12 @@ namespace platf {
   }
 
   /**
-   * @brief Restart the Sunshine process through the platform launcher.
+   * @brief Restart the skylight process through the platform launcher.
    */
   void restart() {
     // Gracefully clean up and restart ourselves instead of exiting
     atexit(restart_on_exit);
-    lifetime::exit_sunshine(0, true);
+    lifetime::exit_skylight(0, true);
   }
 
   bool request_process_group_exit(std::uintptr_t native_handle) {
@@ -1145,7 +1145,7 @@ namespace platf {
       return boost::asio::ip::host_name();
     } catch (boost::system::system_error &err) {
       BOOST_LOG(error) << "Failed to get hostname: "sv << err.what();
-      return "Sunshine"s;
+      return "skylight"s;
     }
   }
 
@@ -1154,22 +1154,22 @@ namespace platf {
      * @brief Enumerates supported source options.
      */
     enum source_e : std::size_t {
-#ifdef SUNSHINE_BUILD_CUDA
+#ifdef SKYLIGHT_BUILD_CUDA
       NVFBC,  ///< NvFBC
 #endif
-#ifdef SUNSHINE_BUILD_WAYLAND
+#ifdef SKYLIGHT_BUILD_WAYLAND
       WAYLAND,  ///< Wayland
 #endif
-#ifdef SUNSHINE_BUILD_DRM
+#ifdef SKYLIGHT_BUILD_DRM
       KMS,  ///< KMS
 #endif
-#ifdef SUNSHINE_BUILD_X11
+#ifdef SKYLIGHT_BUILD_X11
       X11,  ///< X11
 #endif
-#ifdef SUNSHINE_BUILD_KWIN
+#ifdef SKYLIGHT_BUILD_KWIN
       KWIN,  ///< KWin ScreenCast
 #endif
-#ifdef SUNSHINE_BUILD_PORTAL
+#ifdef SKYLIGHT_BUILD_PORTAL
       PORTAL,  ///< XDG PORTAL
 #endif
       MAX_FLAGS  ///< The maximum number of flags
@@ -1178,7 +1178,7 @@ namespace platf {
 
   static std::bitset<source::MAX_FLAGS> sources;
 
-#ifdef SUNSHINE_BUILD_CUDA
+#ifdef SKYLIGHT_BUILD_CUDA
   std::vector<std::string> nvfbc_display_names();
   std::shared_ptr<display_t> nvfbc_display(mem_type_e hwdevice_type, const std::string &display_name, const video::config_t &config);
 
@@ -1187,7 +1187,7 @@ namespace platf {
   }
 #endif
 
-#ifdef SUNSHINE_BUILD_WAYLAND
+#ifdef SKYLIGHT_BUILD_WAYLAND
   /**
    * @brief Enumerate displays available through the Wayland capture backend.
    *
@@ -1214,7 +1214,7 @@ namespace platf {
   }
 #endif
 
-#ifdef SUNSHINE_BUILD_DRM
+#ifdef SKYLIGHT_BUILD_DRM
   std::vector<std::string> kms_display_names(mem_type_e hwdevice_type);
   std::shared_ptr<display_t> kms_display(mem_type_e hwdevice_type, const std::string &display_name, const video::config_t &config);
 
@@ -1223,7 +1223,7 @@ namespace platf {
   }
 #endif
 
-#ifdef SUNSHINE_BUILD_X11
+#ifdef SKYLIGHT_BUILD_X11
   std::vector<std::string> x11_display_names();
   std::shared_ptr<display_t> x11_display(mem_type_e hwdevice_type, const std::string &display_name, const video::config_t &config);
 
@@ -1232,7 +1232,7 @@ namespace platf {
   }
 #endif
 
-#ifdef SUNSHINE_BUILD_PORTAL
+#ifdef SKYLIGHT_BUILD_PORTAL
   std::vector<std::string> portal_display_names(bool allow_start_timeout);
   std::shared_ptr<display_t> portal_display(mem_type_e hwdevice_type, const std::string &display_name, const video::config_t &config);
 
@@ -1266,7 +1266,7 @@ namespace platf {
   /**
    * @brief Verify Portal capture and/or begin token negotiation via TaskPool.
    *        If negotiation is requested, either queue a TaskPool task if no restore token is detected,
-   *        or if a stale token is detected, delete it and restart Sunshine.
+   *        or if a stale token is detected, delete it and restart skylight.
    *
    * @return True if Portal is available.
    */
@@ -1311,7 +1311,7 @@ namespace platf {
   }
 #endif
 
-#ifdef SUNSHINE_BUILD_KWIN
+#ifdef SKYLIGHT_BUILD_KWIN
   std::vector<std::string> kwin_display_names();
   std::shared_ptr<display_t> kwin_display(mem_type_e hwdevice_type, const std::string &display_name, const video::config_t &config);
 
@@ -1324,33 +1324,33 @@ namespace platf {
    * @brief List display names accepted by the selected capture backend.
    */
   std::vector<std::string> display_names(mem_type_e hwdevice_type) {
-#ifdef SUNSHINE_BUILD_CUDA
+#ifdef SKYLIGHT_BUILD_CUDA
     // display using NvFBC only supports mem_type_e::cuda
     if (sources[source::NVFBC] && hwdevice_type == mem_type_e::cuda) {
       return nvfbc_display_names();
     }
 #endif
-#ifdef SUNSHINE_BUILD_WAYLAND
+#ifdef SKYLIGHT_BUILD_WAYLAND
     if (sources[source::WAYLAND]) {
       return wl_display_names();
     }
 #endif
-#ifdef SUNSHINE_BUILD_DRM
+#ifdef SKYLIGHT_BUILD_DRM
     if (sources[source::KMS]) {
       return kms_display_names(hwdevice_type);
     }
 #endif
-#ifdef SUNSHINE_BUILD_X11
+#ifdef SKYLIGHT_BUILD_X11
     if (sources[source::X11]) {
       return x11_display_names();
     }
 #endif
-#ifdef SUNSHINE_BUILD_PORTAL
+#ifdef SKYLIGHT_BUILD_PORTAL
     if (sources[source::PORTAL]) {
       return portal_display_names(true);
     }
 #endif
-#ifdef SUNSHINE_BUILD_KWIN
+#ifdef SKYLIGHT_BUILD_KWIN
     if (sources[source::KWIN]) {
       return kwin_display_names();
     }
@@ -1380,44 +1380,44 @@ namespace platf {
     // Please ensure that KMS followed by CUDA remains at the top so that we can
     // drop DRM worker privileges once neither backend requires it.
 
-#ifdef SUNSHINE_BUILD_DRM
+#ifdef SKYLIGHT_BUILD_DRM
     if (sources[source::KMS]) {
       BOOST_LOG(info) << "Screencasting with KMS"sv;
       return kms_display(hwdevice_type, display_name, config);
     }
 #endif
 
-#ifdef SUNSHINE_BUILD_CUDA
+#ifdef SKYLIGHT_BUILD_CUDA
     if (sources[source::NVFBC] && hwdevice_type == mem_type_e::cuda) {
       BOOST_LOG(info) << "Screencasting with NvFBC"sv;
       return nvfbc_display(hwdevice_type, display_name, config);
     }
 #endif
 
-#ifdef SUNSHINE_BUILD_DRM
+#ifdef SKYLIGHT_BUILD_DRM
     // Drop all DRM worker thread privileges if not needed for this process's lifetime.
     platf::kms::drop_drm_worker_privileges();
 #endif
 
-#ifdef SUNSHINE_BUILD_WAYLAND
+#ifdef SKYLIGHT_BUILD_WAYLAND
     if (sources[source::WAYLAND]) {
       BOOST_LOG(info) << "Screencasting with Wayland's protocol"sv;
       return wl_display(hwdevice_type, display_name, config);
     }
 #endif
-#ifdef SUNSHINE_BUILD_X11
+#ifdef SKYLIGHT_BUILD_X11
     if (sources[source::X11]) {
       BOOST_LOG(info) << "Screencasting with X11"sv;
       return x11_display(hwdevice_type, display_name, config);
     }
 #endif
-#ifdef SUNSHINE_BUILD_PORTAL
+#ifdef SKYLIGHT_BUILD_PORTAL
     if (sources[source::PORTAL]) {
       BOOST_LOG(info) << "Screencasting with XDG portal"sv;
       return portal_display(hwdevice_type, display_name, config);
     }
 #endif
-#ifdef SUNSHINE_BUILD_KWIN
+#ifdef SKYLIGHT_BUILD_KWIN
     if (sources[source::KWIN]) {
       BOOST_LOG(info) << "Screencasting with KWin ScreenCast"sv;
       return kwin_display(hwdevice_type, display_name, config);
@@ -1450,15 +1450,15 @@ namespace platf {
     gbm::init();
 
     window_system = window_system_e::NONE;
-#ifdef SUNSHINE_BUILD_WAYLAND
+#ifdef SKYLIGHT_BUILD_WAYLAND
     if (std::string v; lizardbyte::common::get_env("WAYLAND_DISPLAY", v)) {
       window_system = window_system_e::WAYLAND;
     }
 #endif
-#if defined(SUNSHINE_BUILD_X11) || defined(SUNSHINE_BUILD_CUDA)
+#if defined(SKYLIGHT_BUILD_X11) || defined(SKYLIGHT_BUILD_CUDA)
     if (std::string v; lizardbyte::common::get_env("DISPLAY", v) && window_system != window_system_e::WAYLAND) {
       if (lizardbyte::common::get_env("WAYLAND_DISPLAY", v)) {
-        BOOST_LOG(warning) << "Wayland detected, yet sunshine will use X11 for screencasting, screencasting will only work on XWayland applications"sv;
+        BOOST_LOG(warning) << "Wayland detected, yet skylight will use X11 for screencasting, screencasting will only work on XWayland applications"sv;
       }
 
       window_system = window_system_e::X11;
@@ -1469,7 +1469,7 @@ namespace platf {
     std::string selected_capture = config::video.capture;
 
     // When Portal is explicitly selected, probe it first so other capture methods can be considered for fallback capture.
-#ifdef SUNSHINE_BUILD_PORTAL
+#ifdef SKYLIGHT_BUILD_PORTAL
     bool portal_available = false;
     if (selected_capture == "portal") {
       portal_available = verify_portal();
@@ -1479,34 +1479,34 @@ namespace platf {
       }
     }
 #endif
-#ifdef SUNSHINE_BUILD_CUDA
+#ifdef SKYLIGHT_BUILD_CUDA
     if (((selected_capture.empty() && sources.none()) || selected_capture == "nvfbc") && verify_nvfbc()) {
       sources[source::NVFBC] = true;
     }
 #endif
-#ifdef SUNSHINE_BUILD_WAYLAND
+#ifdef SKYLIGHT_BUILD_WAYLAND
     if (((selected_capture.empty() && sources.none()) || selected_capture == "wlr") && verify_wl()) {
       sources[source::WAYLAND] = true;
     }
 #endif
-#ifdef SUNSHINE_BUILD_DRM
+#ifdef SKYLIGHT_BUILD_DRM
     if (((selected_capture.empty() && sources.none()) || selected_capture == "kms") && verify_kms()) {
       sources[source::KMS] = true;
     }
 #endif
-#ifdef SUNSHINE_BUILD_X11
+#ifdef SKYLIGHT_BUILD_X11
     // We enumerate this capture backend regardless of other suitable sources,
     // since it may be needed as a NvFBC fallback for software encoding on X11.
     if ((selected_capture.empty() || selected_capture == "x11") && verify_x11()) {
       sources[source::X11] = true;
     }
 #endif
-#ifdef SUNSHINE_BUILD_KWIN
+#ifdef SKYLIGHT_BUILD_KWIN
     if (((selected_capture.empty() && sources.none()) || selected_capture == "kwin") && verify_kwin()) {
       sources[source::KWIN] = true;
     }
 #endif
-#ifdef SUNSHINE_BUILD_PORTAL
+#ifdef SKYLIGHT_BUILD_PORTAL
     if (portal_available || (config::video.capture.empty() && sources.none() && verify_portal())) {
       sources[source::PORTAL] = true;
     }
@@ -1523,7 +1523,7 @@ namespace platf {
       return nullptr;
     }
 
-#ifdef SUNSHINE_BUILD_PORTAL
+#ifdef SKYLIGHT_BUILD_PORTAL
     class deinit_t: public platf::deinit_t {
     public:
       /**
@@ -1572,7 +1572,7 @@ namespace platf {
    * @return Render-node path, or an empty string when no matching node is found.
    */
   std::string find_render_node_with_display() {
-#ifdef SUNSHINE_BUILD_DRM
+#ifdef SKYLIGHT_BUILD_DRM
     auto *dir = opendir("/dev/dri");
     if (!dir) {
       return {};

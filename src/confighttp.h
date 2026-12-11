@@ -23,7 +23,7 @@
  * @def WEB_DIR
  * @brief Macro for WEB DIR.
  */
-#define WEB_DIR SUNSHINE_ASSETS_DIR "/web/"
+#define WEB_DIR SKYLIGHT_ASSETS_DIR "/web/"
 
 namespace confighttp {
   constexpr auto PORT_HTTPS = 1;  ///< GameStream port offset for port https.
@@ -41,6 +41,47 @@ namespace confighttp {
   void send_unauthorized(const resp_https_t &response, const req_https_t &request);
   void send_redirect(const resp_https_t &response, const req_https_t &request, const char *path);
   bool authenticate(const resp_https_t &response, const req_https_t &request);
+
+  /**
+   * @brief Outcome of checking a web UI request's credentials.
+   */
+  enum class auth_result_e {
+    ok,  ///< The request carries the configured user's credentials.
+    forbidden,  ///< The request comes from an address the web UI does not serve.
+    no_user,  ///< No user exists yet; the welcome page creates one.
+    unauthorized,  ///< Credentials are missing or wrong.
+  };
+
+  /**
+   * @brief Check a request's credentials without responding.
+   * @param request The HTTP request object.
+   * @return Outcome of the check.
+   */
+  auth_result_e check_auth(const req_https_t &request);
+
+  /**
+   * @brief Serve the browser stream page.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   */
+  void getStreamPage(const resp_https_t &response, const req_https_t &request);
+
+  /**
+   * @brief Start a browser stream over WebRTC: SDP offer in, answer out.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   */
+  void startBrowserSession(const resp_https_t &response, const req_https_t &request);
+
+  /**
+   * @brief Take over an upgraded connection for the browser stream's WebSocket transport.
+   *
+   * Only `/api/browser/stream` upgrades, for an authenticated user, from the page's own origin.
+   *
+   * @param socket Connection socket.
+   * @param request The HTTP request object.
+   */
+  void upgradeConnection(std::unique_ptr<boost::asio::ssl::stream<boost::asio::ip::tcp::socket>> &socket, const req_https_t &request);
   void not_found(const resp_https_t &response, const std::string &error_message = "Not Found");
   void bad_request(const resp_https_t &response, const std::string &error_message = "Bad Request");
   /**
@@ -201,7 +242,7 @@ namespace confighttp {
    */
   void saveApp(const resp_https_t &response, const req_https_t &request);
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   /**
    * @brief Replace native permission statuses for deterministic HTTP tests.
    *

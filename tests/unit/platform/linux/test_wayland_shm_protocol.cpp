@@ -2,7 +2,7 @@
  * @file tests/unit/platform/linux/test_wayland_shm_protocol.cpp
  * @brief Exercise shared-memory capture over a private Wayland connection.
  */
-#ifdef SUNSHINE_BUILD_WAYLAND
+#ifdef SKYLIGHT_BUILD_WAYLAND
   // test includes
   #include "../../../tests_common.h"
 
@@ -335,7 +335,7 @@ namespace {
     wl_resource *frame_resource {};  ///< Active server-side screencopy frame.
     wl_resource *buffer_resource {};  ///< Buffer retained by the pending copy.
     wl_resource *failed_frame {};  ///< Terminal frame that must not receive another copy.
-    std::unique_ptr<capture_t> capture;  ///< Actual Sunshine capture implementation.
+    std::unique_ptr<capture_t> capture;  ///< Actual skylight capture implementation.
     std::uint32_t width {2};  ///< Advertised frame width.
     std::uint32_t height {2};  ///< Advertised frame height.
     std::uint32_t stride {12};  ///< Advertised padded row size.
@@ -398,7 +398,7 @@ TEST_F(WaylandShmProtocolTest, AsyncImportRejectionCompletesShmWithoutDisplayRec
     wl::dmabuf_t::buffer_params_failed,
   };
   // Inject the import request, not the result: the real failed event must reach
-  // Sunshine's callback and keep the original screencopy proxy usable.
+  // skylight's callback and keep the original screencopy proxy usable.
   zwp_linux_buffer_params_v1_add_listener(params, &listener, capture->request);
   zwp_linux_buffer_params_v1_create(params, width, height, WL_SHM_FORMAT_XRGB8888, 0);
   ASSERT_TRUE(sync());
@@ -499,7 +499,7 @@ TEST_F(WaylandShmProtocolTest, GbmInitializationFailureStillCompletesShm) {
   auto restore = util::fail_guard([&previous] {
     config::video.adapter_name = previous;
   });
-  config::video.adapter_name = "/nonexistent-sunshine-test-render-node";
+  config::video.adapter_name = "/nonexistent-skylight-test-render-node";
   advertise_dmabuf = true;
   start();
   ASSERT_EQ(copies, 1);

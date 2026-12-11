@@ -8,14 +8,14 @@ By providing the host authority (URI + port), you can easily open each configura
 @endhtmlonly
 }
 
-Sunshine will work with the default settings for most users. In some cases you may want to configure Sunshine further.
+skylight will work with the default settings for most users. In some cases you may want to configure skylight further.
 
 The default location for the configuration file is listed below. You can use another location if you
-choose, by passing in the full configuration file path as the first argument when you start Sunshine.
+choose, by passing in the full configuration file path as the first argument when you start skylight.
 
 **Example**
 ```bash
-sunshine ~/sunshine_config.conf
+skylight ~/skylight_config.conf
 ```
 
 The default location of the `apps.json` is the same as the configuration file. You can use a custom
@@ -26,12 +26,12 @@ location by modifying the configuration file.
 | OS      | Location                                        |
 |---------|-------------------------------------------------|
 | Docker  | @code{}/config@endcode                          |
-| FreeBSD | @code{}~/.config/sunshine@endcode               |
-| Linux   | @code{}~/.config/sunshine@endcode               |
-| macOS   | @code{}~/.config/sunshine@endcode               |
-| Windows | @code{}%ProgramFiles%\\Sunshine\\config@endcode |
+| FreeBSD | @code{}~/.config/skylight@endcode               |
+| Linux   | @code{}~/.config/skylight@endcode               |
+| macOS   | @code{}~/.config/skylight@endcode               |
+| Windows | @code{}%ProgramFiles%\\skylight\\config@endcode |
 
-Although it is recommended to use the configuration UI, it is possible manually configure Sunshine by
+Although it is recommended to use the configuration UI, it is possible manually configure skylight by
 editing the `conf` file in a text editor. Use the examples as reference.
 
 The web UI groups these settings into the sidebar categories documented below. Encoder categories are shown only when
@@ -40,12 +40,12 @@ supported on the current platform.
 ## Permissions on every platform
 
 Open **Troubleshooting > Permissions** in the Web UI to see required and optional access for the current platform.
-The Home page flags verifiable required access that is missing. Sunshine checks for access granted while it is running
+The Home page flags verifiable required access that is missing. skylight checks for access granted while it is running
 and restarts once after all verifiable required access is available. On Unix, adding a user to a group takes effect only
-after a new login session; Sunshine cannot detect the new group membership in the existing process.
+after a new login session; skylight cannot detect the new group membership in the existing process.
 
 On Linux and FreeBSD, virtual keyboard, mouse, and gamepad input need read and write access to `/dev/uinput` (Linux
-also checks `/dev/input/uinput`). The Web UI shows setup steps if that access is missing. On Windows, Sunshine checks
+also checks `/dev/input/uinput`). The Web UI shows setup steps if that access is missing. On Windows, skylight checks
 whether its account can list and create files in the `config` directory beside the executable. Windows provides no
 consent prompt for directory ACLs, so the Web UI shows setup steps for correcting access.
 
@@ -57,7 +57,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            The locale used for Sunshine's user interface.
+            The locale used for skylight's user interface.
         </td>
     </tr>
     <tr>
@@ -155,7 +155,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     </tr>
 </table>
 
-### sunshine_name
+### skylight_name
 
 <table>
     <tr>
@@ -171,7 +171,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Example</td>
         <td colspan="2">@code{}
-            sunshine_name = Sunshine
+            skylight_name = skylight
             @endcode</td>
     </tr>
 </table>
@@ -260,7 +260,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            Whether to be notified of new pre-release versions of Sunshine.
+            Whether to be notified of new pre-release versions of skylight.
         </td>
     </tr>
     <tr>
@@ -331,8 +331,8 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            Controls which virtual gamepad backend Sunshine may use on Windows and macOS. On Windows, the Web UI and
-            startup notification request a choice while this option is not set. If Sunshine detects an active Virtual
+            Controls which virtual gamepad backend skylight may use on Windows and macOS. On Windows, the Web UI and
+            startup notification request a choice while this option is not set. If skylight detects an active Virtual
             HID Broker license on Windows, it automatically sets this option to `all` when it is missing.
             @warning{ViGEmBus has limited gamepad features, supports only Xbox 360 and DualShock 4 emulation, and has
             reached end of life. Selecting `vigembus` also suppresses Virtual HID Broker startup notifications.}
@@ -377,7 +377,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
         <td>Description</td>
         <td colspan="2">
             The type of gamepad to emulate on the host. Automatic selection uses the controller type
-            reported by the client. If the type is unknown, Sunshine can select a PlayStation-style
+            reported by the client. If the type is unknown, skylight can select a PlayStation-style
             controller from reported motion or touchpad support; otherwise it uses an Xbox-style controller.
             @note{When gamepad_driver is `vigembus` on Windows, only auto, x360, and ds4 are available.}
         </td>
@@ -662,7 +662,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">It may be possible that you cannot send the Windows Key from Moonlight directly. In those cases it may be useful to
-            make Sunshine think the Right Alt key is the Windows key.
+            make skylight think the Right Alt key is the Windows key.
             </td>
     </tr>
     <tr>
@@ -708,7 +708,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            When enabled, Sunshine will pass through high resolution scroll events from Moonlight clients.
+            When enabled, skylight will pass through high resolution scroll events from Moonlight clients.
             <br>
             This can be useful to disable for older applications that scroll too fast with high resolution scroll
             events.
@@ -734,7 +734,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            When enabled, Sunshine will pass through native pen/touch events from Moonlight clients.
+            When enabled, skylight will pass through native pen/touch events from Moonlight clients.
             <br>
             This can be useful to disable for older applications without native pen/touch support.
         </td>
@@ -788,6 +788,32 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     </tr>
 </table>
 
+### browser_relative_class
+
+<table>
+    <tr>
+        <td>Description</td>
+        <td colspan="2">
+            A regular expression matched against the class of the focused Hyprland window. While a matching
+            window is focused, browser streams switch to relative mouse mode and lock the pointer, which suits games.
+            Other windows use absolute mode with the browser's own cursor.
+            @note{Applies to Linux hosts running Hyprland.}
+        </td>
+    </tr>
+    <tr>
+        <td>Default</td>
+        <td colspan="2">@code{}
+            ^(steam_app_\d+|gamescope)$
+            @endcode</td>
+    </tr>
+    <tr>
+        <td>Example</td>
+        <td colspan="2">@code{}
+            browser_relative_class = ^(steam_app_\d+|gamescope|osu!)$
+            @endcode</td>
+    </tr>
+</table>
+
 ## Audio/Video
 
 ### audio_sink
@@ -819,7 +845,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
             <br>
             **macOS:**
             <br>
-            Sunshine can only access microphones on macOS due to system limitations.
+            skylight can only access microphones on macOS due to system limitations.
             To stream system audio use
             [Soundflower](https://github.com/mattingalls/Soundflower) or
             [BlackHole](https://github.com/ExistentialAudio/BlackHole).
@@ -829,7 +855,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
             <br>
             Enter the following command in command prompt or PowerShell.
             @code{}
-            %ProgramFiles%\Sunshine\tools\audio-info.exe
+            %ProgramFiles%\skylight\tools\audio-info.exe
             @endcode
             If you have multiple audio devices with identical names, use the Device ID instead.
             }
@@ -839,7 +865,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     </tr>
     <tr>
         <td>Default</td>
-        <td colspan="2">Sunshine will select the default audio device.</td>
+        <td colspan="2">skylight will select the default audio device.</td>
     </tr>
     <tr>
         <td>Example (FreeBSD/Linux)</td>
@@ -867,7 +893,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            The audio device that's virtual, like Steam Streaming Speakers. This allows Sunshine to stream audio,
+            The audio device that's virtual, like Steam Streaming Speakers. This allows skylight to stream audio,
             while muting the speakers.
             @tip{See [audio_sink](#audio_sink)!}
             @tip{These are some options for virtual sound devices.
@@ -947,7 +973,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
         <td colspan="2">
             Enables capture-only operation when an external audio router manages application playback.
             An explicit [audio_sink](#audio_sink) is required; use an endpoint ID when names are ambiguous.
-            Sunshine captures that endpoint directly without changing or restoring Windows default devices
+            skylight captures that endpoint directly without changing or restoring Windows default devices
             or endpoint formats.
             <br>
             <br>
@@ -992,7 +1018,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
             vainfo --display drm --device /dev/dri/renderD129 | \
               grep -E "((VAProfileH264High|VAProfileHEVCMain|VAProfileHEVCMain10).*VAEntrypointEncSlice)|Driver version"
             @endcode
-            To be supported by Sunshine, it needs to have at the very minimum:
+            To be supported by skylight, it needs to have at the very minimum:
             `VAProfileH264High   : VAEntrypointEncSlice`
             <br>
             <br>
@@ -1000,7 +1026,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
             <br>
             Enter the following command in command prompt or PowerShell.
             @code{}
-            %ProgramFiles%\Sunshine\tools\dxgi-info.exe
+            %ProgramFiles%\skylight\tools\dxgi-info.exe
             @endcode
             For hybrid graphics systems, DXGI reports the outputs are connected to whichever graphics
             adapter that the application is configured to use, so it's not a reliable indicator of how the
@@ -1010,7 +1036,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     </tr>
     <tr>
         <td>Default</td>
-        <td colspan="2">Sunshine will select the default video card.</td>
+        <td colspan="2">skylight will select the default video card.</td>
     </tr>
     <tr>
         <td>Example (FreeBSD/Linux)</td>
@@ -1038,7 +1064,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
             <br>
             **FreeBSD/Linux:**
             <br>
-            During Sunshine startup, you should see the list of detected displays:
+            During skylight startup, you should see the list of detected displays:
             @code{}
             Info: Detecting displays
             Info: Detected display: DVI-D-0 (id: 0) connected: false
@@ -1049,14 +1075,14 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
             @endcode
             It is recommended to use the stable display connector name (text right before the parenthesis, e.g. DP-0) for this value.
             With KMS (kmsgrab) or wlroots (wlgrab), use the exact connector name from the capture backend's monitor list
-            in the Sunshine log. If a numeric setting does not match an enumerated output, Sunshine selects the first
+            in the skylight log. If a numeric setting does not match an enumerated output, skylight selects the first
             detected display instead. Replace the number with the connector name of the intended display.
             With X11 (x11grab), the numeric id can also be used.
             <br>
             <br>
             **macOS:**
             <br>
-            During Sunshine startup, you should see the list of detected displays:
+            During skylight startup, you should see the list of detected displays:
             @code{}
             Info: Detecting displays
             Info: Detected display: Monitor-0 (id: 3) connected: true
@@ -1067,7 +1093,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
             <br>
             **Windows:**
             <br>
-            During Sunshine startup, you should see the list of detected displays:
+            During skylight startup, you should see the list of detected displays:
             @code{}
             Info: Currently available display devices:
             [
@@ -1080,7 +1106,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
               {
                 "device_id": "{77f67f3e-754f-5d31-af64-ee037e18100a}",
                 "display_name": "",
-                "friendly_name": "SunshineHDR",
+                "friendly_name": "skylightHDR",
                 "info": null
               },
               {
@@ -1122,7 +1148,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     </tr>
     <tr>
         <td>Default</td>
-        <td colspan="2">Sunshine will select the default display.</td>
+        <td colspan="2">skylight will select the default display.</td>
     </tr>
     <tr>
         <td>Example (FreeBSD/Linux)</td>
@@ -1344,8 +1370,8 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            When using virtual display device (VDD) for streaming, it might incorrectly display HDR color. Sunshine can try to mitigate this issue, by turning HDR off and then on again.<br>
-            If the value is set to 0, the workaround is disabled (default). If the value is between 0 and 3000 milliseconds, Sunshine will turn off HDR, wait for the specified amount of time and then turn HDR on again. The recommended delay time is around 500 milliseconds in most cases.<br>
+            When using virtual display device (VDD) for streaming, it might incorrectly display HDR color. skylight can try to mitigate this issue, by turning HDR off and then on again.<br>
+            If the value is set to 0, the workaround is disabled (default). If the value is between 0 and 3000 milliseconds, skylight will turn off HDR, wait for the specified amount of time and then turn HDR on again. The recommended delay time is around 500 milliseconds in most cases.<br>
             DO NOT use this workaround unless you actually have issues with HDR as it directly impacts stream start time!
             @note{This option works independently of [dd_hdr_option](#dd_hdr_option)}
             @note{Applies to Windows only.}
@@ -1505,7 +1531,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            The maximum bitrate (in Kbps) that Sunshine will encode the stream at. If set to 0, it will always use the bitrate requested by Moonlight.
+            The maximum bitrate (in Kbps) that skylight will encode the stream at. If set to 0, it will always use the bitrate requested by Moonlight.
         </td>
     </tr>
     <tr>
@@ -1528,7 +1554,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            The maximum resolution (formatted as WIDTHxHEIGHT) that Sunshine will stream at. Larger client requests
+            The maximum resolution (formatted as WIDTHxHEIGHT) that skylight will stream at. Larger client requests
             are downscaled, preserving aspect ratio. Lowering this reduces encoding latency on hosts where the
             encoder cannot keep up with the requested resolution. If empty, the resolution requested by Moonlight
             is used.
@@ -1553,7 +1579,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            Sunshine tries to save bandwidth when content on screen is static or a low framerate. Because many clients expect a constant stream of video frames, a certain amount of duplicate frames are sent when this happens. This setting controls the lowest effective framerate a stream can reach.
+            skylight tries to save bandwidth when content on screen is static or a low framerate. Because many clients expect a constant stream of video frames, a certain amount of duplicate frames are sent when this happens. This setting controls the lowest effective framerate a stream can reach.
         </td>
     </tr>
     <tr>
@@ -1581,7 +1607,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            Sunshine will attempt to open ports for streaming over the internet.
+            skylight will attempt to open ports for streaming over the internet.
         </td>
     </tr>
     <tr>
@@ -1604,7 +1630,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            Set the address family that Sunshine will use.
+            Set the address family that skylight will use.
         </td>
     </tr>
     <tr>
@@ -1636,12 +1662,12 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            Set the IP address to bind Sunshine to. This is useful when you have multiple network interfaces
-            and want to restrict Sunshine to a specific one. If not set, Sunshine will bind to all available
+            Set the IP address to bind skylight to. This is useful when you have multiple network interfaces
+            and want to restrict skylight to a specific one. If not set, skylight will bind to all available
             interfaces (0.0.0.0 for IPv4 or :: for IPv6).
             <br><br>
             <strong>Note:</strong> The address must exist on the host and be compatible with address_family.
-            An IPv4 address works with either "ipv4" or "both"; when used with "both", Sunshine listens only
+            An IPv4 address works with either "ipv4" or "both"; when used with "both", skylight listens only
             on that IPv4 address. An IPv6 address requires address_family to be set to "both".
         </td>
     </tr>
@@ -1677,7 +1703,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            Set the family of ports used by Sunshine.
+            Set the family of ports used by skylight.
             Changing this value will offset other ports as shown in config UI.
         </td>
     </tr>
@@ -1770,7 +1796,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            If no external IP address is given, Sunshine will attempt to automatically detect external ip-address.
+            If no external IP address is given, skylight will attempt to automatically detect external ip-address.
         </td>
     </tr>
     <tr>
@@ -2007,13 +2033,13 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Default</td>
         <td colspan="2">@code{}
-            sunshine_state.json
+            skylight_state.json
             @endcode</td>
     </tr>
     <tr>
         <td>Example</td>
         <td colspan="2">@code{}
-            credentials_file = sunshine_state.json
+            credentials_file = skylight_state.json
             @endcode</td>
     </tr>
 </table>
@@ -2024,20 +2050,20 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            The path where the current Sunshine log is stored. Each time Sunshine starts, up to five previous
+            The path where the current skylight log is stored. Each time skylight starts, up to five previous
             logs are retained by appending <code>.1</code> through <code>.5</code> to this path.
         </td>
     </tr>
     <tr>
         <td>Default</td>
         <td colspan="2">@code{}
-            sunshine.log
+            skylight.log
             @endcode</td>
     </tr>
     <tr>
         <td>Example</td>
         <td colspan="2">@code{}
-            log_path = sunshine.log
+            log_path = skylight.log
             @endcode</td>
     </tr>
 </table>
@@ -2098,19 +2124,19 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            The file where current state of Sunshine is stored.
+            The file where current state of skylight is stored.
         </td>
     </tr>
     <tr>
         <td>Default</td>
         <td colspan="2">@code{}
-            sunshine_state.json
+            skylight_state.json
             @endcode</td>
     </tr>
     <tr>
         <td>Example</td>
         <td colspan="2">@code{}
-            file_state = sunshine_state.json
+            file_state = skylight_state.json
             @endcode</td>
     </tr>
 </table>
@@ -2287,8 +2313,8 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            Allows any client implementing the Sunshine codec extension to request MPEG-2/H.262 video streams.
-            Support is unadvertised by default and must be enabled here. Sunshine probes MPEG-2 independently of
+            Allows any client implementing the skylight codec extension to request MPEG-2/H.262 video streams.
+            Support is unadvertised by default and must be enabled here. skylight probes MPEG-2 independently of
             H.264, preferring the selected backend before trying other available backends. Enabling H.263+ does not
             displace a working hardware MPEG-2 encoder. Streams using different encoder backends use separate
             capture workers.
@@ -2329,11 +2355,11 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            Allows any client implementing the Sunshine codec extension to request H.263+ video streams.
-            Support is unadvertised by default and must be enabled here. Sunshine selects and probes its H.263+
+            Allows any client implementing the skylight codec extension to request H.263+ video streams.
+            Support is unadvertised by default and must be enabled here. skylight selects and probes its H.263+
             backend independently of MPEG-2 and modern codecs; H.264 support is not a prerequisite.
             The stream width and height must both be multiples of four after applying any resolution cap.
-            @warning{H.263+ uses software encoding in Sunshine and may reduce host performance.}
+            @warning{H.263+ uses software encoding in skylight and may reduce host performance.}
         </td>
     </tr>
     <tr>
@@ -2375,7 +2401,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Default</td>
         <td colspan="2">Automatic.
-            Sunshine will use the first capture method available in the order of the table above.</td>
+            skylight will use the first capture method available in the order of the table above.</td>
     </tr>
     <tr>
         <td>Example</td>
@@ -2395,13 +2421,13 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
         <td>Capture for wlroots based Wayland compositors via wlr-screencopy-unstable-v1. It is possible to capture
             virtual displays in e.g. Hyprland using this method. On an output that refreshes at least 1.5 times
             as fast as the stream, frames are captured when the compositor has a new one instead of on a clock of
-            Sunshine's own, which avoids repeated frames; a virtual display at twice the stream's frame rate
+            skylight's own, which avoids repeated frames; a virtual display at twice the stream's frame rate
             qualifies.
             @note{Applies to Linux only.}</td>
     </tr>
     <tr>
         <td>kms</td>
-        <td>DRM/KMS screen capture from the kernel. This requires that Sunshine has `cap_sys_admin` capability.
+        <td>DRM/KMS screen capture from the kernel. This requires that skylight has `cap_sys_admin` capability.
             @note{Applies to Linux only.}</td>
     </tr>
     <tr>
@@ -2429,7 +2455,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
         <td>wgc</td>
         <td>(beta feature) Use Windows.Graphics.Capture to capture the display.
             @note{Applies to Windows only.}
-            @attention{This capture method is not compatible with the Sunshine service.}</td>
+            @attention{This capture method is not compatible with the skylight service.}</td>
     </tr>
 </table>
 
@@ -2472,7 +2498,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     </tr>
     <tr>
         <td>Default</td>
-        <td colspan="2">Sunshine will use the first encoder that is available.</td>
+        <td colspan="2">skylight will use the first encoder that is available.</td>
     </tr>
     <tr>
         <td>Example</td>
@@ -2644,7 +2670,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
         <td>Description</td>
         <td colspan="2">
             Single-frame VBV/HRD percentage increase.
-            By default Sunshine uses single-frame VBV/HRD, which means any encoded video frame size is not expected to
+            By default skylight uses single-frame VBV/HRD, which means any encoded video frame size is not expected to
             exceed requested bitrate divided by requested frame rate. Relaxing this restriction can be beneficial and
             act as low-latency variable bitrate, but may also lead to packet loss if the network doesn't have buffer
             headroom to handle bitrate spikes. Maximum accepted value is 400, which corresponds to 5x increased
@@ -2746,7 +2772,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
         <td>Description</td>
         <td colspan="2">
             Adaptive P-State algorithm which NVIDIA drivers employ doesn't work well with low latency streaming,
-            so Sunshine requests high power mode explicitly.
+            so skylight requests high power mode explicitly.
             @note{This option only applies when using NVENC [encoder](#encoder).}
             @warning{Disabling this is not recommended since this can lead to significantly increased encoding latency.}
             @note{Applies to Windows only.}
@@ -2772,9 +2798,9 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            Sunshine can't capture fullscreen OpenGL and Vulkan programs at full frame rate unless they present on
-            top of DXGI. With this option enabled Sunshine changes global Vulkan/OpenGL present method to
-            "Prefer layered on DXGI Swapchain". This is system-wide setting that is reverted on Sunshine program exit.
+            skylight can't capture fullscreen OpenGL and Vulkan programs at full frame rate unless they present on
+            top of DXGI. With this option enabled skylight changes global Vulkan/OpenGL present method to
+            "Prefer layered on DXGI Swapchain". This is system-wide setting that is reverted on skylight program exit.
             @note{This option only applies when using NVENC [encoder](#encoder).}
             @note{Applies to Windows only.}
         </td>
@@ -3063,7 +3089,7 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
         <td>Description</td>
         <td colspan="2">
             Maximum Access Unit (frame) size for rate control, in bits. This is a last-resort
-            control for capping oversized encoded frames that would otherwise exceed Sunshine's
+            control for capping oversized encoded frames that would otherwise exceed skylight's
             four-block FEC capacity and be sent without FEC protection.
             @note{This option only applies to H.264 and HEVC when using amdvce [encoder](#encoder).
             AV1 does not support this option.}

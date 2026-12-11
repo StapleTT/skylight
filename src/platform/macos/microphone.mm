@@ -26,7 +26,7 @@ namespace platf {
     }
 
     /**
-     * @brief Deliver a captured audio sample to Sunshine's audio pipeline.
+     * @brief Deliver a captured audio sample to skylight's audio pipeline.
      *
      * @param sample_in Sample in.
      * @return Capture status reported to the streaming pipeline.
@@ -129,7 +129,7 @@ namespace platf {
         }
 
         if ((audio_capture_device = [AVAudio findMicrophone:[NSString stringWithUTF8String:audio_sink]]) == nullptr) {
-          BOOST_LOG(error) << "opening microphone '"sv << audio_sink << "' failed. Please set a valid input source in the Sunshine config."sv;
+          BOOST_LOG(error) << "opening microphone '"sv << audio_sink << "' failed. Please set a valid input source in the skylight config."sv;
           BOOST_LOG(error) << "Available inputs:"sv;
 
           for (NSString *name in [AVAudio microphoneNames]) {
@@ -154,7 +154,7 @@ namespace platf {
     }
 
     /**
-     * @brief Query host and virtual sink names available to Sunshine.
+     * @brief Query host and virtual sink names available to skylight.
      *
      * @return Host and virtual sink names when the backend can report them.
      */

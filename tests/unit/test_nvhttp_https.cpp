@@ -47,10 +47,10 @@ namespace {
      */
     void SetUp() override {
       BaseTest::SetUp();
-      const auto credentials = crypto::gen_creds("Sunshine HTTPS test", 2048);
+      const auto credentials = crypto::gen_creds("skylight HTTPS test", 2048);
       const auto prefix = "https-" + uuid_util::uuid_t::generate().string();
-      certificate_file = fs::path {SUNSHINE_TEST_BIN_DIR} / (prefix + "-cert.pem");
-      private_key_file = fs::path {SUNSHINE_TEST_BIN_DIR} / (prefix + "-key.pem");
+      certificate_file = fs::path {SKYLIGHT_TEST_BIN_DIR} / (prefix + "-cert.pem");
+      private_key_file = fs::path {SKYLIGHT_TEST_BIN_DIR} / (prefix + "-key.pem");
       std::ofstream {certificate_file} << credentials.x509;
       std::ofstream {private_key_file} << credentials.pkey;
 
@@ -81,7 +81,7 @@ namespace {
       BaseTest::TearDown();
     }
 
-    std::unique_ptr<SimpleWeb::ServerBase<nvhttp::SunshineHTTPS>> server;  ///< Server running production accept and handshake callbacks.
+    std::unique_ptr<SimpleWeb::ServerBase<nvhttp::skylightHTTPS>> server;  ///< Server running production accept and handshake callbacks.
     std::shared_ptr<SimpleWeb::ScopeRunner> handler_scope;  ///< Guard used by the server destructor.
     unsigned short port = 0;  ///< Assigned loopback port.
     std::filesystem::path certificate_file;  ///< Generated server certificate.
@@ -201,7 +201,7 @@ namespace {
       original_apps.swap(proc::proc.get_apps());
       apps_saved = true;
 
-      const auto fixture_dir = fs::path {SUNSHINE_TEST_BIN_DIR} / ("appasset-" + uuid_util::uuid_t::generate().string());
+      const auto fixture_dir = fs::path {SKYLIGHT_TEST_BIN_DIR} / ("appasset-" + uuid_util::uuid_t::generate().string());
       ASSERT_TRUE(fs::create_directory(fixture_dir));
       scratch = fixture_dir;
       fs::create_directories(fallback.parent_path());

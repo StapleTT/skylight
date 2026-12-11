@@ -8,9 +8,9 @@
 #include <cstdint>
 
 #if defined(__CUDACC__)
-  #define SUNSHINE_CUDA_HOST_DEVICE __host__ __device__
+  #define SKYLIGHT_CUDA_HOST_DEVICE __host__ __device__
 #else
-  #define SUNSHINE_CUDA_HOST_DEVICE
+  #define SKYLIGHT_CUDA_HOST_DEVICE
 #endif
 
 namespace cuda {
@@ -23,7 +23,7 @@ namespace cuda {
    * @param value The sample in 8-bit code values.
    * @return The sample clamped to [0, 255].
    */
-  SUNSHINE_CUDA_HOST_DEVICE inline std::uint8_t clamp_to_uint8(float value) {
+  SKYLIGHT_CUDA_HOST_DEVICE inline std::uint8_t clamp_to_uint8(float value) {
     if (!(value > 0.0f)) {
       return 0;
     }
@@ -45,7 +45,7 @@ namespace cuda {
    * @param rb Chroma of the right-bottom pixel.
    * @return The 8-bit chroma sample of the block.
    */
-  SUNSHINE_CUDA_HOST_DEVICE inline std::uint8_t nv12_chroma_sample(float lt, float rt, float lb, float rb) {
+  SKYLIGHT_CUDA_HOST_DEVICE inline std::uint8_t nv12_chroma_sample(float lt, float rt, float lb, float rb) {
     return clamp_to_uint8((lt * 256.0f + lb * 256.0f + rt * 256.0f + rb * 256.0f) * 0.25f);
   }
 }  // namespace cuda

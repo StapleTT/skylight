@@ -5,12 +5,12 @@ Prefix Windows build and test commands with `C:\msys64\msys2_shell.cmd -defterm 
 
 Prefix build directories with `cmake-build-`.
 
-The test executable is named `test_sunshine` and will be located inside the `tests` directory within
+The test executable is named `test_skylight` and will be located inside the `tests` directory within
 the build directory.
 
 The project uses gtest as a test framework.
 
-Sunshine tests must include `tests/tests_common.h` using the appropriate relative path, rather than including
+skylight tests must include `tests/tests_common.h` using the appropriate relative path, rather than including
 `<gtest/gtest.h>` directly. The common header provides GoogleTest through the shared test support and makes
 `TEST` use `BaseTest`, including its output capture and shared setup/teardown.
 

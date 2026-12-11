@@ -2,7 +2,7 @@
  * @file tests/unit/platform/linux/test_pipewire.cpp
  * @brief Test PipeWire buffer negotiation, stream lifecycle handling, and capture display teardown.
  */
-#if defined(SUNSHINE_BUILD_KWIN) || defined(SUNSHINE_BUILD_PORTAL)
+#if defined(SKYLIGHT_BUILD_KWIN) || defined(SKYLIGHT_BUILD_PORTAL)
   // test includes
   #include "../../../tests_common.h"
 
@@ -34,7 +34,7 @@
 
 using namespace std::literals;
 
-  #ifdef SUNSHINE_BUILD_PORTAL
+  #ifdef SKYLIGHT_BUILD_PORTAL
 namespace portal {
   bool check_stream_dead_for_testing(std::shared_ptr<pipewire::shared_state_t> shared_state, bool &negotiate_maxframerate, platf::capture_e &out_status);
 }  // namespace portal
@@ -182,7 +182,7 @@ namespace {
       return status;
     }
 
-  #ifdef SUNSHINE_BUILD_PORTAL
+  #ifdef SKYLIGHT_BUILD_PORTAL
     /**
      * @brief Simulate a startup error and consume the real capture loop's recovery status.
      * @return The capture loop's selected status.
@@ -207,7 +207,7 @@ namespace {
       return pipewire::pipewire_t::copy_frame(img, data, expected_type);
     }
 
-  #ifdef SUNSHINE_BUILD_PORTAL
+  #ifdef SKYLIGHT_BUILD_PORTAL
     bool check_stream_dead(platf::capture_e &status) override {
       return portal::check_stream_dead_for_testing(shared_state, negotiate_maxframerate, status);
     }
@@ -324,7 +324,7 @@ namespace {
    * @param client_conf Content of client.conf, or no value to leave client.conf out.
    */
   void expect_failed_init_closes_stream_fd(const std::optional<std::string> &client_conf) {
-    auto directory_template = (std::filesystem::temp_directory_path() / "sunshine-test-pipewire-XXXXXX").string();  // NOSONAR(cpp:S5443): mkdtemp creates a private unique directory.
+    auto directory_template = (std::filesystem::temp_directory_path() / "skylight-test-pipewire-XXXXXX").string();  // NOSONAR(cpp:S5443): mkdtemp creates a private unique directory.
     const auto *directory = mkdtemp(directory_template.data());
     ASSERT_NE(directory, nullptr);
     const std::filesystem::path config_dir {directory};
@@ -379,7 +379,7 @@ namespace {
   class sync_stream_t {
   public:
     sync_stream_t() {
-      data.loop = pw_thread_loop_new("sunshine-test", nullptr);
+      data.loop = pw_thread_loop_new("skylight-test", nullptr);
       // Never dereferenced: the hold only checks it and passes it on to queue_buffer.
       data.stream = reinterpret_cast<pw_stream *>(this);  // NOSONAR(cpp:S3630): lets the function pointer below find this object
       data.queue_buffer = [](pw_stream *stream, pw_buffer *buffer) {
@@ -698,7 +698,7 @@ TEST_F(PipeWireDisplayTest, PendingMemoryConverterRequestsReinitOnLateDmaBuf) {
   EXPECT_EQ(display.capture_frame(SPA_DATA_MemPtr, -1, 0), platf::capture_e::timeout);
 }
 
-  #ifdef SUNSHINE_BUILD_VULKAN
+  #ifdef SKYLIGHT_BUILD_VULKAN
 TEST_F(PipeWireDisplayTest, PendingVulkanProbeAcceptsLateDmaBufButRejectsRealMemoryFrames) {
   negotiation_display_t display {platf::mem_type_e::vulkan, 1};
   display.finish_startup();
@@ -728,7 +728,7 @@ TEST_F(PipeWireDisplayTest, VulkanFactoryRejectsConfirmedMemoryAndPendingWithout
   EXPECT_FALSE(unavailable.selected_factory);
 }
 
-    #ifdef SUNSHINE_BUILD_PORTAL
+    #ifdef SKYLIGHT_BUILD_PORTAL
 TEST_F(PipeWireDisplayTest, PendingVulkanProbeKeepsPortalStartupRetryReachable) {
   negotiation_display_t display {platf::mem_type_e::vulkan, 1};
   display.finish_startup();
@@ -767,7 +767,7 @@ TEST(PipeWireStreamStateTest, StreamingWithoutSharedStateIsIgnored) {
   EXPECT_FALSE(data.shared);
 }
 
-  #ifdef SUNSHINE_BUILD_PORTAL
+  #ifdef SKYLIGHT_BUILD_PORTAL
 TEST_F(PipeWireDisplayTest, PortalRetainsMaxFramerateAfterAnEstablishedStreamFails) {
   for (const bool handle_pause_first : {false, true}) {
     SCOPED_TRACE(handle_pause_first);

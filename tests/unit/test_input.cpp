@@ -31,7 +31,7 @@ extern "C" {
 #include "src/platform/virtualhid_input.h"
 #include "src/utility.h"
 #include "src/video.h"
-#ifdef SUNSHINE_BUILD_WAYLAND
+#ifdef SKYLIGHT_BUILD_WAYLAND
   #include "src/platform/linux/display_geometry.h"
   #include "src/platform/linux/wayland.h"
 #endif
@@ -753,7 +753,7 @@ TEST_F(InputGamepadSessionTest, RebuildsTheTouchPortForARotatedDisplay) {
   EXPECT_FLOAT_EQ(mouse_event.absolute_y, 1350.0F);
 }
 
-#ifdef SUNSHINE_BUILD_WAYLAND
+#ifdef SKYLIGHT_BUILD_WAYLAND
 TEST_F(InputGamepadSessionTest, FollowsAWlrOutputThroughARotationOnlyReinit) {
   // A 3000x1920 output at scale 2 turned by 90 degrees: 960x1500 logical.
   wl::monitor_t monitor {nullptr};

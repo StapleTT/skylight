@@ -1,16 +1,16 @@
 {
-  "name": "@lizardbyte/sunshine",
+  "name": "skylight",
   "version": "0.0.0",
-  "description": "Prebuilt web UI assets for the Sunshine game-stream host",
+  "description": "Prebuilt web UI assets for the skylight game-stream host",
   "license": "GPL-3.0-only",
   "funding": "https://app.lizardbyte.dev",
-  "homepage": "https://sunshine.lizardbyte.dev",
+  "homepage": "https://github.com/StapleTT/skylight",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/SunshineStream/Sunshine.git"
+    "url": "git+https://github.com/StapleTT/skylight.git"
   },
   "bugs": {
-    "url": "https://github.com/SunshineStream/Sunshine/issues"
+    "url": "https://github.com/StapleTT/skylight/issues"
   },
   "files": [
     "build/assets/web/"

@@ -45,12 +45,12 @@ extern "C" {
  */
 #define DRM_FORMAT_MOD_INVALID fourcc_mod_code(0, ((1ULL << 56) - 1))
 
-#if !defined(SUNSHINE_SHADERS_DIR)  // for testing this needs to be defined in cmake as we don't do an install
+#if !defined(SKYLIGHT_SHADERS_DIR)  // for testing this needs to be defined in cmake as we don't do an install
   /**
-   * @def SUNSHINE_SHADERS_DIR
-   * @brief Macro for SUNSHINE SHADERS DIR.
+   * @def SKYLIGHT_SHADERS_DIR
+   * @brief Macro for SKYLIGHT SHADERS DIR.
    */
-  #define SUNSHINE_SHADERS_DIR SUNSHINE_ASSETS_DIR "/shaders/opengl"
+  #define SKYLIGHT_SHADERS_DIR SKYLIGHT_ASSETS_DIR "/shaders/opengl"
 #endif
 
 using namespace std::literals;
@@ -1096,7 +1096,7 @@ namespace egl {
     return yuv444;
   }
 
-  void sws_t::apply_colorspace(const video::sunshine_colorspace_t &colorspace, bool is_yuv444) {
+  void sws_t::apply_colorspace(const video::skylight_colorspace_t &colorspace, bool is_yuv444) {
     auto color_p = video::color_vectors_from_colorspace(colorspace, true);
 
     std::array<std::string_view, 5> members {
@@ -1185,11 +1185,11 @@ namespace egl {
 
     {
       constexpr std::array<const char *, 5> sources {{
-        SUNSHINE_SHADERS_DIR "/ConvertUV.frag",
-        SUNSHINE_SHADERS_DIR "/ConvertUV.vert",
-        SUNSHINE_SHADERS_DIR "/ConvertY.frag",
-        SUNSHINE_SHADERS_DIR "/Scene.vert",
-        SUNSHINE_SHADERS_DIR "/Scene.frag",
+        SKYLIGHT_SHADERS_DIR "/ConvertUV.frag",
+        SKYLIGHT_SHADERS_DIR "/ConvertUV.vert",
+        SKYLIGHT_SHADERS_DIR "/ConvertY.frag",
+        SKYLIGHT_SHADERS_DIR "/Scene.vert",
+        SKYLIGHT_SHADERS_DIR "/Scene.frag",
       }};
 
       constexpr std::array<GLenum, 2> shader_type {{
@@ -1289,11 +1289,11 @@ namespace egl {
 
     {
       constexpr std::array<const char *, 5> sources {{
-        SUNSHINE_SHADERS_DIR "/Scene.vert",
-        SUNSHINE_SHADERS_DIR "/ConvertV.frag",
-        SUNSHINE_SHADERS_DIR "/ConvertU.frag",
-        SUNSHINE_SHADERS_DIR "/ConvertY.frag",
-        SUNSHINE_SHADERS_DIR "/Scene.frag",
+        SKYLIGHT_SHADERS_DIR "/Scene.vert",
+        SKYLIGHT_SHADERS_DIR "/ConvertV.frag",
+        SKYLIGHT_SHADERS_DIR "/ConvertU.frag",
+        SKYLIGHT_SHADERS_DIR "/ConvertY.frag",
+        SKYLIGHT_SHADERS_DIR "/Scene.frag",
       }};
 
       constexpr std::array<GLenum, 2> shader_type {{

@@ -3,7 +3,7 @@
  * @brief Tests for X11 capture setup when RandR queries fail.
  */
 
-#ifdef SUNSHINE_BUILD_X11
+#ifdef SKYLIGHT_BUILD_X11
 
   // test includes
   #include "../../../tests_common.h"

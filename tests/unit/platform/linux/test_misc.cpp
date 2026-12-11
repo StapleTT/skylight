@@ -128,7 +128,7 @@ TEST(LinuxCaptureSessionHint, LogsOnlyWithoutSessionVariablesAndWithoutKms) {
     config::video.capture = capture;
     EXPECT_EQ(platf::log_missing_graphical_session_hint(), config::video.capture != "kms") << capture;
   }
-  EXPECT_TRUE(log_checker::line_contains("test_sunshine.log", "Error: Neither WAYLAND_DISPLAY nor DISPLAY is set"));
+  EXPECT_TRUE(log_checker::line_contains("test_skylight.log", "Error: Neither WAYLAND_DISPLAY nor DISPLAY is set"));
 
   config::video.capture = "kwin";
   ASSERT_EQ(setenv("WAYLAND_DISPLAY", "wayland-test", 1), 0);

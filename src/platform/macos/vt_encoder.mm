@@ -69,7 +69,7 @@ namespace {
      * @param colorspace Colorimetry information used for encoding.
      * @return True when the session is ready to encode.
      */
-    bool init(CMVideoCodecType codec, const video::config_t &config, const video::sunshine_colorspace_t &colorspace) {
+    bool init(CMVideoCodecType codec, const video::config_t &config, const video::skylight_colorspace_t &colorspace) {
       width = config.width;
       height = config.height;
 
@@ -262,7 +262,7 @@ namespace {
      */
     bool create_session(CMVideoCodecType codec, const video::config_t &config, bool low_latency) {
       CFMutableDictionaryRef specification = CFDictionaryCreateMutable(kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-      // VideoToolbox's software encoder is far slower than Sunshine's own software encoder, so
+      // VideoToolbox's software encoder is far slower than skylight's own software encoder, so
       // fail without hardware and let encoder selection fall back to that instead.
       CFDictionarySetValue(specification, kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder, kCFBooleanTrue);
       if (low_latency) {
@@ -319,7 +319,7 @@ namespace {
       return ok;
     }
 
-    void apply_colorspace(const video::sunshine_colorspace_t &colorspace) {
+    void apply_colorspace(const video::skylight_colorspace_t &colorspace) {
       CFStringRef primaries;
       CFStringRef transfer;
       CFStringRef matrix;
@@ -369,7 +369,7 @@ namespace {
     /**
      * @brief Bind the device to the capture display and select the capture pixel format.
      *
-     * @param pix_fmt Sunshine pixel format to capture and encode.
+     * @param pix_fmt skylight pixel format to capture and encode.
      * @param resolution_fn Callback that resizes the capture output.
      * @param pixel_format_fn Callback that selects the capture pixel format.
      * @return 0 on success.
@@ -381,7 +381,7 @@ namespace {
       return 0;
     }
 
-    bool init_encoder(const video::config_t &client_config, const video::sunshine_colorspace_t &colorspace) override {
+    bool init_encoder(const video::config_t &client_config, const video::skylight_colorspace_t &colorspace) override {
       if (client_config.videoFormat == 2) {
         BOOST_LOG(info) << "VideoToolbox encoder doesn't support AV1"sv;
         return false;

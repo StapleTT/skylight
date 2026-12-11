@@ -8,7 +8,7 @@
 #include <utility>
 
 // platform includes
-#ifdef SUNSHINE_BUILD_X11
+#ifdef SKYLIGHT_BUILD_X11
   #include <X11/Xlib.h>
 #endif
 
@@ -36,7 +36,7 @@ namespace platf {
   }
 
   std::optional<util::point_t> get_mouse_loc(input_t & /*input*/) {
-#ifdef SUNSHINE_BUILD_X11
+#ifdef SKYLIGHT_BUILD_X11
     auto *display = XOpenDisplay(nullptr);
     if (!display) {
       return std::nullopt;

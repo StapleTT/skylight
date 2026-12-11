@@ -1,11 +1,11 @@
 # Publisher Metadata
-set(SUNSHINE_PUBLISHER_NAME "Third Party Publisher"
+set(SKYLIGHT_PUBLISHER_NAME "Third Party Publisher"
         CACHE STRING "The name of the publisher (not developer) of the application.")
-set(SUNSHINE_PUBLISHER_WEBSITE ""
+set(SKYLIGHT_PUBLISHER_WEBSITE ""
         CACHE STRING "The URL of the publisher's website.")
-set(SUNSHINE_PUBLISHER_ISSUE_URL "https://app.lizardbyte.dev/support"
+set(SKYLIGHT_PUBLISHER_ISSUE_URL "https://app.lizardbyte.dev/support"
         CACHE STRING "The URL of the publisher's support site or issue tracker.
-        If you provide a modified version of Sunshine, we kindly request that you use your own url.")
+        If you provide a modified version of skylight, we kindly request that you use your own url.")
 
 option(BUILD_DOCS "Build documentation" ON)
 option(BUILD_TESTS "Build tests" ON)
@@ -14,17 +14,17 @@ option(NPM_OFFLINE "Use offline npm packages. You must ensure packages are in yo
 option(BUILD_WERROR "Enable -Werror flag." OFF)
 
 # if this option is set, the build will exit after configuring special package configuration files
-option(SUNSHINE_CONFIGURE_ONLY "Configure special files only, then exit." OFF)
+option(SKYLIGHT_CONFIGURE_ONLY "Configure special files only, then exit." OFF)
 
-option(SUNSHINE_ENABLE_TRAY "Enable system tray icon." ON)
+option(SKYLIGHT_ENABLE_TRAY "Enable system tray icon." ON)
 
 if(WIN32)
-    option(SUNSHINE_USE_STATIC_QT
+    option(SKYLIGHT_USE_STATIC_QT
             "Require static Qt libraries and their static third-party dependencies." ON)
 endif()
 
-option(SUNSHINE_SYSTEM_VULKAN_HEADERS "Use system Vulkan headers instead of the build-deps pin." OFF)
-option(SUNSHINE_SYSTEM_WAYLAND_PROTOCOLS "Use system Wayland protocols instead of the CPM package." OFF)
+option(SKYLIGHT_SYSTEM_VULKAN_HEADERS "Use system Vulkan headers instead of the build-deps pin." OFF)
+option(SKYLIGHT_SYSTEM_WAYLAND_PROTOCOLS "Use system Wayland protocols instead of the CPM package." OFF)
 
 option(BOOST_USE_STATIC "Use static boost libraries." ON)
 
@@ -34,42 +34,42 @@ option(CUDA_INHERIT_COMPILE_OPTIONS
         your IDE throws errors about unknown flags after running cmake." ON)
 
 if(UNIX)
-    option(SUNSHINE_BUILD_HOMEBREW
+    option(SKYLIGHT_BUILD_HOMEBREW
             "Enable a Homebrew build." OFF)
-    option(SUNSHINE_CONFIGURE_HOMEBREW
-            "Configure Homebrew formula. Recommended to use with SUNSHINE_CONFIGURE_ONLY" OFF)
+    option(SKYLIGHT_CONFIGURE_HOMEBREW
+            "Configure Homebrew formula. Recommended to use with SKYLIGHT_CONFIGURE_ONLY" OFF)
 endif()
 
 if(APPLE)
-    option(SUNSHINE_CONFIGURE_PORTFILE
-            "Configure macOS Portfile. Recommended to use with SUNSHINE_CONFIGURE_ONLY" OFF)
+    option(SKYLIGHT_CONFIGURE_PORTFILE
+            "Configure macOS Portfile. Recommended to use with SKYLIGHT_CONFIGURE_ONLY" OFF)
 elseif(UNIX)  # Linux
-    option(SUNSHINE_BUILD_APPIMAGE
+    option(SKYLIGHT_BUILD_APPIMAGE
             "Enable an AppImage build." OFF)
-    option(SUNSHINE_BUILD_FLATPAK
+    option(SKYLIGHT_BUILD_FLATPAK
             "Enable a Flatpak build." OFF)
-    option(SUNSHINE_CONFIGURE_PKGBUILD
-            "Configure files required for AUR. Recommended to use with SUNSHINE_CONFIGURE_ONLY" OFF)
-    option(SUNSHINE_CONFIGURE_APKBUILD
-            "Configure files required for an Alpine Linux package. Recommended to use with SUNSHINE_CONFIGURE_ONLY" OFF)
-    option(SUNSHINE_CONFIGURE_FLATPAK_MAN
-            "Configure manifest file required for Flatpak build. Recommended to use with SUNSHINE_CONFIGURE_ONLY" OFF)
+    option(SKYLIGHT_CONFIGURE_PKGBUILD
+            "Configure files required for AUR. Recommended to use with SKYLIGHT_CONFIGURE_ONLY" OFF)
+    option(SKYLIGHT_CONFIGURE_APKBUILD
+            "Configure files required for an Alpine Linux package. Recommended to use with SKYLIGHT_CONFIGURE_ONLY" OFF)
+    option(SKYLIGHT_CONFIGURE_FLATPAK_MAN
+            "Configure manifest file required for Flatpak build. Recommended to use with SKYLIGHT_CONFIGURE_ONLY" OFF)
 
     # Linux capture methods
-    option(SUNSHINE_ENABLE_CUDA
+    option(SKYLIGHT_ENABLE_CUDA
             "Enable cuda specific code." ON)
-    option(SUNSHINE_ENABLE_DRM
+    option(SKYLIGHT_ENABLE_DRM
             "Enable KMS grab if available." ON)
-    option(SUNSHINE_ENABLE_VAAPI
+    option(SKYLIGHT_ENABLE_VAAPI
             "Enable building vaapi specific code." ON)
-    option(SUNSHINE_ENABLE_VULKAN
+    option(SKYLIGHT_ENABLE_VULKAN
             "Enable Vulkan video encoding." ON)
-    option(SUNSHINE_ENABLE_WAYLAND
+    option(SKYLIGHT_ENABLE_WAYLAND
             "Enable building wayland specific code." ON)
-    option(SUNSHINE_ENABLE_X11
+    option(SKYLIGHT_ENABLE_X11
             "Enable X11 grab if available." ON)
-    option(SUNSHINE_ENABLE_KWIN
+    option(SKYLIGHT_ENABLE_KWIN
             "Enable KWin ScreenCast grab if available" ON)
-    option(SUNSHINE_ENABLE_PORTAL
+    option(SKYLIGHT_ENABLE_PORTAL
             "Enable XDG portal grab if available" ON)
 endif()

@@ -1,7 +1,7 @@
-# Maintainer: SunshineStream
-# Sunshine issues: https://github.com/SunshineStream/Sunshine/issues
+# Maintainer: skylightStream
+# skylight issues: https://github.com/StapleTT/skylight/issues
 # Pacman repository issues: https://github.com/LizardByte/pacman-repo/issues
-# Edit on github: https://github.com/SunshineStream/Sunshine/blob/master/packaging/linux/Arch/PKGBUILD
+# Edit on github: https://github.com/StapleTT/skylight/blob/master/packaging/linux/Arch/PKGBUILD
 # Reference: https://wiki.archlinux.org/title/PKGBUILD
 
 ## options
@@ -11,14 +11,14 @@
 
 : "${_commit:=@GITHUB_COMMIT@}"
 
-pkgname='sunshine'
-pkgver=@PROJECT_VERSION@@SUNSHINE_SUB_VERSION@
+pkgname='skylight'
+pkgver=@PROJECT_VERSION@@SKYLIGHT_SUB_VERSION@
 pkgrel=1
 pkgdesc="@PROJECT_DESCRIPTION@"
 arch=('x86_64' 'aarch64')
 url=@PROJECT_HOMEPAGE_URL@
 license=('GPL-3.0-only')
-install=sunshine.install
+install=skylight.install
 
 # this variable remains for future cases where we need an older version of gcc for cuda compatibility
 _gcc_version=15
@@ -135,15 +135,15 @@ build() {
       -D BUILD_DOCS=OFF
       -D BUILD_WERROR=ON
       -D CMAKE_INSTALL_PREFIX=/usr
-      -D SUNSHINE_EXECUTABLE_PATH=/usr/bin/sunshine
-      -D SUNSHINE_ASSETS_DIR="share/sunshine"
-      -D SUNSHINE_PUBLISHER_NAME='LizardByte'
-      -D SUNSHINE_PUBLISHER_WEBSITE='https://app.lizardbyte.dev'
-      -D SUNSHINE_PUBLISHER_ISSUE_URL='https://app.lizardbyte.dev/support'
+      -D SKYLIGHT_EXECUTABLE_PATH=/usr/bin/skylight
+      -D SKYLIGHT_ASSETS_DIR="share/skylight"
+      -D SKYLIGHT_PUBLISHER_NAME='LizardByte'
+      -D SKYLIGHT_PUBLISHER_WEBSITE='https://app.lizardbyte.dev'
+      -D SKYLIGHT_PUBLISHER_ISSUE_URL='https://app.lizardbyte.dev/support'
     )
 
     if [[ "${_use_cuda::1}" != "t" ]]; then
-      _cmake_options+=(-DSUNSHINE_ENABLE_CUDA=OFF -DCUDA_FAIL_ON_MISSING=OFF)
+      _cmake_options+=(-DSKYLIGHT_ENABLE_CUDA=OFF -DCUDA_FAIL_ON_MISSING=OFF)
     else
       # If cuda has just been installed, its variables will not be available in the environment
       # therefore, set them manually to the expected values on Arch Linux
@@ -170,10 +170,10 @@ build() {
 
     cmake "${_cmake_options[@]}"
 
-    appstreamcli validate "${_appstreamcli_arguments[@]}" "build/dev.lizardbyte.app.Sunshine.metainfo.xml"
-    appstream-util validate "build/dev.lizardbyte.app.Sunshine.metainfo.xml"
-    desktop-file-validate "build/dev.lizardbyte.app.Sunshine.desktop"
-    desktop-file-validate "build/dev.lizardbyte.app.Sunshine.terminal.desktop"
+    appstreamcli validate "${_appstreamcli_arguments[@]}" "build/io.github.staplett.skylight.metainfo.xml"
+    appstream-util validate "build/io.github.staplett.skylight.metainfo.xml"
+    desktop-file-validate "build/io.github.staplett.skylight.desktop"
+    desktop-file-validate "build/io.github.staplett.skylight.terminal.desktop"
 
     cmake --build build
 }
@@ -186,7 +186,7 @@ check() {
       cd "${srcdir}/build/tests"
       # Do not silently upload misleading coverage if the gcov runtime cannot
       # write profile data, such as when its version differs from the compiler.
-      GCOV_EXIT_AT_ERROR=1 ./test_sunshine --gtest_color=yes --gtest_output=xml:test_results.xml
+      GCOV_EXIT_AT_ERROR=1 ./test_skylight --gtest_color=yes --gtest_output=xml:test_results.xml
 
       # Generate coverage report
       # Run gcovr from the build directory (where all .gcda/.gcno files are)
@@ -234,7 +234,7 @@ check() {
     fi
 
     cd "${srcdir}/build"
-    ./sunshine --version
+    ./skylight --version
 }
 
 package() {

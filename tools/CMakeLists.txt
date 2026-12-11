@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(sunshine_tools)
+project(skylight_tools)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,7 +28,7 @@ target_link_libraries(dxgi-info
         libdisplaydevice::display_device  # this is included only for logging
         ${PLATFORM_LIBRARIES}
 )
-target_compile_options(dxgi-info PRIVATE ${SUNSHINE_COMPILE_OPTIONS})
+target_compile_options(dxgi-info PRIVATE ${SKYLIGHT_COMPILE_OPTIONS})
 
 add_executable(audio-info audio.cpp ${TOOL_SOURCES})
 target_include_directories(audio-info BEFORE PRIVATE "${CMAKE_SOURCE_DIR}")
@@ -40,12 +40,12 @@ target_link_libraries(audio-info
         ksuser
         ${PLATFORM_LIBRARIES}
 )
-target_compile_options(audio-info PRIVATE ${SUNSHINE_COMPILE_OPTIONS})
+target_compile_options(audio-info PRIVATE ${SKYLIGHT_COMPILE_OPTIONS})
 
-add_executable(sunshinesvc sunshinesvc.cpp)
-target_include_directories(sunshinesvc BEFORE PRIVATE "${CMAKE_SOURCE_DIR}")
-target_link_libraries(sunshinesvc
+add_executable(skylightsvc skylightsvc.cpp)
+target_include_directories(skylightsvc BEFORE PRIVATE "${CMAKE_SOURCE_DIR}")
+target_link_libraries(skylightsvc
         ${CMAKE_THREAD_LIBS_INIT}
         wtsapi32
         ${PLATFORM_LIBRARIES})
-target_compile_options(sunshinesvc PRIVATE ${SUNSHINE_COMPILE_OPTIONS})
+target_compile_options(skylightsvc PRIVATE ${SKYLIGHT_COMPILE_OPTIONS})

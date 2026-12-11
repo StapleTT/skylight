@@ -5,10 +5,10 @@ BeforeAll {
     $source.Contains($systemKey) | Should -BeTrue
 
     # Run the packaged batch script against an isolated test key, never the system PATH.
-    $script:registrySubKey = "Software\Sunshine.Tests\$([guid]::NewGuid().ToString('N'))"
+    $script:registrySubKey = "Software\skylight.Tests\$([guid]::NewGuid().ToString('N'))"
     $script:registryKey = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($script:registrySubKey)
-    $script:sunshineRoot = Join-Path $TestDrive "Sunshine install"
-    $scriptDirectory = Join-Path $script:sunshineRoot "scripts"
+    $script:skylightRoot = Join-Path $TestDrive "skylight install"
+    $scriptDirectory = Join-Path $script:skylightRoot "scripts"
     New-Item -ItemType Directory -Path $scriptDirectory -Force | Out-Null
     $script:batchPath = Join-Path $scriptDirectory "update-path.bat"
     Set-Content `
@@ -53,7 +53,7 @@ Describe "update-path.bat" {
         Invoke-PathUpdate -Action "add"
 
         $script:registryKey.GetValue('Path', $null, 'DoNotExpandEnvironmentNames') |
-            Should -BeExactly "$original;$script:sunshineRoot;$script:sunshineRoot\tools"
+            Should -BeExactly "$original;$script:skylightRoot;$script:skylightRoot\tools"
         $script:registryKey.GetValueKind('Path') | Should -Be 'ExpandString'
 
         Invoke-PathUpdate -Action "remove"
@@ -65,11 +65,11 @@ Describe "update-path.bat" {
         Invoke-PathUpdate -Action "add"
 
         $script:registryKey.GetValue('Path', $null, 'DoNotExpandEnvironmentNames') |
-            Should -BeExactly "$original;$script:sunshineRoot;$script:sunshineRoot\tools"
+            Should -BeExactly "$original;$script:skylightRoot;$script:skylightRoot\tools"
     }
 
-    It "preserves a trailing backslash when Sunshine entries occur in the middle of PATH" {
-        $original = "C:\Windows;$script:sunshineRoot;C:\Other;$script:sunshineRoot\tools;C:\Last\"
+    It "preserves a trailing backslash when skylight entries occur in the middle of PATH" {
+        $original = "C:\Windows;$script:skylightRoot;C:\Other;$script:skylightRoot\tools;C:\Last\"
         $script:registryKey.SetValue('Path', $original, [Microsoft.Win32.RegistryValueKind]::ExpandString)
 
         Invoke-PathUpdate -Action "remove"
@@ -78,16 +78,16 @@ Describe "update-path.bat" {
             Should -BeExactly 'C:\Windows;C:\Other;C:\Last\'
     }
 
-    It "can remove Sunshine when it is the only PATH entry" {
-        $script:registryKey.SetValue('Path', $script:sunshineRoot, [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    It "can remove skylight when it is the only PATH entry" {
+        $script:registryKey.SetValue('Path', $script:skylightRoot, [Microsoft.Win32.RegistryValueKind]::ExpandString)
 
         Invoke-PathUpdate -Action "remove"
 
         $script:registryKey.GetValue('Path', $null, 'DoNotExpandEnvironmentNames') | Should -BeExactly ''
     }
 
-    It "does not rewrite the value when both Sunshine directories are already present" {
-        $original = "$script:sunshineRoot;$script:sunshineRoot\tools;C:\Last\"
+    It "does not rewrite the value when both skylight directories are already present" {
+        $original = "$script:skylightRoot;$script:skylightRoot\tools;C:\Last\"
         $script:registryKey.SetValue('Path', $original, [Microsoft.Win32.RegistryValueKind]::String)
 
         Invoke-PathUpdate -Action "add"

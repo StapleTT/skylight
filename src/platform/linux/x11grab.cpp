@@ -11,7 +11,7 @@
 #include <thread>
 #include <utility>
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   #include <gtest/gtest.h>
 #endif
 
@@ -394,7 +394,7 @@ namespace platf {
     std::uint8_t *data;  ///< Attached shared-memory bytes, or null when this wrapper owns no attachment.
   };
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   TEST(X11SharedMemoryMappingTest, EmptyAndMovedEmptyMappingsDoNotDetachMemory) {
     errno = 0;
     {
@@ -671,17 +671,17 @@ namespace platf {
     /**
      * @brief Create AVCodec encode device.
      *
-     * @param pix_fmt Sunshine pixel format to convert or allocate for.
+     * @param pix_fmt skylight pixel format to convert or allocate for.
      * @return Constructed AVCodec encode device object.
      */
     std::unique_ptr<avcodec_encode_device_t> make_avcodec_encode_device(pix_fmt_e pix_fmt) override {
-#ifdef SUNSHINE_BUILD_VAAPI
+#ifdef SKYLIGHT_BUILD_VAAPI
       if (mem_type == mem_type_e::vaapi) {
         return va::make_avcodec_encode_device(width, height, false);
       }
 #endif
 
-#ifdef SUNSHINE_BUILD_CUDA
+#ifdef SKYLIGHT_BUILD_CUDA
       if (mem_type == mem_type_e::cuda) {
         return cuda::make_avcodec_encode_device(width, height, false);
       }
@@ -1079,7 +1079,7 @@ namespace platf {
       CloseDisplay((xdisplay_t::pointer) ctx);
     }
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
     namespace {
       /**
        * @brief Saved RandR entry points and failure-injection state.

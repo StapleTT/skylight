@@ -73,7 +73,7 @@ namespace platf {
     auto screen_capture_allowed = std::atomic<bool> {false};
     NSString *const screen_recording_state_key = @"screenRecordingPermissionState";  ///< Last screen recording request state for this user.
     NSString *const input_post_event_state_key = @"inputPostEventPermissionState";  ///< Last keyboard and mouse request state for this user.
-    NSString *const system_audio_requested_key = @"systemAudioStartupRequested";  ///< Whether Sunshine already started a startup tap.
+    NSString *const system_audio_requested_key = @"systemAudioStartupRequested";  ///< Whether skylight already started a startup tap.
 
     /**
      * @brief Check screen recording without showing a macOS prompt.
@@ -118,7 +118,7 @@ namespace platf {
     /**
      * @brief Open a fixed macOS privacy settings pane.
      *
-     * @param pane Privacy pane anchor, selected from known Sunshine permissions.
+     * @param pane Privacy pane anchor, selected from known skylight permissions.
      * @return True when macOS accepted the settings URL.
      */
     bool open_privacy_settings(NSString *pane) {
@@ -129,7 +129,7 @@ namespace platf {
     /**
      * @brief Request a CoreGraphics permission or open Settings when it was previously requested.
      *
-     * @param startup Whether Sunshine is performing automatic startup checks.
+     * @param startup Whether skylight is performing automatic startup checks.
      * @param state_key User defaults key recording this permission's previous state.
      * @param granted Whether the native preflight check reports access.
      * @param pane Settings pane to open for manual authorization.
@@ -338,7 +338,7 @@ namespace platf {
   std::unique_ptr<deinit_t> init() {
     if (!screen_recording_granted()) {
       BOOST_LOG(error) << "No screen capture permission!"sv;
-      BOOST_LOG(error) << "Please activate Sunshine in System Settings -> Privacy & Security -> Screen & System Audio Recording"sv;
+      BOOST_LOG(error) << "Please activate skylight in System Settings -> Privacy & Security -> Screen & System Audio Recording"sv;
       return nullptr;
     }
     // Record that we determined that we have the screen capture permission.
@@ -352,7 +352,7 @@ namespace platf {
       homedir = getpwuid(geteuid())->pw_dir;
     }
 
-    return fs::path {homedir} / ".config/sunshine"sv;
+    return fs::path {homedir} / ".config/skylight"sv;
   }
 
   /**
@@ -528,7 +528,7 @@ namespace platf {
    * @brief Forward a signal to the restarted child process.
    *
    * This handler is installed in the parent (supervisor) process after forking
-   * the new Sunshine instance. It ensures that signals like SIGINT (Ctrl+C)
+   * the new skylight instance. It ensures that signals like SIGINT (Ctrl+C)
    * are delivered to the child.
    *
    * @param sig The signal number to forward.
@@ -540,7 +540,7 @@ namespace platf {
   }
 
   /**
-   * @brief Request a Sunshine process restart on exit.
+   * @brief Request a skylight process restart on exit.
    *
    * This is registered as an atexit handler by restart(). It forks a child
    * process with a fresh PID so that macOS WindowServer treats it as a new
@@ -580,7 +580,7 @@ namespace platf {
       // forwarding targets only this child, not the parent itself.
       setpgid(0, 0);
 
-      // Replace this child with the new Sunshine instance
+      // Replace this child with the new skylight instance
       execv(executable, lifetime::get_argv());
 
       // If execv fails, exit the child immediately without running atexit handlers
@@ -612,7 +612,7 @@ namespace platf {
   void restart() {
     // Gracefully clean up and restart ourselves instead of exiting
     atexit(restart_on_exit);
-    lifetime::exit_sunshine(0, true);
+    lifetime::exit_skylight(0, true);
   }
 
   bool request_process_group_exit(std::uintptr_t native_handle) {
@@ -874,7 +874,7 @@ namespace platf {
       return boost::asio::ip::host_name();
     } catch (boost::system::system_error &err) {
       BOOST_LOG(error) << "Failed to get hostname: "sv << err.what();
-      return "Sunshine"s;
+      return "skylight"s;
     }
   }
 

@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1
 ARG BASE=ubuntu
 ARG TAG=26.04
-FROM ${BASE}:${TAG} AS sunshine-base
+FROM ${BASE}:${TAG} AS skylight-base
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-FROM sunshine-base AS sunshine-deps
+FROM skylight-base AS skylight-deps
 
 ARG CUDA_PATCHES=false
 ARG UBUNTU_TEST_REPO=false
@@ -13,7 +13,7 @@ ARG UBUNTU_TEST_REPO=false
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # Copy only the build script and conditional patches first for better layer caching
-WORKDIR /build/sunshine/
+WORKDIR /build/skylight/
 COPY --link scripts/linux_build.sh ./scripts/linux_build.sh
 COPY --link packaging/linux/patches/ ./packaging/linux/patches/
 
@@ -39,7 +39,7 @@ apt-get clean
 rm -rf /var/lib/apt/lists/*
 _DEPS
 
-FROM sunshine-deps AS sunshine-build
+FROM skylight-deps AS skylight-build
 
 ARG BASE
 ARG BRANCH
@@ -92,39 +92,39 @@ fi
 _BUILD
 
 # run tests
-WORKDIR /build/sunshine/build/tests
+WORKDIR /build/skylight/build/tests
 RUN <<_TEST
 #!/bin/bash
 set -e
 export DISPLAY=:1
 Xvfb "${DISPLAY}" -screen 0 1024x768x24 &
-./test_sunshine --gtest_color=yes
+./test_skylight --gtest_color=yes
 _TEST
 
-FROM sunshine-base AS sunshine
+FROM skylight-base AS skylight
 
 ARG BASE
 ARG TAG
 ARG TARGETARCH
 
 # artifacts to be extracted in CI
-COPY --link --from=sunshine-build /build/sunshine/build/cpack_artifacts/*.deb /artifacts/
+COPY --link --from=skylight-build /build/skylight/build/cpack_artifacts/*.deb /artifacts/
 
 # copy deb from builder
-COPY --link --from=sunshine-build /build/sunshine/build/cpack_artifacts/*.deb /sunshine.deb
+COPY --link --from=skylight-build /build/skylight/build/cpack_artifacts/*.deb /skylight.deb
 
-# install sunshine
-RUN <<_INSTALL_SUNSHINE
+# install skylight
+RUN <<_INSTALL_SKYLIGHT
 #!/bin/bash
 set -e
 apt-get update -y
-apt-get install -y --no-install-recommends /sunshine.deb
+apt-get install -y --no-install-recommends /skylight.deb
 apt-get clean
 rm -rf /var/lib/apt/lists/*
 # systemd 261 creates this mode-000 runtime directory, which prevents BuildKit's
 # local exporter from copying Ubuntu 26.10 arm64 images.
 rm -rf /run/systemd/dissect-root
-_INSTALL_SUNSHINE
+_INSTALL_SKYLIGHT
 
 # network setup
 EXPOSE 47984-47990/tcp
@@ -148,8 +148,8 @@ RUN <<_SETUP_USER
 set -e
 groupadd -f -g "${PGID}" "${UNAME}"
 useradd -lm -d "${HOME}" -s /bin/bash -g "${PGID}" -u "${PUID}" "${UNAME}"
-mkdir -p "${HOME}/.config/sunshine"
-ln -s "${HOME}/.config/sunshine" /config
+mkdir -p "${HOME}/.config/skylight"
+ln -s "${HOME}/.config/skylight" /config
 chown -R "${UNAME}" "${HOME}"
 _SETUP_USER
 
@@ -157,4 +157,4 @@ USER ${UNAME}
 WORKDIR ${HOME}
 
 # entrypoint
-ENTRYPOINT ["/usr/bin/sunshine"]
+ENTRYPOINT ["/usr/bin/skylight"]

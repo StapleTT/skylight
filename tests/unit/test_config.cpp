@@ -1,6 +1,6 @@
 /**
  * @file tests/unit/test_config.cpp
- * @brief Tests for Sunshine configuration parsing, range validation, and persistence helpers.
+ * @brief Tests for skylight configuration parsing, range validation, and persistence helpers.
  */
 
 // test includes
@@ -118,13 +118,13 @@ namespace {
      * @brief Preserve the active config path and prepare an empty temporary path.
      */
     void SetUp() override {
-      original_config_file_ = config::sunshine.config_file;
+      original_config_file_ = config::skylight.config_file;
       original_gamepad_driver_ = config::input.gamepad_driver;
       original_gamepad_ = config::input.gamepad;
       original_apps_file_ = config::stream.file_apps;
-      config_file_ = std::filesystem::temp_directory_path() / "sunshine_test_config_persistence.conf";  // NOSONAR(cpp:S5443): safe for tests
+      config_file_ = std::filesystem::temp_directory_path() / "skylight_test_config_persistence.conf";  // NOSONAR(cpp:S5443): safe for tests
       std::filesystem::remove(config_file_);
-      config::sunshine.config_file = config_file_.string();
+      config::skylight.config_file = config_file_.string();
       config::input.gamepad_driver.clear();
     }
 
@@ -132,11 +132,11 @@ namespace {
      * @brief Remove the temporary file and restore the active config path.
      */
     void TearDown() override {
-      config::sunshine.config_file = std::move(original_config_file_);
+      config::skylight.config_file = std::move(original_config_file_);
       config::input.gamepad_driver = std::move(original_gamepad_driver_);
       config::input.gamepad = std::move(original_gamepad_);
       config::stream.file_apps = std::move(original_apps_file_);
-      std::filesystem::remove(config_file_.parent_path() / "sunshine_test_config_apps.json");
+      std::filesystem::remove(config_file_.parent_path() / "skylight_test_config_apps.json");
       std::filesystem::remove(config_file_);
     }
 
@@ -196,7 +196,7 @@ TEST_F(ConfigPersistenceTest, SelectsAllDriversOnlyForLicensedUsersWithoutAPrefe
 }
 
 TEST_F(ConfigPersistenceTest, AcceptsAllGamepadProfilesAcrossRepeatedConfigurationChanges) {
-  const auto apps_file = config_file().parent_path() / "sunshine_test_config_apps.json";
+  const auto apps_file = config_file().parent_path() / "skylight_test_config_apps.json";
   ASSERT_EQ(file_handler::write_file(apps_file.string().c_str(), "{}"), 0);
   config::stream.file_apps = apps_file.string();
 
@@ -209,7 +209,7 @@ TEST_F(ConfigPersistenceTest, AcceptsAllGamepadProfilesAcrossRepeatedConfigurati
 }
 
 TEST_F(ConfigPersistenceTest, ParsesFp16SdrGammaEncodedOption) {
-  const auto apps_file = config_file().parent_path() / "sunshine_test_config_apps.json";
+  const auto apps_file = config_file().parent_path() / "skylight_test_config_apps.json";
   ASSERT_EQ(file_handler::write_file(apps_file.string().c_str(), "{}"), 0);
   config::stream.file_apps = apps_file.string();
 
@@ -224,7 +224,7 @@ TEST_F(ConfigPersistenceTest, ParsesFp16SdrGammaEncodedOption) {
  * @brief Verify the DSCP tagging option parses enabled and disabled values.
  */
 TEST_F(ConfigPersistenceTest, ParsesDscpTaggingOption) {
-  const auto apps_file = config_file().parent_path() / "sunshine_test_config_apps.json";
+  const auto apps_file = config_file().parent_path() / "skylight_test_config_apps.json";
   ASSERT_EQ(file_handler::write_file(apps_file.string().c_str(), "{}"), 0);
   config::stream.file_apps = apps_file.string();
 
@@ -243,7 +243,7 @@ TEST_F(ConfigPersistenceTest, ParsesBooleanOptionsCaseInsensitively) {
   const auto restore_video = util::fail_guard([original_video]() {
     config::video = original_video;
   });
-  const auto apps_file = config_file().parent_path() / "sunshine_test_config_apps.json";
+  const auto apps_file = config_file().parent_path() / "skylight_test_config_apps.json";
   ASSERT_EQ(file_handler::write_file(apps_file.string().c_str(), "{}"), 0);
   config::stream.file_apps = apps_file.string();
 
@@ -268,7 +268,7 @@ TEST_F(ConfigPersistenceTest, ParsesHexIntegersWiderThanAnInt) {
   const auto restore_video = util::fail_guard([original_video]() {
     config::video = original_video;
   });
-  const auto apps_file = config_file().parent_path() / "sunshine_test_config_apps.json";
+  const auto apps_file = config_file().parent_path() / "skylight_test_config_apps.json";
   ASSERT_EQ(file_handler::write_file(apps_file.string().c_str(), "{}"), 0);
   config::stream.file_apps = apps_file.string();
 
@@ -281,7 +281,7 @@ TEST_F(ConfigPersistenceTest, ParsesFecPercentagesAndRejectsOutOfRangeValues) {
   const auto restore_stream = util::fail_guard([original_stream]() {
     config::stream = original_stream;
   });
-  const auto apps_file = config_file().parent_path() / "sunshine_test_config_apps.json";
+  const auto apps_file = config_file().parent_path() / "skylight_test_config_apps.json";
   ASSERT_EQ(file_handler::write_file(apps_file.string().c_str(), "{}"), 0);
   config::stream.file_apps = apps_file.string();
 
@@ -308,7 +308,7 @@ TEST_F(ConfigPersistenceTest, ParsesNvencTwoPassModesAndDefaultsUnknownValues) {
   const auto restore_video = util::fail_guard([original_video]() {
     config::video = original_video;
   });
-  const auto apps_file = config_file().parent_path() / "sunshine_test_config_apps.json";
+  const auto apps_file = config_file().parent_path() / "skylight_test_config_apps.json";
   ASSERT_EQ(file_handler::write_file(apps_file.string().c_str(), "{}"), 0);
   config::stream.file_apps = apps_file.string();
 
@@ -333,7 +333,7 @@ TEST_F(ConfigPersistenceTest, ParsesMaxStreamResolutionAndRejectsMalformedValues
   const auto restore_video = util::fail_guard([original_video]() {
     config::video = original_video;
   });
-  const auto apps_file = config_file().parent_path() / "sunshine_test_config_apps.json";
+  const auto apps_file = config_file().parent_path() / "skylight_test_config_apps.json";
   ASSERT_EQ(file_handler::write_file(apps_file.string().c_str(), "{}"), 0);
   config::stream.file_apps = apps_file.string();
 

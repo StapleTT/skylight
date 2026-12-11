@@ -19,7 +19,7 @@ jobs:
   build_linux_flatpak:
     name: ${{ matrix.arch }}
     env:
-      APP_ID: dev.lizardbyte.app.Sunshine
+      APP_ID: io.github.staplett.skylight
       MATRIX_ARCH: ${{ matrix.arch }}
     permissions:
       contents: read
@@ -77,7 +77,7 @@ jobs:
 
           import yaml
 
-          manifest_path = Path("packaging/linux/flatpak/dev.lizardbyte.app.Sunshine.yml")
+          manifest_path = Path("packaging/linux/flatpak/io.github.staplett.skylight.yml")
           manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
 
           kde_platform_version = str(manifest["runtime-version"])
@@ -218,8 +218,8 @@ jobs:
           cmake -DGITHUB_CLONE_URL="${clone_url}" \
             -B build \
             -S . \
-            -DSUNSHINE_CONFIGURE_FLATPAK_MAN=ON \
-            -DSUNSHINE_CONFIGURE_ONLY=ON
+            -DSKYLIGHT_CONFIGURE_FLATPAK_MAN=ON \
+            -DSKYLIGHT_CONFIGURE_ONLY=ON
 
       - name: Debug Manifest
         working-directory: build
@@ -234,7 +234,7 @@ jobs:
             --force-clean \
             --repo=repo \
             --sandbox \
-            --stop-at=cuda build-sunshine ${APP_ID}.yml"
+            --stop-at=cuda build-skylight ${APP_ID}.yml"
           cp -r .flatpak-builder copy-of-flatpak-builder
           sudo su "$(whoami)" -c "flatpak run org.flatpak.Builder \
             --arch=${MATRIX_ARCH} \
@@ -243,18 +243,18 @@ jobs:
             --compose-url-policy=full \
             --repo=repo \
             --sandbox \
-            build-sunshine ${APP_ID}.yml"
+            build-skylight ${APP_ID}.yml"
           rm -rf .flatpak-builder
           mv copy-of-flatpak-builder .flatpak-builder
           sudo su "$(whoami)" -c "flatpak build-bundle \
             --arch=${MATRIX_ARCH} \
             ./repo \
-            ../artifacts/sunshine_${MATRIX_ARCH}.flatpak ${APP_ID}"
+            ../artifacts/skylight_${MATRIX_ARCH}.flatpak ${APP_ID}"
           sudo su "$(whoami)" -c "flatpak build-bundle \
             --runtime \
             --arch=${MATRIX_ARCH} \
             ./repo \
-            ../artifacts/sunshine_debug_${MATRIX_ARCH}.flatpak ${APP_ID}.Debug"
+            ../artifacts/skylight_debug_${MATRIX_ARCH}.flatpak ${APP_ID}.Debug"
           echo "::remove-matcher owner=gcc-strip3::"
 
       - name: Lint Flatpak
@@ -288,7 +288,7 @@ jobs:
           cp "./package-lock.json" "./flathub/"
           cp "./packaging/linux/flatpak/README.md" "./flathub/"
           cp "./packaging/linux/flatpak/flathub.json" "./flathub/"
-          # Includes the Git source lists referenced by the Sunshine module.
+          # Includes the Git source lists referenced by the skylight module.
           cp -r "./packaging/linux/flatpak/modules/." "./flathub/modules/"
 
           # create the archive

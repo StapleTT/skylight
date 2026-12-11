@@ -44,7 +44,7 @@ namespace platf {
   bool request_microphone_permission(AVAuthorizationStatus authorization_status, const microphone_permission_request_t &request_access);
 
   /**
-   * @brief Ensure Sunshine has permission to capture microphone audio.
+   * @brief Ensure skylight has permission to capture microphone audio.
    *
    * Requests access and waits for the user's response when authorization has not yet been determined.
    *

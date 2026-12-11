@@ -2,10 +2,10 @@
  * @file src/platform/linux/kwingrab.cpp
  * @brief KWin direct ScreenCast capture via zkde_screencast_unstable_v1 Wayland protocol.
  *
- * Bypasses xdg-desktop-portal entirely. Sunshine connects directly to KWin's
+ * Bypasses xdg-desktop-portal entirely. skylight connects directly to KWin's
  * Wayland protocol to obtain a PipeWire node_id, then streams frames via PipeWire.
  *
- * Chain: KWin -> Wayland kde_screencast -> PipeWire -> Sunshine
+ * Chain: KWin -> Wayland kde_screencast -> PipeWire -> skylight
  */
 // standard includes
 #include <algorithm>
@@ -70,7 +70,7 @@ namespace kwin {
       auto filenameprefix = std::format("{}.kwin", PROJECT_FQDN);
       auto executablepath = get_executable_full_path();
 
-      // System: Check system XDG applications for permission (usually installed with Sunshine)
+      // System: Check system XDG applications for permission (usually installed with skylight)
       if (check_kwin_system_permissions(filenameprefix, executablepath)) {
         create_file = false;
         initialized = true;
@@ -112,7 +112,7 @@ namespace kwin {
             continue;
           }
           if (!entry_executablepath.empty() && std::filesystem::exists(entry_executablepath)) {
-            // This entry is for another sunshine executable that still exists
+            // This entry is for another skylight executable that still exists
             BOOST_LOG(debug) << "[kwingrab] Ignoring other valid temporary KWin wayland permission file: "sv << entry;
             continue;
           }
@@ -135,7 +135,7 @@ namespace kwin {
                      << "X-KDE-Wayland-Interfaces=zkde_screencast_unstable_v1" << std::endl
                      << "Type=Application" << std::endl
                      << "Name="sv << PROJECT_FQDN << "-kwin-wayland-permission" << std::endl
-                     << "Comment=Sunshine KWin screencast permission" << std::endl
+                     << "Comment=skylight KWin screencast permission" << std::endl
                      << "NoDisplay=true" << std::endl;
           filestream.close();
           // Give KWin time to catch up to the new desktop file
@@ -168,7 +168,7 @@ namespace kwin {
         return homedir;
       }
       // Fall back to home directory from NSS passwd
-      // Note: This should be thread-safe as we're always accessing the same entry for Sunshine
+      // Note: This should be thread-safe as we're always accessing the same entry for skylight
       return getpwuid(geteuid())->pw_dir;
     }
 
@@ -430,10 +430,10 @@ namespace kwin {
         if (screencast_permission_helper_t::is_newly_initialized()) {
           BOOST_LOG(error) << "[kwingrab] zkde_screencast_unstable_v1 not found in registry. "sv
                               "A new permission desktop file was automatically created but might now have been recognized yet. "sv
-                              "Try restarting sunshine or set KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 to fully disable permission checks."sv;
+                              "Try restarting skylight or set KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 to fully disable permission checks."sv;
         } else {
           BOOST_LOG(error) << "[kwingrab] zkde_screencast_unstable_v1 not found in registry. Check permission desktop file "sv
-                              "for sunshine binary or set KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 to fully disable permission checks."sv;
+                              "for skylight binary or set KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 to fully disable permission checks."sv;
         }
         return -1;
       }

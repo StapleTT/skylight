@@ -26,7 +26,7 @@ group "artifacts" {
   ]
 }
 
-target "_sunshine" {
+target "_skylight" {
   context = "."
   dockerfile = "docker/debian.dockerfile"
   no-cache = true
@@ -44,7 +44,7 @@ target "clion-toolchain" {
 }
 
 target "debian-trixie" {
-  inherits = ["_sunshine"]
+  inherits = ["_skylight"]
   args = {
     BASE = "debian"
     CUDA_PATCHES = "true"
@@ -56,7 +56,7 @@ target "debian-trixie" {
 }
 
 target "ubuntu-22-04" {
-  inherits = ["_sunshine"]
+  inherits = ["_skylight"]
   args = {
     BASE = "ubuntu"
     TAG = "22.04"
@@ -68,7 +68,7 @@ target "ubuntu-22-04" {
 }
 
 target "ubuntu-24-04" {
-  inherits = ["_sunshine"]
+  inherits = ["_skylight"]
   args = {
     BASE = "ubuntu"
     TAG = "24.04"
@@ -79,7 +79,7 @@ target "ubuntu-24-04" {
 }
 
 target "ubuntu-26-04" {
-  inherits = ["_sunshine"]
+  inherits = ["_skylight"]
   args = {
     BASE = "ubuntu"
     TAG = "26.04"
@@ -90,7 +90,7 @@ target "ubuntu-26-04" {
 }
 
 target "ubuntu-26-10" {
-  inherits = ["_sunshine"]
+  inherits = ["_skylight"]
   args = {
     BASE = "ubuntu"
     TAG = "26.10"

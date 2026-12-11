@@ -157,7 +157,7 @@ namespace platf::virtualhid {
    * @param configured_gamepad Configured virtual gamepad profile.
    * @param virtualhid_selected Whether Virtual HID Driver was selected for the allocation.
    * @param gamepad_driver Configured Windows virtual gamepad driver policy.
-   * @return True when Sunshine should attempt the ViGEmBus fallback.
+   * @return True when skylight should attempt the ViGEmBus fallback.
    */
   bool should_try_vigembus_fallback(
     std::string_view configured_gamepad,
@@ -169,7 +169,7 @@ namespace platf::virtualhid {
    * @brief Allocate a libvirtualhid gamepad.
    *
    * @param context Input context.
-   * @param id Sunshine gamepad identifiers.
+   * @param id skylight gamepad identifiers.
    * @param metadata Client-reported controller metadata.
    * @param feedback_queue Queue used to return gamepad feedback to the client.
    * @return 0 on success, otherwise -1.
@@ -180,7 +180,7 @@ namespace platf::virtualhid {
    * @brief Rebind an existing libvirtualhid gamepad to a resumed client session.
    *
    * @param context Input context.
-   * @param id Sunshine gamepad identifiers for the resumed client.
+   * @param id skylight gamepad identifiers for the resumed client.
    * @param feedback_queue Queue used to return gamepad feedback to the resumed client.
    * @return 0 when the gamepad exists and was rebound; otherwise -1.
    */
@@ -195,7 +195,7 @@ namespace platf::virtualhid {
    */
   bool has_gamepad(const input_context_t &context, int nr);
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   /**
    * @brief Return the adapter allocated in a gamepad slot for unit testing.
    *
@@ -219,7 +219,7 @@ namespace platf::virtualhid {
    *
    * @param context Input context.
    * @param nr Gamepad slot index.
-   * @param state Sunshine gamepad state.
+   * @param state skylight gamepad state.
    */
   void gamepad_update(input_context_t &context, int nr, const gamepad_state_t &state);
 
@@ -227,7 +227,7 @@ namespace platf::virtualhid {
    * @brief Submit a gamepad touch event.
    *
    * @param context Input context.
-   * @param touch Sunshine touch event.
+   * @param touch skylight touch event.
    */
   void gamepad_touch(input_context_t &context, const gamepad_touch_t &touch);
 
@@ -235,7 +235,7 @@ namespace platf::virtualhid {
    * @brief Submit a gamepad motion event.
    *
    * @param context Input context.
-   * @param motion Sunshine motion event.
+   * @param motion skylight motion event.
    */
   void gamepad_motion(input_context_t &context, const gamepad_motion_t &motion);
 
@@ -243,7 +243,7 @@ namespace platf::virtualhid {
    * @brief Submit gamepad battery metadata.
    *
    * @param context Input context.
-   * @param battery Sunshine battery event.
+   * @param battery skylight battery event.
    */
   void gamepad_battery(input_context_t &context, const gamepad_battery_t &battery);
 
@@ -357,7 +357,7 @@ namespace platf::virtualhid {
   bool configured_gamepad_supports_controller_extensions();
 
   /**
-   * @brief Determine the logind seat targeted by this Sunshine instance.
+   * @brief Determine the logind seat targeted by this skylight instance.
    *
    * @return Value of `XDG_SEAT`, or an empty string when it is unset.
    */

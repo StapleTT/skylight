@@ -233,12 +233,12 @@ namespace platf::publish {
    * pointing the service at it would advertise an IPv6 endpoint an IPv4-only
    * configuration does not serve (see #5860). The label is sanitized from
    * the machine host name (alphanumerics and dashes; spaces become dashes;
-   * anything else ends the label), suffixed with `-sunshine` (plus
+   * anything else ends the label), suffixed with `-skylight` (plus
    * `-<collision_suffix>` after a host-name collision), and qualified with
    * `.local`.
    * @param hostname Machine host name the label is derived from.
    * @param collision_suffix Suffix appended after a host-name collision; 0 for the first attempt.
-   * @return Fully qualified service host name, e.g. `myhost-sunshine.local`.
+   * @return Fully qualified service host name, e.g. `myhost-skylight.local`.
    */
   [[nodiscard]] inline std::string service_host_name(std::string_view hostname, unsigned collision_suffix) {
     std::string label;
@@ -252,10 +252,10 @@ namespace platf::publish {
       }
     }
     if (label.empty()) {
-      label = "sunshine";
+      label = "skylight";
     }
 
-    std::string suffix = "-sunshine";
+    std::string suffix = "-skylight";
     if (collision_suffix > 0) {
       suffix += std::format("-{}", collision_suffix);
     }
@@ -270,7 +270,7 @@ namespace platf::publish {
 
   /**
    * @brief Select the addresses published for the service host name.
-   * @details Keeps only addresses Sunshine serves: the candidate is
+   * @details Keeps only addresses skylight serves: the candidate is
    * normalized, dropped when it is unspecified or loopback, dropped when its
    * family falls outside the effective family, and deduplicated by interface
    * plus address, so the same address on two interfaces is published once
@@ -278,7 +278,7 @@ namespace platf::publish {
    * configuration selects no IPv6 address, so no AAAA endpoint is published
    * for the service host name (see #5860).
    * @param candidates Candidate addresses, e.g. from interface enumeration.
-   * @param effective_family Address family Sunshine actually serves.
+   * @param effective_family Address family skylight actually serves.
    * @return Addresses to publish, containing no address outside the effective family.
    */
   [[nodiscard]] inline std::vector<ServedAddress> select_served_addresses(
@@ -336,7 +336,7 @@ namespace platf::publish {
    * (`IF_UNSPEC` when no local interface owns it). A wildcard (or
    * unparsable) bind address publishes the selected local interface
    * addresses.
-   * @param effective_family Address family Sunshine actually serves.
+   * @param effective_family Address family skylight actually serves.
    * @return Addresses to publish; empty when none can be determined.
    */
   [[nodiscard]] std::vector<ServedAddress> served_addresses(net::af_e effective_family);
@@ -388,13 +388,13 @@ namespace platf::publish {
    */
   bool install_address_change_watch();
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   // Test seams: registration tests drive the publisher with stubbed Avahi
   // calls, so the publisher state they need to set is visible here. These
   // declarations exist only in the test build.
   extern avahi::EntryGroup *group;  ///< Active Avahi entry group that owns the published service.
   extern poll_t poll;  ///< Avahi poll loop used while the service is published.
-  extern client_t client;  ///< Avahi client used to register the Sunshine service.
+  extern client_t client;  ///< Avahi client used to register the skylight service.
   extern ptr_t<char> name;  ///< Current service name, updated when Avahi reports a collision.
   extern unsigned host_name_collision_count;  ///< Suffix counter for regenerating the service host name after collisions.
   extern std::optional<std::vector<ServedAddress>> published_addresses;  ///< Committed snapshot; nullopt while withdrawn.

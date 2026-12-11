@@ -1,9 +1,9 @@
 #!/bin/sh
 
-# FreeBSD pre-deinstall script for Sunshine
+# FreeBSD pre-deinstall script for skylight
 # This script cleans up configuration added during installation
 
-echo "Cleaning up Sunshine configuration..."
+echo "Cleaning up skylight configuration..."
 
 # Remove devfs rules
 DEVFS_RULESET_FILE="/etc/devfs.rules"
@@ -11,10 +11,10 @@ RULESET_NUM=47989
 
 # Remove rules from /etc/devfs.rules
 if [ -f "$DEVFS_RULESET_FILE" ]; then
-  if grep -q "\[sunshine=$RULESET_NUM\]" "$DEVFS_RULESET_FILE"; then
+  if grep -q "\[skylight=$RULESET_NUM\]" "$DEVFS_RULESET_FILE"; then
     echo "Removing devfs rules from $DEVFS_RULESET_FILE..."
-    # Remove the [sunshine=47989] section and its rules (match the section header and the next line)
-    sed -i.bak '/^\[sunshine='"$RULESET_NUM"'\]$/,/^add path.*uinput/d' "$DEVFS_RULESET_FILE"
+    # Remove the [skylight=47989] section and its rules (match the section header and the next line)
+    sed -i.bak '/^\[skylight='"$RULESET_NUM"'\]$/,/^add path.*uinput/d' "$DEVFS_RULESET_FILE"
     echo "Devfs rules removed from file."
   fi
 fi

@@ -2,7 +2,7 @@
  * @file tests/unit/platform/linux/test_wayland_shm.cpp
  * @brief Test shared-memory Wayland capture buffers.
  */
-#ifdef SUNSHINE_BUILD_WAYLAND
+#ifdef SKYLIGHT_BUILD_WAYLAND
   // test includes
   #include "../../../tests_common.h"
 

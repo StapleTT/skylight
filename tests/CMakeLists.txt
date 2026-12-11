@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.13)
 # https://github.com/google/oss-policies-info/blob/main/foundational-cxx-support-matrix.md#foundational-c-support
 
-project(test_sunshine)
+project(test_skylight)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,8 +23,8 @@ include_directories("${GTEST_SOURCE_DIR}/googletest/include" "${GTEST_SOURCE_DIR
 
 # coverage
 # https://gcovr.com/en/stable/guide/compiling.html#compiler-options
-option(SUNSHINE_LLVM_COVERAGE "Use LLVM source-based coverage" OFF)
-if(SUNSHINE_LLVM_COVERAGE)
+option(SKYLIGHT_LLVM_COVERAGE "Use LLVM source-based coverage" OFF)
+if(SKYLIGHT_LLVM_COVERAGE)
     add_compile_options(-fprofile-instr-generate -fcoverage-mapping -ggdb -O0)
     add_link_options(-fprofile-instr-generate)
 else()
@@ -32,12 +32,12 @@ else()
     set(CMAKE_C_FLAGS "-fprofile-arcs -ftest-coverage -ggdb -O0")
 endif()
 
-set(SUNSHINE_TEST_GCOV_ROOT
+set(SKYLIGHT_TEST_GCOV_ROOT
         ""
         CACHE PATH "Relocated source and build root used to process gcov data")
-if(SUNSHINE_TEST_GCOV_ROOT AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+if(SKYLIGHT_TEST_GCOV_ROOT AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
     add_compile_options(
-            "-fprofile-prefix-map=${CMAKE_SOURCE_DIR}=${SUNSHINE_TEST_GCOV_ROOT}")
+            "-fprofile-prefix-map=${CMAKE_SOURCE_DIR}=${SKYLIGHT_TEST_GCOV_ROOT}")
 endif()
 
 # Link the libgcov that belongs to the selected compiler. Asking GCC directly
@@ -66,47 +66,47 @@ if (WIN32)
     set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)  # cmake-lint: disable=C0103
 endif ()
 
-# modify SUNSHINE_DEFINITIONS
+# modify SKYLIGHT_DEFINITIONS
 if (WIN32)
     list(APPEND
-            SUNSHINE_DEFINITIONS SUNSHINE_SHADERS_DIR="${CMAKE_SOURCE_DIR}/src_assets/windows/assets/shaders/directx")
+            SKYLIGHT_DEFINITIONS SKYLIGHT_SHADERS_DIR="${CMAKE_SOURCE_DIR}/src_assets/windows/assets/shaders/directx")
 elseif (NOT APPLE)
-    list(APPEND SUNSHINE_DEFINITIONS SUNSHINE_SHADERS_DIR="${CMAKE_SOURCE_DIR}/src_assets/linux/assets/shaders/opengl")
+    list(APPEND SKYLIGHT_DEFINITIONS SKYLIGHT_SHADERS_DIR="${CMAKE_SOURCE_DIR}/src_assets/linux/assets/shaders/opengl")
 endif ()
 
 set(TEST_DEFINITIONS)  # list will be appended as needed
-set(SUNSHINE_TEST_SOURCE_DIR
+set(SKYLIGHT_TEST_SOURCE_DIR
         "${CMAKE_SOURCE_DIR}"
         CACHE PATH "Source fixture directory used by tests")
-set(SUNSHINE_TEST_RUNTIME_DIR
+set(SKYLIGHT_TEST_RUNTIME_DIR
         "${CMAKE_CURRENT_BINARY_DIR}"
         CACHE PATH "Writable runtime fixture directory used by tests")
 
-# this indicates we're building tests in case sunshine needs to adjust some code or add private tests
-list(APPEND TEST_DEFINITIONS SUNSHINE_TESTS)
-list(APPEND TEST_DEFINITIONS SUNSHINE_SOURCE_DIR="${SUNSHINE_TEST_SOURCE_DIR}")
-list(APPEND TEST_DEFINITIONS SUNSHINE_TEST_BIN_DIR="${SUNSHINE_TEST_RUNTIME_DIR}")
-if(SUNSHINE_ENABLE_TRAY)
+# this indicates we're building tests in case skylight needs to adjust some code or add private tests
+list(APPEND TEST_DEFINITIONS SKYLIGHT_TESTS)
+list(APPEND TEST_DEFINITIONS SKYLIGHT_SOURCE_DIR="${SKYLIGHT_TEST_SOURCE_DIR}")
+list(APPEND TEST_DEFINITIONS SKYLIGHT_TEST_BIN_DIR="${SKYLIGHT_TEST_RUNTIME_DIR}")
+if(SKYLIGHT_ENABLE_TRAY)
     list(APPEND TEST_DEFINITIONS TRAY_ENABLE_TEST_HOOKS)
 endif()
 
-# Override SUNSHINE_ASSETS_DIR to use a writable temp directory for tests
-# Remove the existing definition from SUNSHINE_DEFINITIONS to avoid redefinition error
-list(FILTER SUNSHINE_DEFINITIONS EXCLUDE REGEX "^SUNSHINE_ASSETS_DIR=")
-list(APPEND TEST_DEFINITIONS SUNSHINE_ASSETS_DIR="${SUNSHINE_TEST_RUNTIME_DIR}/test_assets")
+# Override SKYLIGHT_ASSETS_DIR to use a writable temp directory for tests
+# Remove the existing definition from SKYLIGHT_DEFINITIONS to avoid redefinition error
+list(FILTER SKYLIGHT_DEFINITIONS EXCLUDE REGEX "^SKYLIGHT_ASSETS_DIR=")
+list(APPEND TEST_DEFINITIONS SKYLIGHT_ASSETS_DIR="${SKYLIGHT_TEST_RUNTIME_DIR}/test_assets")
 
-# The legacy codec round-trip tests decode Sunshine's output in a separate FFmpeg process, so the
-# FFmpeg libraries linked into Sunshine don't need those decoders.
-set(SUNSHINE_TEST_FFMPEG_EXECUTABLE ""
+# The legacy codec round-trip tests decode skylight's output in a separate FFmpeg process, so the
+# FFmpeg libraries linked into skylight don't need those decoders.
+set(SKYLIGHT_TEST_FFMPEG_EXECUTABLE ""
         CACHE FILEPATH "FFmpeg executable used to decode the legacy codec round-trip streams")
-set(SUNSHINE_TEST_FFMPEG "${SUNSHINE_TEST_FFMPEG_EXECUTABLE}")
-if(NOT SUNSHINE_TEST_FFMPEG AND FFMPEG_TOOLS_EXECUTABLE)
-    set(SUNSHINE_TEST_FFMPEG "${FFMPEG_TOOLS_EXECUTABLE}")
-elseif(NOT SUNSHINE_TEST_FFMPEG AND EXISTS "${FFMPEG_PREPARED_BINARIES}/bin/ffmpeg${CMAKE_EXECUTABLE_SUFFIX}")
-    set(SUNSHINE_TEST_FFMPEG "${FFMPEG_PREPARED_BINARIES}/bin/ffmpeg${CMAKE_EXECUTABLE_SUFFIX}")
+set(SKYLIGHT_TEST_FFMPEG "${SKYLIGHT_TEST_FFMPEG_EXECUTABLE}")
+if(NOT SKYLIGHT_TEST_FFMPEG AND FFMPEG_TOOLS_EXECUTABLE)
+    set(SKYLIGHT_TEST_FFMPEG "${FFMPEG_TOOLS_EXECUTABLE}")
+elseif(NOT SKYLIGHT_TEST_FFMPEG AND EXISTS "${FFMPEG_PREPARED_BINARIES}/bin/ffmpeg${CMAKE_EXECUTABLE_SUFFIX}")
+    set(SKYLIGHT_TEST_FFMPEG "${FFMPEG_PREPARED_BINARIES}/bin/ffmpeg${CMAKE_EXECUTABLE_SUFFIX}")
 endif()
-message(STATUS "FFmpeg executable for tests: ${SUNSHINE_TEST_FFMPEG}")
-list(APPEND TEST_DEFINITIONS SUNSHINE_TEST_FFMPEG_EXECUTABLE="${SUNSHINE_TEST_FFMPEG}")
+message(STATUS "FFmpeg executable for tests: ${SKYLIGHT_TEST_FFMPEG}")
+list(APPEND TEST_DEFINITIONS SKYLIGHT_TEST_FFMPEG_EXECUTABLE="${SKYLIGHT_TEST_FFMPEG}")
 
 if(NOT WIN32)
     find_package(Udev 255)  # we need 255+ for udevadm verify
@@ -119,69 +119,69 @@ endif()
 file(GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS
         ${CMAKE_SOURCE_DIR}/tests/*.h
         ${CMAKE_SOURCE_DIR}/tests/*.cpp)
-if(SUNSHINE_ENABLE_TRAY AND (WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
-    set(SUNSHINE_TRAY_TEST_ICON_SOURCE_DIR
+if(SKYLIGHT_ENABLE_TRAY AND (WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
+    set(SKYLIGHT_TRAY_TEST_ICON_SOURCE_DIR
             "${CMAKE_SOURCE_DIR}/src_assets/common/assets/web/public/images")
-    set(SUNSHINE_TRAY_TEST_ICON_DESTINATION_DIR
+    set(SKYLIGHT_TRAY_TEST_ICON_DESTINATION_DIR
             "${CMAKE_CURRENT_BINARY_DIR}/test_assets/web/images")
-    file(MAKE_DIRECTORY "${SUNSHINE_TRAY_TEST_ICON_DESTINATION_DIR}")
+    file(MAKE_DIRECTORY "${SKYLIGHT_TRAY_TEST_ICON_DESTINATION_DIR}")
 
     configure_file(
-            "${CMAKE_SOURCE_DIR}/sunshine.svg"
-            "${SUNSHINE_TRAY_TEST_ICON_DESTINATION_DIR}/logo-sunshine.svg"
+            "${CMAKE_SOURCE_DIR}/skylight.svg"
+            "${SKYLIGHT_TRAY_TEST_ICON_DESTINATION_DIR}/logo-skylight.svg"
             COPYONLY)
 
     if(WIN32 OR APPLE)
         configure_file(
                 "${libvirtualhid_SOURCE_DIR}/libvirtualhid.svg"
-                "${SUNSHINE_TRAY_TEST_ICON_DESTINATION_DIR}/logo-libvirtualhid.svg"
+                "${SKYLIGHT_TRAY_TEST_ICON_DESTINATION_DIR}/logo-libvirtualhid.svg"
                 COPYONLY)
     endif()
 
-    set(SUNSHINE_TRAY_TEST_ICONS
-            sunshine-locked.svg
-            sunshine-playing.svg
-            sunshine-pausing.svg)
+    set(SKYLIGHT_TRAY_TEST_ICONS
+            skylight-locked.svg
+            skylight-playing.svg
+            skylight-pausing.svg)
 
-    foreach(icon IN LISTS SUNSHINE_TRAY_TEST_ICONS)
+    foreach(icon IN LISTS SKYLIGHT_TRAY_TEST_ICONS)
         configure_file(
-                "${SUNSHINE_TRAY_TEST_ICON_SOURCE_DIR}/${icon}"
-                "${SUNSHINE_TRAY_TEST_ICON_DESTINATION_DIR}/${icon}"
+                "${SKYLIGHT_TRAY_TEST_ICON_SOURCE_DIR}/${icon}"
+                "${SKYLIGHT_TRAY_TEST_ICON_DESTINATION_DIR}/${icon}"
                 COPYONLY)
     endforeach()
 
     if(APPLE)
-        foreach(icon IN ITEMS sunshine playing pausing locked)
+        foreach(icon IN ITEMS skylight playing pausing locked)
             configure_file(
                     "${CMAKE_SOURCE_DIR}/src_assets/macos/tray/macos-tray-${icon}.svg"
-                    "${SUNSHINE_TRAY_TEST_ICON_DESTINATION_DIR}/macos-tray-${icon}.svg"
+                    "${SKYLIGHT_TRAY_TEST_ICON_DESTINATION_DIR}/macos-tray-${icon}.svg"
                     COPYONLY)
         endforeach()
     endif()
 
-    add_library(sunshine_tray_test_helpers STATIC
+    add_library(skylight_tray_test_helpers STATIC
             "${tray_SOURCE_DIR}/tests/notification_utils.cpp"
             "${tray_SOURCE_DIR}/tests/screenshot_utils.cpp")
-    set_target_properties(sunshine_tray_test_helpers PROPERTIES
+    set_target_properties(skylight_tray_test_helpers PROPERTIES
             CXX_STANDARD 17
             CXX_STANDARD_REQUIRED ON)
-    target_include_directories(sunshine_tray_test_helpers PUBLIC "${tray_SOURCE_DIR}/tests")
-    target_link_libraries(sunshine_tray_test_helpers PRIVATE
+    target_include_directories(skylight_tray_test_helpers PUBLIC "${tray_SOURCE_DIR}/tests")
+    target_link_libraries(skylight_tray_test_helpers PRIVATE
             lizardbyte::common)
 
     if(WIN32)
-        target_link_libraries(sunshine_tray_test_helpers PRIVATE
+        target_link_libraries(skylight_tray_test_helpers PRIVATE
                 gdi32
                 gdiplus)
     else()
         find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Gui)
         find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Gui)
-        set(SUNSHINE_TRAY_TEST_QT_GUI_TARGET Qt${QT_VERSION_MAJOR}::Gui)
+        set(SKYLIGHT_TRAY_TEST_QT_GUI_TARGET Qt${QT_VERSION_MAJOR}::Gui)
 
-        target_link_libraries(sunshine_tray_test_helpers PRIVATE
-                ${SUNSHINE_TRAY_TEST_QT_GUI_TARGET})
+        target_link_libraries(skylight_tray_test_helpers PRIVATE
+                ${SKYLIGHT_TRAY_TEST_QT_GUI_TARGET})
         if(APPLE)
-            target_link_libraries(sunshine_tray_test_helpers PRIVATE
+            target_link_libraries(skylight_tray_test_helpers PRIVATE
                     "-framework Cocoa")
         endif()
     endif()
@@ -193,15 +193,15 @@ if (APPLE)
     list(APPEND TEST_SOURCES ${MACOS_TEST_SOURCES})
 endif ()
 
-set(SUNSHINE_SOURCES
-        ${SUNSHINE_TARGET_FILES})
+set(SKYLIGHT_SOURCES
+        ${SKYLIGHT_TARGET_FILES})
 
 # remove main.cpp from the list of sources
-list(REMOVE_ITEM SUNSHINE_SOURCES ${CMAKE_SOURCE_DIR}/src/main.cpp)
+list(REMOVE_ITEM SKYLIGHT_SOURCES ${CMAKE_SOURCE_DIR}/src/main.cpp)
 
 add_executable(${PROJECT_NAME}
         ${TEST_SOURCES}
-        ${SUNSHINE_SOURCES})
+        ${SKYLIGHT_SOURCES})
 target_include_directories(${PROJECT_NAME} BEFORE PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Copy integration-test fixtures to the build directory.
@@ -209,7 +209,7 @@ target_include_directories(${PROJECT_NAME} BEFORE PRIVATE "${CMAKE_SOURCE_DIR}")
 # Using configure_file ensures files are copied when they change between builds
 set(INTEGRATION_TEST_FILES
     "cmake/compile_definitions/macos.cmake"
-    "cmake/dependencies/Boost_Sunshine.cmake"
+    "cmake/dependencies/Boost_skylight.cmake"
     "cmake/macros/common.cmake"
     "cmake/prep/options.cmake"
     "package-lock.cmake"
@@ -230,14 +230,14 @@ set(INTEGRATION_TEST_FILES
     "src_assets/common/assets/web/configs/virtual_key_codes.js"
     "src_assets/common/assets/web/configs/tabs/General.vue"
     "src_assets/common/assets/web/configs/tabs/Inputs.vue"
-    "src_assets/linux/misc/60-sunshine.conf"
-    "src_assets/linux/misc/60-sunshine.rules"
+    "src_assets/linux/misc/60-skylight.conf"
+    "src_assets/linux/misc/60-skylight.rules"
     "tests/scripts/test_additional_install.sh"
 )
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/packaging/linux/copr/Sunshine.spec")
-    list(APPEND INTEGRATION_TEST_FILES "packaging/linux/copr/Sunshine.spec")
-    list(APPEND TEST_DEFINITIONS SUNSHINE_COPR_SPEC_FIXTURE_AVAILABLE)
+if(EXISTS "${CMAKE_SOURCE_DIR}/packaging/linux/copr/skylight.spec")
+    list(APPEND INTEGRATION_TEST_FILES "packaging/linux/copr/skylight.spec")
+    list(APPEND TEST_DEFINITIONS SKYLIGHT_COPR_SPEC_FIXTURE_AVAILABLE)
 endif()
 
 if(APPLE)
@@ -267,8 +267,8 @@ add_custom_target(sync_locale_files ALL
     VERBATIM
 )
 
-foreach(dep ${SUNSHINE_TARGET_DEPENDENCIES})
-    add_dependencies(${PROJECT_NAME} ${dep})  # compile these before sunshine
+foreach(dep ${SKYLIGHT_TARGET_DEPENDENCIES})
+    add_dependencies(${PROJECT_NAME} ${dep})  # compile these before skylight
 endforeach()
 
 # Ensure locale files are synchronized before building the test executable
@@ -276,17 +276,17 @@ add_dependencies(${PROJECT_NAME} sync_locale_files)
 
 # Build the list of libraries to link
 set(TEST_LINK_LIBRARIES
-    ${SUNSHINE_EXTERNAL_LIBRARIES}
+    ${SKYLIGHT_EXTERNAL_LIBRARIES}
     lizardbyte::test_support
     ${PLATFORM_LIBRARIES}
 )
 
-if(SUNSHINE_ENABLE_TRAY AND (WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
+if(SKYLIGHT_ENABLE_TRAY AND (WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
     list(APPEND TEST_LINK_LIBRARIES
-            sunshine_tray_test_helpers)
-    if(SUNSHINE_TRAY_TEST_QT_GUI_TARGET)
+            skylight_tray_test_helpers)
+    if(SKYLIGHT_TRAY_TEST_QT_GUI_TARGET)
         list(APPEND TEST_LINK_LIBRARIES
-                ${SUNSHINE_TRAY_TEST_QT_GUI_TARGET})
+                ${SKYLIGHT_TRAY_TEST_QT_GUI_TARGET})
     endif()
 endif()
 
@@ -296,9 +296,9 @@ if(GCOV_LINK_LIBRARY)
 endif()
 
 target_link_libraries(${PROJECT_NAME} ${TEST_LINK_LIBRARIES})
-target_compile_definitions(${PROJECT_NAME} PUBLIC ${SUNSHINE_DEFINITIONS} ${TEST_DEFINITIONS})
-target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${SUNSHINE_COMPILE_OPTIONS}>;$<$<COMPILE_LANGUAGE:CUDA>:${SUNSHINE_COMPILE_OPTIONS_CUDA};-std=c++17>)  # cmake-lint: disable=C0301
-target_link_options(${PROJECT_NAME} PRIVATE ${SUNSHINE_LINK_OPTIONS})
+target_compile_definitions(${PROJECT_NAME} PUBLIC ${SKYLIGHT_DEFINITIONS} ${TEST_DEFINITIONS})
+target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${SKYLIGHT_COMPILE_OPTIONS}>;$<$<COMPILE_LANGUAGE:CUDA>:${SKYLIGHT_COMPILE_OPTIONS_CUDA};-std=c++17>)  # cmake-lint: disable=C0301
+target_link_options(${PROJECT_NAME} PRIVATE ${SKYLIGHT_LINK_OPTIONS})
 
 if (WIN32)
     # Compile the utility test with the SDK 13.1 implementation namespace and headers.

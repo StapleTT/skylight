@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# FreeBSD post-install script for Sunshine
+# FreeBSD post-install script for skylight
 # This script sets up the necessary permissions for virtual input devices
 
 echo "Configuring permissions for virtual input devices..."
@@ -34,10 +34,10 @@ DEVFS_RULESET_FILE="/etc/devfs.rules"
 RULESET_NUM=47989
 
 # Check if our rules already exist
-if ! grep -q "\[sunshine=$RULESET_NUM\]" "$DEVFS_RULESET_FILE" 2>/dev/null; then
+if ! grep -q "\[skylight=$RULESET_NUM\]" "$DEVFS_RULESET_FILE" 2>/dev/null; then
   cat >> "$DEVFS_RULESET_FILE" << EOF
 
-[sunshine=$RULESET_NUM]
+[skylight=$RULESET_NUM]
 add path 'uinput' mode 0660 group input
 EOF
   echo "Devfs rules added to $DEVFS_RULESET_FILE"

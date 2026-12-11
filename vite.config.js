@@ -10,7 +10,7 @@ const projectRoot = fileURLToPath(new URL('.', import.meta.url));
 let assetsSrcPath = 'src_assets/common/assets/web';
 let assetsDstPath = 'build/assets/web';
 
-if (process.env.SUNSHINE_BUILD_HOMEBREW) {
+if (process.env.SKYLIGHT_BUILD_HOMEBREW) {
     console.log("Building for homebrew, using default paths")
 }
 else {
@@ -21,13 +21,13 @@ else {
     //     must be strings that are neither absolute nor relative paths.
     // To avoid this, we resolve the potential symlinks using `fs.realpathSync` before
     // doing anything else with the paths.
-    if (process.env.SUNSHINE_SOURCE_ASSETS_DIR) {
-        let path = resolve(fs.realpathSync(process.env.SUNSHINE_SOURCE_ASSETS_DIR), "common/assets/web");
+    if (process.env.SKYLIGHT_SOURCE_ASSETS_DIR) {
+        let path = resolve(fs.realpathSync(process.env.SKYLIGHT_SOURCE_ASSETS_DIR), "common/assets/web");
         console.log("Using srcdir from Cmake: " + path);
         assetsSrcPath = path;
     }
-    if (process.env.SUNSHINE_ASSETS_DIR) {
-        let path = resolve(fs.realpathSync(process.env.SUNSHINE_ASSETS_DIR), "assets/web");
+    if (process.env.SKYLIGHT_ASSETS_DIR) {
+        let path = resolve(fs.realpathSync(process.env.SKYLIGHT_ASSETS_DIR), "assets/web");
         console.log("Using destdir from Cmake: " + path);
         assetsDstPath = path;
     }
@@ -38,12 +38,12 @@ const emitTrayIconsPlugin = {
     buildStart() {
         this.emitFile({
             type: 'asset',
-            fileName: 'images/logo-sunshine.svg',
-            source: fs.readFileSync(resolve(projectRoot, 'sunshine.svg')),
+            fileName: 'images/logo-skylight.svg',
+            source: fs.readFileSync(resolve(projectRoot, 'skylight.svg')),
         });
 
         if (process.platform === 'darwin') {
-            for (const name of ['sunshine', 'playing', 'pausing', 'locked']) {
+            for (const name of ['skylight', 'playing', 'pausing', 'locked']) {
                 const fileName = `macos-tray-${name}.svg`;
                 this.emitFile({
                     type: 'asset',
@@ -53,7 +53,7 @@ const emitTrayIconsPlugin = {
             }
         }
 
-        const virtualHidIcon = process.env.SUNSHINE_LIBVIRTUALHID_ICON;
+        const virtualHidIcon = process.env.SKYLIGHT_LIBVIRTUALHID_ICON;
         if ((process.platform === 'win32' || process.platform === 'darwin') && virtualHidIcon) {
             this.emitFile({
                 type: 'asset',
@@ -78,16 +78,23 @@ export default defineConfig({
         // The Codecov vite plugin should be after all other plugins
         codecovVitePlugin({
             enableBundleAnalysis: true,
-            bundleName: "sunshine",
+            bundleName: "skylight",
             uploadToken: process.env.CODECOV_TOKEN,
             gitService: "github",
-            dryRun: process.env.GITHUB_REPOSITORY !== 'SunshineStream/Sunshine',
-            telemetry: process.env.GITHUB_REPOSITORY === 'SunshineStream/Sunshine',
+            dryRun: process.env.GITHUB_REPOSITORY !== 'StapleTT/skylight',
+            telemetry: process.env.GITHUB_REPOSITORY === 'StapleTT/skylight',
         }),
     ],
     root: resolve(assetsSrcPath),
     build: {
         outDir: resolve(assetsDstPath),
         emptyOutDir: true,
+        rollupOptions: {
+            input: {
+                main: resolve(assetsSrcPath, 'index.html'),
+                // Browser stream page, served by skylight at /stream
+                stream: resolve(assetsSrcPath, 'stream.html'),
+            },
+        },
     },
 })

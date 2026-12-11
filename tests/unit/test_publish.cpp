@@ -37,16 +37,16 @@ TEST(ServiceHostNameTest, IsDistinctFromDaemonHostName) {
   // publishes both A and AAAA records for its own host name, so pointing the
   // service at it would advertise an IPv6 endpoint an IPv4-only
   // configuration does not serve (see #5860).
-  ASSERT_EQ(platf::publish::service_host_name("myhost", 0), "myhost-sunshine.local");
+  ASSERT_EQ(platf::publish::service_host_name("myhost", 0), "myhost-skylight.local");
 }
 
 TEST(ServiceHostNameTest, SanitizesInvalidLabelCharacters) {
-  ASSERT_EQ(platf::publish::service_host_name("my host.example", 0), "my-host-sunshine.local");
-  ASSERT_EQ(platf::publish::service_host_name("", 0), "sunshine-sunshine.local");
+  ASSERT_EQ(platf::publish::service_host_name("my host.example", 0), "my-host-skylight.local");
+  ASSERT_EQ(platf::publish::service_host_name("", 0), "skylight-skylight.local");
 }
 
 TEST(ServiceHostNameTest, CollisionSuffixChangesName) {
-  ASSERT_EQ(platf::publish::service_host_name("myhost", 1), "myhost-sunshine-1.local");
+  ASSERT_EQ(platf::publish::service_host_name("myhost", 1), "myhost-skylight-1.local");
   ASSERT_NE(platf::publish::service_host_name("myhost", 0), platf::publish::service_host_name("myhost", 1));
 }
 
@@ -120,12 +120,12 @@ TEST(ServedAddressesTest, ExplicitBindResolvesOwningInterface) {
   }
 
   const auto &entry = enumerated[0];
-  const auto saved_bind = config::sunshine.bind_address;
-  config::sunshine.bind_address = entry.address.to_string();
+  const auto saved_bind = config::skylight.bind_address;
+  config::skylight.bind_address = entry.address.to_string();
 
   const auto served = platf::publish::served_addresses(net::BOTH);
 
-  config::sunshine.bind_address = saved_bind;
+  config::skylight.bind_address = saved_bind;
 
   ASSERT_EQ(served.size(), 1U);
   ASSERT_EQ(served[0], entry);
@@ -134,14 +134,14 @@ TEST(ServedAddressesTest, ExplicitBindResolvesOwningInterface) {
 TEST(ServedAddressesTest, ExplicitBindWithoutOwnerFallsBackToUnspec) {
   // A bind address no local interface owns is still published exactly as
   // configured, with IF_UNSPEC.
-  const auto saved_bind = config::sunshine.bind_address;
+  const auto saved_bind = config::skylight.bind_address;
   // TEST-NET-1 (RFC 5737) is never assigned to a real interface, so no
   // local interface can own it.
-  config::sunshine.bind_address = "192.0.2.10";
+  config::skylight.bind_address = "192.0.2.10";
 
   const auto served = platf::publish::served_addresses(net::BOTH);
 
-  config::sunshine.bind_address = saved_bind;
+  config::skylight.bind_address = saved_bind;
 
   ASSERT_EQ(served.size(), 1U);
   ASSERT_EQ(served[0].interface, avahi::IF_UNSPEC);
@@ -153,7 +153,7 @@ TEST(ServedAddressesTest, ExplicitBindScopedLinkLocalResolvesOwningInterface) {
   // getifaddrs() reports the zone (sin6_scope_id), and the enumeration must
   // preserve it, or the scoped bind never equals its enumerated owner and
   // the address falls back to IF_UNSPEC, advertising the link-local
-  // endpoint on interfaces where Sunshine does not serve it.
+  // endpoint on interfaces where skylight does not serve it.
   ifaddrs *interfaces = nullptr;
   if (getifaddrs(&interfaces) != 0) {
     GTEST_SKIP() << "getifaddrs() failed; cannot find a scoped IPv6 address.";
@@ -185,12 +185,12 @@ TEST(ServedAddressesTest, ExplicitBindScopedLinkLocalResolvesOwningInterface) {
     GTEST_SKIP() << "No scoped IPv6 interface address to resolve a bind address against.";
   }
 
-  const auto saved_bind = config::sunshine.bind_address;
-  config::sunshine.bind_address = scoped_bind;
+  const auto saved_bind = config::skylight.bind_address;
+  config::skylight.bind_address = scoped_bind;
 
   const auto served = platf::publish::served_addresses(net::BOTH);
 
-  config::sunshine.bind_address = saved_bind;
+  config::skylight.bind_address = saved_bind;
 
   ASSERT_EQ(served.size(), 1U);
   ASSERT_EQ(served[0].interface, expected_interface);
@@ -351,8 +351,8 @@ namespace {
   class PublishRegistrationTest: public ::testing::Test {
   protected:
     void SetUp() override {
-      saved_bind_address_ = config::sunshine.bind_address;
-      saved_address_family_ = config::sunshine.address_family;
+      saved_bind_address_ = config::skylight.bind_address;
+      saved_address_family_ = config::skylight.address_family;
 
       avahi::free = FakeFree;
       avahi::client_free = FakeClientFree;
@@ -403,8 +403,8 @@ namespace {
       avahi::entry_group_add_service = nullptr;
       avahi::entry_group_add_address = nullptr;
 
-      config::sunshine.bind_address = saved_bind_address_;
-      config::sunshine.address_family = saved_address_family_;
+      config::skylight.bind_address = saved_bind_address_;
+      config::skylight.address_family = saved_address_family_;
     }
 
     std::string saved_bind_address_;
@@ -419,7 +419,7 @@ TEST_F(PublishRegistrationTest, AddressPublicationSkipsReversePtr) {
   // group resets, and the poll loop quits before registration.
   const auto ret = platf::publish::add_service_addresses(
     platf::publish::group,
-    "myhost-sunshine.local",
+    "myhost-skylight.local",
     {{1, boost::asio::ip::make_address("192.168.1.10")}}
   );
   ASSERT_EQ(ret, 0);
@@ -438,7 +438,7 @@ TEST_F(PublishRegistrationTest, AddressPublicationUsesOwningInterface) {
   // bridge address (and vice versa) under the same SRV target.
   const auto ret = platf::publish::add_service_addresses(
     platf::publish::group,
-    "myhost-sunshine.local",
+    "myhost-skylight.local",
     {{1, boost::asio::ip::make_address("192.168.1.10")},
      {2, boost::asio::ip::make_address("172.17.0.1")},
      {1, boost::asio::ip::make_address("fe80::1")},
@@ -463,8 +463,8 @@ TEST_F(PublishRegistrationTest, RefreshRepublishesOnAddressChange) {
   // Register .10, change the snapshot to .20, deliver the change
   // notification: the group must be reset (withdrawing .10) and the new
   // snapshot committed, with no stale .10 record and the poll loop alive.
-  config::sunshine.bind_address = "192.168.1.10";
-  config::sunshine.address_family = "both";
+  config::skylight.bind_address = "192.168.1.10";
+  config::skylight.address_family = "both";
 
   platf::publish::create_services(reinterpret_cast<avahi::Client *>(0x2000));
   ASSERT_EQ(g_commit_count, 1);
@@ -472,7 +472,7 @@ TEST_F(PublishRegistrationTest, RefreshRepublishesOnAddressChange) {
   ASSERT_EQ(g_address_calls.size(), 1U);
   ASSERT_EQ(g_address_calls[0].address, platf::publish::to_avahi_address(boost::asio::ip::make_address("192.168.1.10")));
 
-  config::sunshine.bind_address = "192.168.1.20";
+  config::skylight.bind_address = "192.168.1.20";
   platf::publish::refresh_service_addresses();
 
   ASSERT_EQ(g_reset_count, 1);
@@ -493,14 +493,14 @@ TEST_F(PublishRegistrationTest, RefreshCollisionRetryDoesNotQuitPollLoop) {
   // and the service is re-registered under a new host name.
   avahi::entry_group_add_address = FakeEntryGroupAddAddressLenient;
 
-  config::sunshine.bind_address = "192.168.1.10";
-  config::sunshine.address_family = "both";
+  config::skylight.bind_address = "192.168.1.10";
+  config::skylight.address_family = "both";
 
   platf::publish::create_services(reinterpret_cast<avahi::Client *>(0x2000));
   ASSERT_EQ(g_commit_count, 1);
   ASSERT_EQ(g_service_hosts.size(), 1U);
 
-  config::sunshine.bind_address = "192.168.1.20";
+  config::skylight.bind_address = "192.168.1.20";
   g_add_service_collide_once = true;
   platf::publish::refresh_service_addresses();
 
@@ -520,8 +520,8 @@ TEST_F(PublishRegistrationTest, RefreshFailureThenRestoreRepublishes) {
   // early-returning on a stale snapshot while the group sits empty.
   avahi::entry_group_add_address = FakeEntryGroupAddAddressLenient;
 
-  config::sunshine.bind_address = "192.168.1.10";
-  config::sunshine.address_family = "both";
+  config::skylight.bind_address = "192.168.1.10";
+  config::skylight.address_family = "both";
 
   platf::publish::create_services(reinterpret_cast<avahi::Client *>(0x2000));
   ASSERT_EQ(g_commit_count, 1);
@@ -529,7 +529,7 @@ TEST_F(PublishRegistrationTest, RefreshFailureThenRestoreRepublishes) {
   ASSERT_TRUE(platf::publish::published_addresses.has_value());
   ASSERT_EQ(avahi::entry_group_is_empty(platf::publish::group), 0);
 
-  config::sunshine.bind_address = "192.168.1.20";
+  config::skylight.bind_address = "192.168.1.20";
   g_add_address_fail_once = true;
   platf::publish::refresh_service_addresses();
 
@@ -540,7 +540,7 @@ TEST_F(PublishRegistrationTest, RefreshFailureThenRestoreRepublishes) {
   ASSERT_FALSE(platf::publish::published_addresses.has_value());
   ASSERT_NE(avahi::entry_group_is_empty(platf::publish::group), 0);
 
-  config::sunshine.bind_address = "192.168.1.10";
+  config::skylight.bind_address = "192.168.1.10";
   platf::publish::refresh_service_addresses();
 
   // Restoring A must commit a second time, with a live group and the
@@ -566,8 +566,8 @@ TEST_F(PublishRegistrationTest, RefreshFailureThenRestoreEmptySnapshotRepublishe
 
   // An IPv6 bind under an IPv4-only configuration serves no addresses:
   // the service falls back to the daemon host name with no address records.
-  config::sunshine.bind_address = "2001:db8::1";
-  config::sunshine.address_family = "ipv4";
+  config::skylight.bind_address = "2001:db8::1";
+  config::skylight.address_family = "ipv4";
 
   platf::publish::create_services(reinterpret_cast<avahi::Client *>(0x2000));
   ASSERT_EQ(g_commit_count, 1);
@@ -578,8 +578,8 @@ TEST_F(PublishRegistrationTest, RefreshFailureThenRestoreEmptySnapshotRepublishe
   ASSERT_EQ(g_address_calls.size(), 0U);
   ASSERT_EQ(g_service_hosts.size(), 1U);
 
-  config::sunshine.bind_address = "192.168.1.20";
-  config::sunshine.address_family = "both";
+  config::skylight.bind_address = "192.168.1.20";
+  config::skylight.address_family = "both";
   g_add_address_fail_once = true;
   platf::publish::refresh_service_addresses();
 
@@ -591,8 +591,8 @@ TEST_F(PublishRegistrationTest, RefreshFailureThenRestoreEmptySnapshotRepublishe
   ASSERT_FALSE(platf::publish::published_addresses.has_value());
   ASSERT_NE(avahi::entry_group_is_empty(platf::publish::group), 0);
 
-  config::sunshine.bind_address = "2001:db8::1";
-  config::sunshine.address_family = "ipv4";
+  config::skylight.bind_address = "2001:db8::1";
+  config::skylight.address_family = "ipv4";
   platf::publish::refresh_service_addresses();
 
   // Restoring the empty snapshot must commit a second time, with a live
@@ -622,8 +622,8 @@ TEST_F(PublishRegistrationTest, NonLinuxFallbackUsesDaemonHostName) {
 
   // An explicit bind with a populated snapshot is the regression case:
   // the pre-fix code published the custom host plus its fixed addresses.
-  config::sunshine.bind_address = "192.168.1.10";
-  config::sunshine.address_family = "both";
+  config::skylight.bind_address = "192.168.1.10";
+  config::skylight.address_family = "both";
 
   platf::publish::create_services(reinterpret_cast<avahi::Client *>(0x2000));
 

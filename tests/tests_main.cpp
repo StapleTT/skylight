@@ -56,7 +56,7 @@ std::optional<int> record_test_url() {
 #endif
 
 /**
- * @brief Run Sunshine tests, or record a URL delivered to a test protocol handler.
+ * @brief Run skylight tests, or record a URL delivered to a test protocol handler.
  *
  * @param argc Number of process arguments.
  * @param argv Process arguments forwarded to GoogleTest.
@@ -71,7 +71,7 @@ int main(int argc, char **argv) {
 
   testing::InitGoogleTest(&argc, argv);
   // GoogleTest takes ownership of the environment and listener after registration.
-  testing::AddGlobalTestEnvironment(std::make_unique<SunshineEnvironment>().release());
-  testing::UnitTest::GetInstance()->listeners().Append(std::make_unique<SunshineEventListener>().release());
+  testing::AddGlobalTestEnvironment(std::make_unique<skylightEnvironment>().release());
+  testing::UnitTest::GetInstance()->listeners().Append(std::make_unique<skylightEventListener>().release());
   return RUN_ALL_TESTS();
 }

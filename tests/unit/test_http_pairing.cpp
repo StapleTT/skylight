@@ -100,8 +100,8 @@ struct PairingTest: BaseTest, testing::WithParamInterface<std::tuple<pairing_inp
    */
   void SetUp() override {
     BaseTest::SetUp();
-    original_fresh_state = config::sunshine.flags[config::flag::FRESH_STATE];
-    config::sunshine.flags[config::flag::FRESH_STATE] = true;
+    original_fresh_state = config::skylight.flags[config::flag::FRESH_STATE];
+    config::skylight.flags[config::flag::FRESH_STATE] = true;
     nvhttp::test_support::reset_client_state();
   }
 
@@ -110,7 +110,7 @@ struct PairingTest: BaseTest, testing::WithParamInterface<std::tuple<pairing_inp
    */
   void TearDown() override {
     nvhttp::test_support::reset_client_state();
-    config::sunshine.flags[config::flag::FRESH_STATE] = original_fresh_state;
+    config::skylight.flags[config::flag::FRESH_STATE] = original_fresh_state;
     BaseTest::TearDown();
   }
 
@@ -417,9 +417,9 @@ namespace {
     void SetUp() override {
       BaseTest::SetUp();
       expire_pair_sessions(std::chrono::steady_clock::time_point::max());
-      original_pin_stdin_ = config::sunshine.flags[config::flag::PIN_STDIN];
+      original_pin_stdin_ = config::skylight.flags[config::flag::PIN_STDIN];
       original_ping_timeout_ = config::stream.ping_timeout;
-      config::sunshine.flags[config::flag::PIN_STDIN] = false;
+      config::skylight.flags[config::flag::PIN_STDIN] = false;
 
       server_ = std::make_unique<SimpleWeb::Server<SimpleWeb::HTTP>>();
       server_->config.port = 0;
@@ -455,7 +455,7 @@ namespace {
       }
       client_.reset();
       server_.reset();
-      config::sunshine.flags[config::flag::PIN_STDIN] = original_pin_stdin_;
+      config::skylight.flags[config::flag::PIN_STDIN] = original_pin_stdin_;
       config::stream.ping_timeout = original_ping_timeout_;
       BaseTest::TearDown();
     }
@@ -646,7 +646,7 @@ TEST_F(PairingHttpHandlerTest, RetriedGetservercertReplacesAbandonedHandshake) {
 
 TEST_F(PairingHttpHandlerTest, ConsolePinCompletesOrRejectsTheCertificatePhase) {
   setup(PRIVATE_KEY, PUBLIC_CERT);
-  config::sunshine.flags[config::flag::PIN_STDIN] = true;
+  config::skylight.flags[config::flag::PIN_STDIN] = true;
 
   std::istringstream input {"5338\n0000\n"};
   const cin_buffer_guard input_guard {input.rdbuf()};
@@ -655,7 +655,7 @@ TEST_F(PairingHttpHandlerTest, ConsolePinCompletesOrRejectsTheCertificatePhase) 
 }
 
 TEST_F(PairingHttpHandlerTest, ConsolePinReportsSessionExpiration) {
-  config::sunshine.flags[config::flag::PIN_STDIN] = true;
+  config::skylight.flags[config::flag::PIN_STDIN] = true;
   gated_input_buffer input;
   const cin_buffer_guard input_guard {&input};
   std::packaged_task<std::string()> request_task {[this]() {

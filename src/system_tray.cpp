@@ -3,16 +3,16 @@
  * @brief Definitions for the system tray icon and notification system.
  */
 // macros
-#if defined SUNSHINE_TRAY && SUNSHINE_TRAY >= 1
+#if defined SKYLIGHT_TRAY && SKYLIGHT_TRAY >= 1
 
   /**
    * @def TRAY_ICON
    * @brief Path to the default system tray icon.
    */
   #ifdef __APPLE__
-    #define TRAY_ICON WEB_DIR "images/macos-tray-sunshine.svg"
+    #define TRAY_ICON WEB_DIR "images/macos-tray-skylight.svg"
   #else
-    #define TRAY_ICON WEB_DIR "images/logo-sunshine.svg"
+    #define TRAY_ICON WEB_DIR "images/logo-skylight.svg"
   #endif
   /**
    * @def TRAY_ICON_PLAYING
@@ -21,7 +21,7 @@
   #ifdef __APPLE__
     #define TRAY_ICON_PLAYING WEB_DIR "images/macos-tray-playing.svg"
   #else
-    #define TRAY_ICON_PLAYING WEB_DIR "images/sunshine-playing.svg"
+    #define TRAY_ICON_PLAYING WEB_DIR "images/skylight-playing.svg"
   #endif
   /**
    * @def TRAY_ICON_PAUSING
@@ -30,13 +30,13 @@
   #ifdef __APPLE__
     #define TRAY_ICON_PAUSING WEB_DIR "images/macos-tray-pausing.svg"
   #else
-    #define TRAY_ICON_PAUSING WEB_DIR "images/sunshine-pausing.svg"
+    #define TRAY_ICON_PAUSING WEB_DIR "images/skylight-pausing.svg"
   #endif
   /**
    * @def TRAY_ICON_LOCKED
    * @brief Path to the notification icon used for pairing requests.
    */
-  #define TRAY_ICON_LOCKED WEB_DIR "images/sunshine-locked.svg"
+  #define TRAY_ICON_LOCKED WEB_DIR "images/skylight-locked.svg"
   /**
    * @def TRAY_ICON_VIRTUALHID
    * @brief Path to the Virtual HID Broker notification icon.
@@ -156,7 +156,7 @@ namespace system_tray {
     /**
      * @brief Access persistent storage for the Virtual HID Broker benefits menu.
      *
-     * The tray C API requires a mutable submenu pointer even though Sunshine
+     * The tray C API requires a mutable submenu pointer even though skylight
      * treats these entries as immutable.
      *
      * @return Persistent Virtual HID Broker benefits menu storage.
@@ -213,7 +213,7 @@ namespace system_tray {
   #endif
 
   /**
-   * @brief Forwards Qt log messages to Sunshine's BOOST_LOG logger.
+   * @brief Forwards Qt log messages to skylight's BOOST_LOG logger.
    * @param level Log level: 0=debug, 1=info, 2=warning, 3=error.
    * @param msg The message string from Qt.
    */
@@ -256,12 +256,12 @@ namespace system_tray {
     // If we're running in a service, return a special status to
     // tell it to terminate too, otherwise it will just respawn us.
     if (GetConsoleWindow() == nullptr) {
-      lifetime::exit_sunshine(ERROR_SHUTDOWN_IN_PROGRESS, true);
+      lifetime::exit_skylight(ERROR_SHUTDOWN_IN_PROGRESS, true);
       return;
     }
   #endif
 
-    lifetime::exit_sunshine(0, true);
+    lifetime::exit_skylight(0, true);
   }
 
   #if defined(_WIN32) || defined(__APPLE__)
@@ -310,7 +310,7 @@ namespace system_tray {
     .menu =
       (struct tray_menu[]) {
         // Tray menu labels currently use the project's English source strings.
-        {.text = "Open Sunshine", .cb = tray_open_ui_cb},
+        {.text = "Open skylight", .cb = tray_open_ui_cb},
         {.text = "-"},
   #if defined(_WIN32) || defined(__APPLE__)
         {.text = "Virtual HID Broker", .submenu = virtualhid_license_menu.data()},
@@ -342,7 +342,7 @@ namespace system_tray {
   #endif
   };
 
-  #ifdef SUNSHINE_TESTS
+  #ifdef SKYLIGHT_TESTS
   const struct tray &tray_data_for_testing() {
     return tray;
   }
@@ -580,7 +580,7 @@ namespace system_tray {
     const auto displayed_version = version.empty() ? "unknown" : std::format("v{}", version);
     auto &notification_text = virtualhid_driver_notification_text_storage();
     notification_text = std::format(
-      "Installed Virtual HID Broker {} is not supported by this version of Sunshine. Supported versions: {}. Restart Sunshine after updating. Click for instructions.",
+      "Installed Virtual HID Broker {} is not supported by this version of skylight. Supported versions: {}. Restart skylight after updating. Click for instructions.",
       displayed_version,
       supported_versions
     );
@@ -695,10 +695,10 @@ namespace system_tray {
   static const char *notification_icon_path(const std::size_t icon_index) {
   #ifdef __APPLE__
     constexpr std::array notification_icons {
-      WEB_DIR "images/logo-sunshine.svg",
+      WEB_DIR "images/logo-skylight.svg",
       TRAY_ICON_LOCKED,
-      WEB_DIR "images/sunshine-playing.svg",
-      WEB_DIR "images/sunshine-pausing.svg",
+      WEB_DIR "images/skylight-playing.svg",
+      WEB_DIR "images/skylight-pausing.svg",
     };
     return GetResourcePath(notification_icons[icon_index]);
   #else
@@ -731,7 +731,7 @@ namespace system_tray {
   #endif
   }
 
-  #ifdef SUNSHINE_TESTS
+  #ifdef SKYLIGHT_TESTS
   const char *resource_path_for_testing(const char *relative_path) {
     return GetResourcePath(relative_path);
   }

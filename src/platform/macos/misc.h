@@ -66,7 +66,7 @@ namespace platf {
   /**
    * @brief Decide whether a one-time startup system audio probe is due.
    *
-   * @param has_custom_sink Whether Sunshine uses a custom audio sink.
+   * @param has_custom_sink Whether skylight uses a custom audio sink.
    * @param previously_requested Whether a startup probe was already attempted.
    * @return True only for the first native system audio startup probe.
    */
@@ -82,7 +82,7 @@ namespace platf {
   /**
    * @brief Check whether macOS has granted screen-capture permission.
    *
-   * @return True when Sunshine can capture the screen.
+   * @return True when skylight can capture the screen.
    */
   bool is_screen_capture_allowed();
 }  // namespace platf

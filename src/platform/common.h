@@ -126,7 +126,7 @@ namespace platf {
   };
 
   /**
-   * @brief Feedback command sent from Sunshine to a virtual gamepad.
+   * @brief Feedback command sent from skylight to a virtual gamepad.
    */
   struct gamepad_feedback_msg_t {
     /**
@@ -353,9 +353,9 @@ namespace platf {
   };
 
   /**
-   * @brief Convert a Sunshine pixel format enum to its string name.
+   * @brief Convert a skylight pixel format enum to its string name.
    *
-   * @param pix_fmt Sunshine pixel format to convert or allocate for.
+   * @param pix_fmt skylight pixel format to convert or allocate for.
    * @return Value converted from pix fmt.
    */
   inline std::string_view from_pix_fmt(pix_fmt_e pix_fmt) {
@@ -590,7 +590,7 @@ namespace platf {
      */
     virtual int convert(platf::img_t &img) = 0;
 
-    video::sunshine_colorspace_t colorspace;  ///< Colorspace metadata expected by the encoder.
+    video::skylight_colorspace_t colorspace;  ///< Colorspace metadata expected by the encoder.
   };
 
   /**
@@ -682,7 +682,7 @@ namespace platf {
      * @param colorspace Colorimetry information used for conversion or encoding.
      * @return True when the backend successfully completes the requested action.
      */
-    virtual bool init_encoder(const video::config_t &client_config, const video::sunshine_colorspace_t &colorspace) = 0;
+    virtual bool init_encoder(const video::config_t &client_config, const video::skylight_colorspace_t &colorspace) = 0;
 
     nvenc::nvenc_encoder *nvenc = nullptr;  ///< NVENC encoder instance owned by the encode device.
   };
@@ -714,7 +714,7 @@ namespace platf {
      * @param colorspace Colorimetry information used for conversion or encoding.
      * @return True when the backend successfully completes the requested action.
      */
-    virtual bool init_encoder(const video::config_t &client_config, const video::sunshine_colorspace_t &colorspace) = 0;
+    virtual bool init_encoder(const video::config_t &client_config, const video::skylight_colorspace_t &colorspace) = 0;
 
     /**
      * @brief Submit the frame most recently supplied via convert() for encoding.
@@ -800,7 +800,7 @@ namespace platf {
     /**
      * @brief Create AVCodec encode device.
      *
-     * @param pix_fmt Sunshine pixel format to convert or allocate for.
+     * @param pix_fmt skylight pixel format to convert or allocate for.
      * @return Constructed AVCodec encode device object.
      */
     virtual std::unique_ptr<avcodec_encode_device_t> make_avcodec_encode_device(pix_fmt_e pix_fmt) {
@@ -810,7 +810,7 @@ namespace platf {
     /**
      * @brief Create NVENC encode device.
      *
-     * @param pix_fmt Sunshine pixel format to convert or allocate for.
+     * @param pix_fmt skylight pixel format to convert or allocate for.
      * @return Constructed NVENC encode device object.
      */
     virtual std::unique_ptr<nvenc_encode_device_t> make_nvenc_encode_device(pix_fmt_e pix_fmt) {
@@ -820,7 +820,7 @@ namespace platf {
     /**
      * @brief Create a native VideoToolbox encode device.
      *
-     * @param pix_fmt Sunshine pixel format to convert or allocate for.
+     * @param pix_fmt skylight pixel format to convert or allocate for.
      * @return Constructed VideoToolbox encode device object.
      */
     virtual std::unique_ptr<vt_encode_device_t> make_vt_encode_device(pix_fmt_e pix_fmt) {
@@ -886,7 +886,7 @@ namespace platf {
   class mic_t {
   public:
     /**
-     * @brief Deliver a captured audio sample to Sunshine's audio pipeline.
+     * @brief Deliver a captured audio sample to skylight's audio pipeline.
      *
      * @param frame_buffer Destination for captured floating-point PCM samples.
      * @return Capture status reported to the streaming pipeline.
@@ -930,7 +930,7 @@ namespace platf {
     virtual bool is_sink_available(const std::string &sink) = 0;
 
     /**
-     * @brief Query host and virtual sink names available to Sunshine.
+     * @brief Query host and virtual sink names available to skylight.
      *
      * @return Host and virtual sink names when the backend can report them.
      */
@@ -1378,7 +1378,7 @@ namespace platf {
    */
   platform_caps::caps_t get_capabilities();
 
-  constexpr auto SERVICE_NAME = "Sunshine";  ///< mDNS service instance name advertised for GameStream discovery.
+  constexpr auto SERVICE_NAME = "skylight";  ///< mDNS service instance name advertised for GameStream discovery.
   constexpr auto SERVICE_TYPE = "_nvstream._tcp";  ///< mDNS service type advertised for GameStream discovery.
 
   namespace publish {

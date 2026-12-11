@@ -82,7 +82,7 @@ namespace platf::x11 {
    */
   xdisplay_t make_display();
 
-#ifdef SUNSHINE_TESTS
+#ifdef SKYLIGHT_TESTS
   /**
    * @brief Make RandR queries return NULL, as they do when an X request fails.
    *
