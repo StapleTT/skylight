@@ -5,522 +5,181 @@
     width="256"
 />
   <h1 align="center">skylight</h1>
-  <h4 align="center">Self-hosted game stream host for Moonlight and the web browser.</h4>
+  <h4 align="center">Stream your Linux PC to any web browser. One program, nothing to install on the client.</h4>
 </div>
 
 ## ℹ️ About
 
-skylight is a fork of [Sunshine](https://github.com/SunshineStream/Sunshine), the self-hosted game stream host for
-Moonlight. It keeps everything Sunshine does (low-latency hardware encoding on AMD, Intel and NVIDIA GPUs, software
-encoding, Moonlight pairing, and the web UI) and adds a browser client: open the web UI on any laptop, click
-**Stream**, and play the host in Chrome, Edge or Firefox with nothing to install.
+skylight runs on your gaming PC and streams its desktop and games to a web browser on any laptop, tablet or
+Chromebook on your network. Open the web UI, click **Stream**, and play: video, audio, keyboard, mouse, gamepads and
+clipboard all go through the browser tab.
 
-## 🌐 Browser streaming
+Everything lives in one program on the host. There is no client app, no relay box and no separate helper to run.
+Moonlight clients can still connect too.
 
-The browser client grew out of [tack](https://github.com/StapleTT/tack), which ran as a separate bridge that spoke
-Moonlight to the host and re-served the stream to the browser. skylight does the same work in the host itself, so there
-is no bridge, no second pairing, and no extra hop.
+skylight is built for Linux desktops, and Hyprland in particular. It is a fork of
+[Sunshine](https://github.com/SunshineStream/Sunshine) and keeps its hardware encoding, Moonlight support and web UI.
 
-* **Video and audio**: the host's H.264 and Opus go to the browser untouched, over WebRTC on a single UDP port
-  (`port` + 2, 47991 by default). Browsers that cannot reach UDP, such as behind an HTTP reverse proxy, switch to a
-  WebSocket on the web UI port and decode with WebCodecs.
-* **Input**: absolute mouse with the browser's own cursor, relative mouse with pointer lock, keyboard by physical
-  key, Keyboard Lock in fullscreen on Chrome, high-resolution scrolling, up to four gamepads with rumble, and a
-  "Send to host" menu for Esc, Super, Alt+Tab, Alt+F4 and Ctrl+Alt+Del.
+## ✨ Features
+
+**Streaming**
+
+* H.264 video from your GPU's hardware encoder (NVIDIA NVENC, AMD and Intel VA-API, or Vulkan), with a software
+  fallback, sent to the browser without re-encoding.
+* Stereo Opus audio.
+* WebRTC over a single UDP port for the lowest latency. If UDP can't get through, such as behind an HTTP reverse
+  proxy, the page switches to a WebSocket on the web UI port and decodes with WebCodecs.
+* Resolution, frame rate and bitrate presets, saved per browser. By default the stream matches the client's screen.
+* One stream at a time: a new browser takes over, and a dropped connection may reconnect within 30 seconds.
+
+**Input**
+
+* Absolute mouse with the browser's own cursor, for the desktop.
+* Relative mouse with pointer lock (raw, unaccelerated where the browser allows), for games.
+* Keyboard by physical key, so the host's layout applies. In fullscreen on Chrome and Edge, Keyboard Lock sends Esc,
+  Alt+Tab and the Super key to the host.
+* A "Send to host" menu for Esc, Super, Alt+Tab, Alt+F4 and Ctrl+Alt+Del, for browsers without Keyboard Lock.
+* High-resolution scrolling.
+* Up to four gamepads, as Xbox controllers, with rumble.
+* ChromeOS keyboards: Search acts as Super, and the top-row keys act as F1 to F5.
+
+**Desktop integration**
+
 * **Host cursor**: the host cursor stays out of the video while the browser draws its own, and appears in the video
-  while the pointer is locked. On Wayland compositors with `ext-image-copy-capture` (Hyprland), the browser cursor
-  follows the host cursor's shape using your XCursor theme.
-* **Mouse mode from the focused window** (Hyprland): focusing a window whose class matches
-  [`browser_relative_class`](docs/configuration.md#browser_relative_class) (Steam games and gamescope by default)
-  switches the browser to relative mouse and pointer lock.
-* **Clipboard**: text syncs both ways through `wl-clipboard`, up to 1 MB. Ctrl+V waits until the host has the
-  browser's clipboard before it pastes.
-* **One stream at a time**: a new browser takes over, and a dropped connection may reconnect within 30 seconds.
+  while the pointer is locked.
+* **Cursor shapes**: the browser cursor follows the host cursor (arrow, hand, text, busy) using your own XCursor theme.
+  skylight finds the theme and size by itself from your Hyprland session, gsettings or GTK settings.
+* **Mouse mode follows the focused window** (Hyprland): focusing a Steam game or gamescope switches the browser to
+  relative mouse and pointer lock; anything else goes back to absolute.
+* **Clipboard**: text syncs both ways, up to 1 MB. Ctrl+V waits until the host has your clipboard before it pastes.
 
-Sign in with your web UI credentials, so the browser stream needs no separate password. Browsers need a secure page
-for pointer lock, Keyboard Lock and clipboard access; skylight's web UI is always HTTPS. To avoid the certificate warning,
-import skylight's certificate as a trusted authority on the laptop.
+## 🖥️ Requirements
 
-While streaming, **Ctrl+Alt+Shift** with **H** opens the menu, **F** toggles fullscreen, **M** switches the mouse
-mode, and **S** shows stats. Resolution, frame rate and bitrate presets are saved per browser on the home page.
+**Host**
 
-### Requirements
+* Linux, on Wayland (Hyprland recommended) or X11.
+* A GPU with hardware H.264 encoding: NVIDIA (NVENC), AMD or Intel (VA-API). Software encoding works without one, at a
+  higher CPU cost.
+* Optional: `wl-clipboard` for clipboard sync. Hyprland for focus-based mouse mode. A compositor with
+  `ext-image-copy-capture` (Hyprland has it) for cursor shapes.
 
-* Host: [libdatachannel](https://github.com/paullouisageneau/libdatachannel) 0.20 or newer to build. For clipboard
-  sync, `wl-clipboard`; for mouse mode from the focused window, Hyprland.
-* Client: a recent Chrome, Edge or Firefox with H.264 decoding.
-* Network: allow TCP 47990 and UDP 47991 from the laptop.
+**Client**
 
+* A recent Chrome, Edge or Firefox with H.264 decoding. Chrome and Edge support the most features (Keyboard Lock,
+  gamepad rumble, raw mouse input).
 
-## 🎮 Feature Compatibility
+**Network**
 
-<table>
-    <caption id="gamepad_emulation">Gamepad Emulation</caption>
-    <tr>
-        <th>Feature</th>
-        <th>FreeBSD</th>
-        <th>Linux</th>
-        <th>macOS</th>
-        <th>Windows</th>
-    </tr>
-    <tr>
-        <td colspan="5" align="center">
-        What type of gamepads can be emulated on the host.<br>
-        Clients may support other gamepads.
-        </td>
-    </tr>
-    <tr>
-        <td>Generic</td>
-        <td>🟡<sup>1</sup></td>
-        <td>✅</td>
-        <td>✅<sup>2</sup></td>
-        <td>✅<sup>3</sup></td>
-    </tr>
-    <tr>
-        <td>DualShock / DS4 (PlayStation 4)</td>
-        <td>🟡<sup>1</sup></td>
-        <td>✅</td>
-        <td>✅<sup>2</sup></td>
-        <td>✅<sup>3</sup></td>
-    </tr>
-    <tr>
-        <td>DualSense / DS5 (PlayStation 5)</td>
-        <td>🟡<sup>1</sup></td>
-        <td>✅</td>
-        <td>✅<sup>2</sup></td>
-        <td>✅<sup>3</sup></td>
-    </tr>
-    <tr>
-        <td>Nintendo Switch Pro</td>
-        <td>🟡<sup>1</sup></td>
-        <td>✅</td>
-        <td>✅<sup>2</sup></td>
-        <td>✅<sup>3</sup></td>
-    </tr>
-    <tr>
-        <td>Xbox 360</td>
-        <td>🟡<sup>1</sup></td>
-        <td>✅</td>
-        <td>✅<sup>2</sup></td>
-        <td>✅<sup>3</sup></td>
-    </tr>
-    <tr>
-        <td>Xbox One</td>
-        <td>🟡<sup>1</sup></td>
-        <td>✅</td>
-        <td>✅<sup>2</sup></td>
-        <td>✅<sup>3</sup></td>
-    </tr>
-    <tr>
-        <td>Xbox Series</td>
-        <td>🟡<sup>1</sup></td>
-        <td>✅</td>
-        <td>✅<sup>2</sup></td>
-        <td>✅<sup>3</sup></td>
-    </tr>
-</table>
+* The client must reach the host on TCP 47990 (web UI and WebSocket fallback) and UDP 47991 (WebRTC media).
+* Wired ethernet on the host is best. 5 GHz Wi-Fi works for the client.
 
-> [!NOTE]
-> <sup>1</sup> Missing motion, touchpad input, battery state, RGB LEDs, adaptive triggers, and raw HID output reports.
-> <sup>2</sup> Requires the separately installed and licensed Virtual HID Broker.
-> <sup>3</sup> All profiles are available through the separately installed and licensed Virtual HID Broker. Xbox 360 and DualShock 4 can also use ViGEmBus.
+## 🔨 Build
 
-<table>
-    <caption id="encoding_api">Encoding API</caption>
-    <tr>
-        <th>Encoding API</th>
-        <th>GPU Vendor</th>
-        <th>FreeBSD</th>
-        <th>Linux</th>
-        <th>macOS</th>
-        <th>Windows</th>
-    </tr>
-    <tr>
-        <td>AMF</td>
-        <td>AMD</td>
-        <td>➖</td>
-        <td>➖</td>
-        <td>➖</td>
-        <td>✅</td>
-    </tr>
-    <tr>
-        <td>Media Foundation</td>
-        <td>Qualcomm</td>
-        <td>➖</td>
-        <td>➖</td>
-        <td>➖</td>
-        <td>✅</td>
-    </tr>
-    <tr>
-        <td>NVENC</td>
-        <td>NVIDIA</td>
-        <td>➖</td>
-        <td>✅</td>
-        <td>➖</td>
-        <td>✅</td>
-    </tr>
-    <tr>
-        <td>QuickSync</td>
-        <td>Intel</td>
-        <td>➖</td>
-        <td>➖</td>
-        <td>➖</td>
-        <td>✅</td>
-    </tr>
-    <tr>
-        <td rowspan="3">VAAPI</td>
-        <td>AMD</td>
-        <td>✅</td>
-        <td>✅</td>
-        <td>➖</td>
-        <td>➖</td>
-    </tr>
-    <tr>
-        <td>Intel</td>
-        <td>✅</td>
-        <td>✅</td>
-        <td>➖</td>
-        <td>➖</td>
-    </tr>
-    <tr>
-        <td>NVIDIA</td>
-        <td>➖</td>
-        <td>✅</td>
-        <td>➖</td>
-        <td>➖</td>
-    </tr>
-    <tr>
-        <td rowspan="2">Video Toolbox</td>
-        <td>Apple</td>
-        <td>➖</td>
-        <td>➖</td>
-        <td>✅</td>
-        <td>➖</td>
-    </tr>
-    <tr>
-        <td>Intel</td>
-        <td>➖</td>
-        <td>➖</td>
-        <td>✅</td>
-        <td>➖</td>
-    </tr>
-    <tr>
-        <td rowspan="3">Vulkan Video</td>
-        <td>AMD</td>
-        <td>🟡</td>
-        <td>✅</td>
-        <td>➖</td>
-        <td>➖</td>
-    </tr>
-    <tr>
-        <td>Intel</td>
-        <td>🟡</td>
-        <td>🟡</td>
-        <td>➖</td>
-        <td>➖</td>
-    </tr>
-    <tr>
-        <td>NVIDIA</td>
-        <td>➖</td>
-        <td>🟡</td>
-        <td>➖</td>
-        <td>➖</td>
-    </tr>
-    <tr>
-        <td>Software</td>
-        <td>Any</td>
-        <td>✅</td>
-        <td>✅</td>
-        <td>✅</td>
-        <td>✅</td>
-    </tr>
-</table>
+On Arch Linux:
 
-<table>
-    <caption id="screen_capture">Screen Capture</caption>
-    <tr>
-        <th>Capture Method</th>
-        <th>FreeBSD</th>
-        <th>Linux</th>
-        <th>macOS</th>
-        <th>Windows</th>
-    </tr>
-    <tr>
-        <td>DXGI Desktop Duplication</td>
-        <td>➖</td>
-        <td>➖</td>
-        <td>➖</td>
-        <td>✅</td>
-    </tr>
-    <tr>
-        <td>KMS/DRM</td>
-        <td>✅</td>
-        <td>✅</td>
-        <td>➖</td>
-        <td>➖</td>
-    </tr>
-    <tr>
-        <td>NvFBC (X11 only)</td>
-        <td>➖</td>
-        <td>✅</td>
-        <td>➖</td>
-        <td>➖</td>
-    </tr>
-    <tr>
-        <td>ScreenCaptureKit</td>
-        <td>➖</td>
-        <td>➖</td>
-        <td>✅</td>
-        <td>➖</td>
-    </tr>
-    <tr>
-        <td>Wayland (wlroots)</td>
-        <td>✅</td>
-        <td>✅</td>
-        <td>➖</td>
-        <td>➖</td>
-    </tr>
-    <tr>
-        <td>Windows.Graphics.Capture</td>
-        <td>➖</td>
-        <td>➖</td>
-        <td>➖</td>
-        <td>🟡</td>
-    </tr>
-    <tr>
-        <td>&nbsp;&nbsp;↳ Portable</td>
-        <td>➖</td>
-        <td>➖</td>
-        <td>➖</td>
-        <td>✅</td>
-    </tr>
-    <tr>
-        <td>&nbsp;&nbsp;↳ Service</td>
-        <td>➖</td>
-        <td>➖</td>
-        <td>➖</td>
-        <td>❌</td>
-    </tr>
-    <tr>
-        <td>X11</td>
-        <td>✅</td>
-        <td>✅</td>
-        <td>➖</td>
-        <td>➖</td>
-    </tr>
-    <tr>
-        <td>XDG Desktop Portal</td>
-        <td>✅</td>
-        <td>✅</td>
-        <td>➖</td>
-        <td>➖</td>
-    </tr>
-    <tr>
-        <td>KWin Screencast</td>
-        <td>✅</td>
-        <td>✅</td>
-        <td>➖</td>
-        <td>➖</td>
-    </tr>
-</table>
+```sh
+sudo pacman -S --needed base-devel cmake ninja nodejs npm boost libdatachannel wayland wayland-protocols wl-clipboard
 
-<table>
-    <caption id="capture_encoding_compat">Capture → Encoding Compatibility (Linux/FreeBSD)</caption>
-    <tr>
-        <th>Capture Method</th>
-        <th>VAAPI</th>
-        <th>Vulkan Video</th>
-        <th>NVENC (CUDA)</th>
-        <th>Software</th>
-    </tr>
-    <tr>
-        <td>KMS/DRM</td>
-        <td>✅</td>
-        <td>✅</td>
-        <td>✅</td>
-        <td>✅</td>
-    </tr>
-    <tr>
-        <td>NvFBC</td>
-        <td>❌</td>
-        <td>❌</td>
-        <td>✅</td>
-        <td>❌</td>
-    </tr>
-    <tr>
-        <td>Wayland (wlroots)</td>
-        <td>✅</td>
-        <td>✅</td>
-        <td>✅</td>
-        <td>✅</td>
-    </tr>
-    <tr>
-        <td>X11</td>
-        <td>✅</td>
-        <td>❌</td>
-        <td>✅</td>
-        <td>✅</td>
-    </tr>
-    <tr>
-        <td>XDG Desktop Portal</td>
-        <td>✅</td>
-        <td>✅</td>
-        <td>✅</td>
-        <td>✅</td>
-    </tr>
-    <tr>
-        <td>KWin Screencast</td>
-        <td>✅</td>
-        <td>✅</td>
-        <td>✅</td>
-        <td>✅</td>
-    </tr>
-</table>
+git clone --recurse-submodules https://github.com/StapleTT/skylight.git
+cd skylight
 
-**Legend:** ✅ Supported | 🟡 Partial Support | ❌ Not Yet Supported | ➖ Not Applicable
+cmake -B cmake-build-release -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_DOCS=OFF \
+  -DBUILD_TESTS=OFF
+ninja -C cmake-build-release
+```
 
-## 🖥️ System Requirements
+Building with the CUDA toolkit installed enables zero-copy NVENC capture. Without it, add
+`-DCUDA_FAIL_ON_MISSING=OFF -DSKYLIGHT_ENABLE_CUDA=OFF` and NVENC still works through a slower copy.
 
-> [!WARNING]
-> These tables are a work in progress. Do not purchase hardware based on this information.
+To run the tests, leave out `-DBUILD_TESTS=OFF`, then run `cmake-build-release/tests/test_skylight` and `npm test`.
 
-<table>
-    <caption id="minimum_requirements">Minimum Requirements</caption>
-    <tr>
-        <th>Component</th>
-        <th>Requirement</th>
-    </tr>
-    <tr>
-        <td rowspan="3">GPU</td>
-        <td>AMD: VCE 1.0 or higher, see: <a href="https://github.com/obsproject/obs-amd-encoder/wiki/Hardware-Support">obs-amd hardware support</a></td>
-    </tr>
-    <tr>
-        <td>
-            Intel:<br>
-            &nbsp;&nbsp;FreeBSD/Linux: VAAPI-compatible, see: <a href="https://www.intel.com/content/www/us/en/developer/articles/technical/linuxmedia-vaapi.html">VAAPI hardware support</a><br>
-            &nbsp;&nbsp;Windows: Skylake or newer with QuickSync encoding support
-        </td>
-    </tr>
-    <tr>
-        <td>Nvidia: NVENC enabled cards, see: <a href="https://developer.nvidia.com/video-encode-and-decode-gpu-support-matrix-new">nvenc support matrix</a></td>
-    </tr>
-    <tr>
-        <td rowspan="2">CPU</td>
-        <td>AMD: Ryzen 3 or higher</td>
-    </tr>
-    <tr>
-        <td>Intel: Core i3 or higher</td>
-    </tr>
-    <tr>
-        <td>RAM</td>
-        <td>4GB or more</td>
-    </tr>
-    <tr>
-        <td rowspan="6">OS</td>
-        <td>FreeBSD: 15.1+</td>
-    </tr>
-    <tr>
-        <td>Linux/Debian: 13+ (trixie)</td>
-    </tr>
-    <tr>
-        <td>Linux/Fedora: 43+</td>
-    </tr>
-    <tr>
-        <td>Linux/Ubuntu: 22.04+ (jammy)</td>
-    </tr>
-    <tr>
-        <td>macOS: 15.0+</td>
-    </tr>
-    <tr>
-        <td>Windows: 11+</td>
-    </tr>
-    <tr>
-        <td rowspan="2">Network</td>
-        <td>Host: 5GHz, 802.11ac</td>
-    </tr>
-    <tr>
-        <td>Client: 5GHz, 802.11ac</td>
-    </tr>
-</table>
+See [building](docs/building.md) for other distributions.
 
-<table>
-    <caption id="4k_suggestions">4k Suggestions</caption>
-    <tr>
-        <th>Component</th>
-        <th>Requirement</th>
-    </tr>
-    <tr>
-        <td rowspan="3">GPU</td>
-        <td>AMD: Video Coding Engine 3.1 or higher</td>
-    </tr>
-    <tr>
-        <td>
-            Intel:<br>
-            &nbsp;&nbsp;FreeBSD/Linux: HD Graphics 510 or higher<br>
-            &nbsp;&nbsp;Windows: Skylake or newer with QuickSync encoding support
-        </td>
-    </tr>
-    <tr>
-        <td>
-            Nvidia:<br>
-            &nbsp;&nbsp;FreeBSD/Linux: GeForce RTX 2000 series or higher<br>
-            &nbsp;&nbsp;Windows: Geforce GTX 1080 or higher
-        </td>
-    </tr>
-    <tr>
-        <td rowspan="2">CPU</td>
-        <td>AMD: Ryzen 5 or higher</td>
-    </tr>
-    <tr>
-        <td>Intel: Core i5 or higher</td>
-    </tr>
-    <tr>
-        <td rowspan="2">Network</td>
-        <td>Host: CAT5e ethernet or better</td>
-    </tr>
-    <tr>
-        <td>Client: CAT5e ethernet or better</td>
-    </tr>
-</table>
+## 📦 Install
 
-<table>
-    <caption id="hdr_suggestions">HDR Suggestions</caption>
-    <tr>
-        <th>Component</th>
-        <th>Requirement</th>
-    </tr>
-    <tr>
-        <td rowspan="3">GPU</td>
-        <td>AMD: Video Coding Engine 3.4 or higher</td>
-    </tr>
-    <tr>
-        <td>Intel: HD Graphics 730 or higher</td>
-    </tr>
-    <tr>
-        <td>Nvidia: Pascal-based GPU (GTX 10-series) or higher</td>
-    </tr>
-    <tr>
-        <td rowspan="2">CPU</td>
-        <td>AMD: Ryzen 5 or higher</td>
-    </tr>
-    <tr>
-        <td>Intel: Core i5 or higher</td>
-    </tr>
-    <tr>
-        <td rowspan="2">Network</td>
-        <td>Host: CAT5e ethernet or better</td>
-    </tr>
-    <tr>
-        <td>Client: CAT5e ethernet or better</td>
-    </tr>
-</table>
+```sh
+sudo cmake --install cmake-build-release
+sudo udevadm control --reload-rules && sudo udevadm trigger
+sudo modprobe uinput
+```
 
-## ❓ Support
+This installs the `skylight` binary, a launcher entry, a systemd user service, and a udev rule that gives your user
+access to `/dev/uinput` for keyboard, mouse and gamepad input. Log out and back in if input doesn't work at first.
 
-Report skylight problems on [GitHub](https://github.com/StapleTT/skylight/issues). For problems that also happen on Sunshine,
-see the [Sunshine documentation](https://docs.lizardbyte.dev/projects/sunshine).
+skylight and Sunshine use the same ports, so only one can run at a time. Stop Sunshine first if you have it:
+`systemctl --user disable --now app-dev.lizardbyte.app.Sunshine`.
 
-## 🙏 Credits
+## ▶️ Run
 
-skylight is built on [Sunshine](https://github.com/SunshineStream/Sunshine) by LizardByte and its contributors, and is
-licensed under the same GPL-3.0 license.
+Start skylight from inside your desktop session:
+
+```sh
+skylight
+```
+
+Or start it automatically at login:
+
+```sh
+systemctl --user enable --now skylight
+```
+
+The service needs your session's `WAYLAND_DISPLAY` and, on Hyprland, `HYPRLAND_INSTANCE_SIGNATURE`. Most sessions
+already pass them to user services. If clipboard sync or mouse mode doesn't work under the service, add this to your
+Hyprland config:
+
+```ini
+exec-once = systemctl --user import-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_RUNTIME_DIR
+```
+
+Then:
+
+1. Open `https://localhost:47990` on the host and create a username and password.
+2. On the client, open `https://<host-ip>:47990`, sign in, and click **Stream**. Pick presets on the home page first
+   if you want a fixed resolution or bitrate.
+
+The web UI uses a self-signed certificate. Browsers ask you to accept it once; import it as a trusted authority on the
+client to skip the warning. HTTPS is required for pointer lock, Keyboard Lock and clipboard access.
+
+### Shortcuts while streaming
+
+| Keys                       | Action                                  |
+|----------------------------|-----------------------------------------|
+| Ctrl + Alt + Shift + **H** | Menu: stats, mouse mode, keys, clipboard |
+| Ctrl + Alt + Shift + **F** | Fullscreen (with Keyboard Lock)         |
+| Ctrl + Alt + Shift + **M** | Switch between absolute and relative mouse |
+| Ctrl + Alt + Shift + **S** | Stats in the corner                     |
+| Esc                        | Release pointer lock                    |
+
+Add `?transport=ws` or `?transport=webrtc` to the stream page's address to force a transport, and `?res=1280x720`,
+`?fps=60` or `?bitrate=20000` to override a preset.
+
+## ⚙️ Configuration
+
+Settings live in `~/.config/skylight/skylight.conf` and can be changed in the web UI under **Configuration**. The
+full list is in [configuration](docs/configuration.md). The ones specific to browser streams:
+
+| Setting                                                         | Default                         | Purpose                                             |
+|-----------------------------------------------------------------|---------------------------------|-----------------------------------------------------|
+| [`browser_relative_class`](docs/configuration.md#browser_relative_class) | `^(steam_app_\d+\|gamescope)$` | Focused window classes that switch to relative mouse |
+| [`port`](docs/configuration.md#port)                            | `47989`                         | Base port; the web UI is `port + 1`, WebRTC media `port + 2` |
+
+To use a different cursor theme than your desktop's, set `XCURSOR_THEME` and `XCURSOR_SIZE` in skylight's environment.
+
+## 🩺 Troubleshooting
+
+* **Logs**: `~/.config/skylight/skylight.log`, or `journalctl --user -u skylight -f` under the service.
+* **Can't reach the web UI**: check that nothing else holds port 47990 (`ss -ltnp | grep 47990`), such as Sunshine.
+* **Stream never connects, or always uses the WebSocket**: allow UDP 47991 through the host's firewall.
+* **Black screen**: check the log for capture or encoder errors. On Wayland, skylight needs a compositor with
+  `wlr-screencopy` (Hyprland, Sway) or the screen-cast portal.
+* **No input**: check that `/dev/uinput` belongs to the `input` group and that your user can open it.
+* **Clipboard doesn't sync**: install `wl-clipboard`, and allow clipboard access when the browser asks.
+
+## 🙏 Credits and license
+
+skylight is built on [Sunshine](https://github.com/SunshineStream/Sunshine) by LizardByte and its contributors. The
+browser client grew out of [tack](https://github.com/StapleTT/tack).
+
+skylight is licensed under the [GPL-3.0](LICENSE).
