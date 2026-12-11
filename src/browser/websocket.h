@@ -81,4 +81,17 @@ namespace browser::websocket {
    * @return True when the request comes from the page's own origin.
    */
   bool same_origin(std::string_view origin, std::string_view host);
+
+  /**
+   * @brief Report whether the request comes from the page's own origin, directly or through a reverse proxy.
+   *
+   * A proxy may pass its own address as `Host` and the browser's in `X-Forwarded-Host`. Pages cannot set
+   * either header on a WebSocket, so accepting both keeps cross-site pages out.
+   *
+   * @param origin `Origin` header.
+   * @param host `Host` header.
+   * @param forwarded_host `X-Forwarded-Host` header, empty when absent; only its first entry counts.
+   * @return True when `origin` matches either host.
+   */
+  bool same_origin(std::string_view origin, std::string_view host, std::string_view forwarded_host);
 }  // namespace browser::websocket

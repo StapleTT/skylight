@@ -4,6 +4,9 @@
  */
 #pragma once
 
+// standard includes
+#include <string>
+
 // lib includes
 #include <miniupnpc/miniupnpc.h>
 
@@ -19,6 +22,13 @@ namespace upnp {
   constexpr auto IPv6 = 1;  ///< I pv6.
   constexpr auto PORT_MAPPING_LIFETIME = 3600s;  ///< GameStream port offset for port mapping lifetime.
   constexpr auto REFRESH_INTERVAL = 120s;  ///< Protocol or platform constant for refresh interval.
+
+  /**
+   * @brief Return the external IPv4 address the router last reported over UPnP.
+   *
+   * @return Address, or empty when UPnP is off or no router answered.
+   */
+  std::string external_address();
 
   /**
    * @brief Owning pointer to miniupnpc device discovery results.

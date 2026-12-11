@@ -155,6 +155,53 @@ client to skip the warning. HTTPS is required for pointer lock, Keyboard Lock an
 Add `?transport=ws` or `?transport=webrtc` to the stream page's address to force a transport, and `?res=1280x720`,
 `?fps=60` or `?bitrate=20000` to override a preset.
 
+### Streaming over the internet
+
+Browsers outside your network need two things: the web UI on TCP 47990 (directly or through a reverse proxy), and
+UDP 47991 forwarded on your router for WebRTC media.
+
+**Behind a reverse proxy** (recommended): proxy the web UI, forward UDP 47991 on the router, and keep
+`origin_web_ui_allowed` at `lan`, since requests then arrive from the proxy's LAN address. The proxy must pass WebSocket
+upgrades and the browser's host. For NGINX:
+
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 443 ssl;
+    server_name stream.example.com;
+    # ssl_certificate ...;
+
+    location / {
+        proxy_pass https://192.168.1.108:47990;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+    }
+}
+```
+
+skylight offers browsers the public address of the host name they opened the page with, so WebRTC finds the
+forwarded UDP port without further setup when the proxy sits behind the same router. If it doesn't, set **External IP**
+(`external_ip`) to your public IP or a dynamic DNS name.
+
+**Without a proxy**: set **Origin Web UI Allowed** to **WAN** (`origin_web_ui_allowed = wan`), forward TCP 47990 and
+UDP 47991, and set **External IP**, or enable UPnP (`upnp = enabled`) on a router that supports it.
+
+Nothing listens on UDP 47991 until a stream starts; the port forward works anyway. If UDP can't get through, for
+example behind carrier-grade NAT, the stream falls back to the WebSocket on the web UI's port.
+
+> [!WARNING]
+> Either way, the web UI's login page is on the internet. Use a strong password, or reach the host through a VPN such
+> as WireGuard or Tailscale instead.
+
 ## ⚙️ Configuration
 
 Settings live in `~/.config/skylight/skylight.conf` and can be changed in the web UI under **Configuration**. The
@@ -163,6 +210,7 @@ full list is in [configuration](docs/configuration.md). The ones specific to bro
 | Setting                                                         | Default                         | Purpose                                             |
 |-----------------------------------------------------------------|---------------------------------|-----------------------------------------------------|
 | [`browser_relative_class`](docs/configuration.md#browser_relative_class) | `^(steam_app_\d+\|gamescope)$` | Focused window classes that switch to relative mouse |
+| [`external_ip`](docs/configuration.md#external_ip)              | Automatic (UPnP)                | Public address offered to browsers outside the LAN |
 | [`port`](docs/configuration.md#port)                            | `47989`                         | Base port; the web UI is `port + 1`, WebRTC media `port + 2` |
 
 To use a different cursor theme than your desktop's, set `XCURSOR_THEME` and `XCURSOR_SIZE` in skylight's environment.

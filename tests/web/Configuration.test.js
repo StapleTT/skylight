@@ -259,3 +259,14 @@ describe('gamepad input configuration', () => {
     expect(wrapper.get('#gamepad').element.value).toBe('auto')
   })
 })
+
+describe('Network port table', () => {
+  it('lists the browser stream port', () => {
+    const wrapper = mount(Network, {
+      props: { config: { ...configTabs.find(t => t.id === 'network').options, port: 47989 }, platform: 'linux' },
+      global: globalOptions,
+    })
+    const rows = wrapper.findAll('tbody tr').map(r => r.findAll('td').map(c => c.text()))
+    expect(rows).toContainEqual(['config.port_udp', '47991', 'config.port_browser_stream'])
+  })
+})

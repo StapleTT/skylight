@@ -1797,6 +1797,10 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
         <td>Description</td>
         <td colspan="2">
             If no external IP address is given, skylight will attempt to automatically detect external ip-address.
+            <br>
+            Browser streams offer this address to browsers outside the LAN, so they can reach the WebRTC UDP port
+            (`port` + 2) when it is forwarded. It may be a host name, such as a dynamic DNS name. When it is empty,
+            browser streams use the external address the router reports over UPnP.
         </td>
     </tr>
     <tr>

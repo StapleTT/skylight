@@ -102,6 +102,12 @@ const effectivePort = computed(() => Number(config.value?.port ?? defaultMoonlig
           <td>{{+effectivePort + 9}} - {{+effectivePort + 11}}</td>
           <td></td>
         </tr>
+        <tr>
+          <!-- Browser stream (WebRTC) -->
+          <td>{{ $t('config.port_udp') }}</td>
+          <td>{{+effectivePort + 2}}</td>
+          <td>{{ $t('config.port_browser_stream') }}</td>
+        </tr>
         </tbody>
       </table>
       <!-- add warning about exposing web ui to the internet -->

@@ -5,6 +5,7 @@
 #pragma once
 
 // standard includes
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -40,6 +41,32 @@ namespace browser::webrtc {
   codecs_t choose_codecs(std::string_view offer);
 
   /**
+   * @brief Add a candidate for a public address to every media section of an SDP answer.
+   *
+   * The host only knows its LAN addresses. With the UDP port forwarded, this lets browsers outside the LAN
+   * reach it. The candidate ranks below the LAN ones, so browsers on the LAN keep using those.
+   *
+   * @param sdp SDP answer with its candidates.
+   * @param address Public IPv4 or IPv6 address.
+   * @param port UDP port forwarded to the host.
+   * @return Answer with the extra candidate, or `sdp` unchanged when it already has one for the address.
+   */
+  std::string add_public_candidate(std::string_view sdp, std::string_view address, std::uint16_t port);
+
+  /**
+   * @brief Find the address browsers outside the LAN reach the host at.
+   *
+   * The `external_ip` setting comes first; it may be an address or a host name, such as a dynamic DNS name.
+   * Next comes the host name the browser opened the page with, when it resolves to a public address: behind
+   * a reverse proxy on the same network, that is the router's address. Last is the address the router
+   * reported over UPnP.
+   *
+   * @param page_host `Host` the browser used, as in `X-Forwarded-Host`, with or without a port.
+   * @return Public address, or empty when none is known.
+   */
+  std::string public_address(std::string_view page_host = {});
+
+  /**
    * @brief WebRTC connection to one browser.
    */
   class peer_t: public transport_t {
@@ -67,7 +94,8 @@ namespace browser::webrtc {
    * trickled: the answer carries every candidate.
    *
    * @param offer SDP offer.
+   * @param page_host `Host` the browser opened the page with, used to find the public address.
    * @return The connection and its answer, or why the offer was refused.
    */
-  std::variant<answer_t, start_error_t> answer(const std::string &offer);
+  std::variant<answer_t, start_error_t> answer(const std::string &offer, std::string_view page_host = {});
 }  // namespace browser::webrtc

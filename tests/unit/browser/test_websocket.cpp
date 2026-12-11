@@ -42,3 +42,12 @@ TEST(BrowserWebsocketTest, AcceptsOnlyThePagesOwnOrigin) {
   EXPECT_FALSE(same_origin("null", "pc.local:47990"));
   EXPECT_FALSE(same_origin("https://pc.local:47990", ""));
 }
+
+TEST(BrowserWebsocketTest, AcceptsTheOriginBehindAReverseProxy) {
+  using browser::websocket::same_origin;
+  EXPECT_TRUE(same_origin("https://stream.example.com", "127.0.0.1:47990", "stream.example.com"));
+  EXPECT_TRUE(same_origin("https://stream.example.com", "127.0.0.1:47990", "stream.example.com , proxy.internal"));
+  EXPECT_TRUE(same_origin("https://pc.local:47990", "pc.local:47990", ""));
+  EXPECT_FALSE(same_origin("https://evil.example", "127.0.0.1:47990", "stream.example.com"));
+  EXPECT_FALSE(same_origin("https://evil.example", "127.0.0.1:47990", ""));
+}

@@ -2603,7 +2603,12 @@ namespace confighttp {
       return;
     }
 
-    auto answer = browser::webrtc::answer(session_request->sdp);
+    const auto forwarded_host = request->header.find("X-Forwarded-Host");
+    const auto host = request->header.find("Host");
+    const std::string page_host = forwarded_host != request->header.end() ? forwarded_host->second.substr(0, forwarded_host->second.find(',')) :
+                                  host != request->header.end()           ? host->second :
+                                                                            std::string {};
+    auto answer = browser::webrtc::answer(session_request->sdp, page_host);
     auto *failure = std::get_if<browser::start_error_t>(&answer);
     std::shared_ptr<browser::session_t> session;
     if (!failure) {
@@ -2667,7 +2672,7 @@ namespace confighttp {
       return;
     }
     // Browsers attach saved credentials to cross-site WebSockets, so only the page's own origin may open one.
-    if (!browser::websocket::same_origin(header("Origin"), header("Host"))) {
+    if (!browser::websocket::same_origin(header("Origin"), header("Host"), header("X-Forwarded-Host"))) {
       BOOST_LOG(warning) << "Web UI: stream WebSocket from foreign origin ["sv << header("Origin") << "] refused"sv;
       reject("403 Forbidden");
       return;

@@ -12,12 +12,17 @@
 #include <thread>
 
 // lib includes
+#include <boost/asio/io_context.hpp>
+#include <boost/asio/ip/udp.hpp>
+
+// lib includes
 #include <rtc/rtc.hpp>
 
 // local includes
 #include "src/config.h"
 #include "src/logging.h"
 #include "src/network.h"
+#include "src/upnp.h"
 #include "webrtc.h"
 
 using namespace std::literals;
@@ -118,6 +123,32 @@ namespace browser::webrtc {
       rtc::binary out(data.size());
       std::memcpy(out.data(), data.data(), data.size());
       return out;
+    }
+
+    /**
+     * @brief Turn an address or host name into an address, preferring IPv4.
+     *
+     * @param name Address or host name.
+     * @return Address, or empty when it does not resolve.
+     */
+    std::string resolve_address(std::string_view name) {
+      boost::system::error_code ec;
+      if (const auto address = boost::asio::ip::make_address(name, ec); !ec) {
+        return address.to_string();
+      }
+      // Resolved on every stream, since a dynamic DNS name may change.
+      boost::asio::io_context io;
+      boost::asio::ip::udp::resolver resolver {io};
+      const auto results = resolver.resolve(std::string {name}, "", ec);
+      if (ec || results.empty()) {
+        return {};
+      }
+      for (const auto &result : results) {
+        if (result.endpoint().address().is_v4()) {
+          return result.endpoint().address().to_string();
+        }
+      }
+      return results.begin()->endpoint().address().to_string();
     }
 
     /**
@@ -249,7 +280,57 @@ namespace browser::webrtc {
     return codecs;
   }
 
-  std::variant<answer_t, start_error_t> answer(const std::string &offer) {
+  std::string add_public_candidate(std::string_view sdp, std::string_view address, std::uint16_t port) {
+    const auto candidate = std::format("a=candidate:public 1 UDP 1677729535 {} {} typ host\r\n", address, port);
+    if (address.empty() || sdp.find(std::format(" {} {} typ ", address, port)) != std::string_view::npos) {
+      return std::string {sdp};
+    }
+
+    // Before each section's end-of-candidates, or after its mid when the answer has no end marker.
+    constexpr auto end_marker = "a=end-of-candidates"sv;
+    constexpr auto mid_marker = "a=mid:"sv;
+    const bool has_end = sdp.find(end_marker) != std::string_view::npos;
+    std::string out;
+    out.reserve(sdp.size() + 2 * candidate.size());
+    while (!sdp.empty()) {
+      const auto eol = sdp.find('\n');
+      const auto line = sdp.substr(0, eol == std::string_view::npos ? sdp.size() : eol + 1);
+      if (has_end && line.starts_with(end_marker)) {
+        out += candidate;
+      }
+      out += line;
+      if (!has_end && line.starts_with(mid_marker)) {
+        out += candidate;
+      }
+      sdp.remove_prefix(line.size());
+    }
+    return out;
+  }
+
+  std::string public_address(std::string_view page_host) {
+    if (const auto &configured = config::nvhttp.external_ip; !configured.empty()) {
+      const auto address = resolve_address(configured);
+      if (address.empty()) {
+        BOOST_LOG(warning) << "WebRTC: cannot resolve external_ip ["sv << configured << ']';
+      }
+      return address;
+    }
+
+    // Strip the port: "host:443", "[2001:db8::1]:443", or a bare IPv6 address.
+    if (page_host.starts_with('[')) {
+      page_host = page_host.substr(1, page_host.find(']') - 1);
+    } else if (std::ranges::count(page_host, ':') == 1) {
+      page_host = page_host.substr(0, page_host.find(':'));
+    }
+    if (!page_host.empty()) {
+      if (auto address = resolve_address(page_host); !address.empty() && net::from_address(address) == net::WAN) {
+        return address;
+      }
+    }
+    return upnp::external_address();
+  }
+
+  std::variant<answer_t, start_error_t> answer(const std::string &offer, std::string_view page_host) {
     init_logging();
     if (choose_codecs(offer).video_payload_type < 0) {
       return start_error_t {400, "this browser cannot decode H.264 over WebRTC"};
@@ -369,7 +450,11 @@ namespace browser::webrtc {
       if (!local) {
         return start_error_t {500, "could not create a WebRTC answer"};
       }
-      return answer_t {peer, std::string(*local)};
+      std::string sdp = *local;
+      if (const auto address = public_address(page_host); !address.empty()) {
+        sdp = add_public_candidate(sdp, address, port);
+      }
+      return answer_t {peer, std::move(sdp)};
     } catch (const std::exception &e) {
       BOOST_LOG(error) << "WebRTC: "sv << e.what();
       return start_error_t {400, std::format("bad WebRTC offer: {}", e.what())};

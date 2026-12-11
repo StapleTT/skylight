@@ -337,6 +337,14 @@ namespace browser::websocket {
     std::make_shared<connection_t>(std::move(socket))->run(handshake);
   }
 
+  bool same_origin(std::string_view origin, std::string_view host, std::string_view forwarded_host) {
+    forwarded_host = forwarded_host.substr(0, forwarded_host.find(','));
+    while (forwarded_host.ends_with(' ')) {
+      forwarded_host.remove_suffix(1);
+    }
+    return same_origin(origin, host) || same_origin(origin, forwarded_host);
+  }
+
   bool same_origin(std::string_view origin, std::string_view host) {
     const auto scheme = origin.find("://");
     if (scheme == std::string_view::npos || host.empty()) {

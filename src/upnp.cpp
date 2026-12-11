@@ -4,13 +4,16 @@
  */
 // standard includes
 #include <array>
+#include <mutex>
 #include <stddef.h>  // workaround for type_t error in miniupnpc 2.3.3, see https://github.com/miniupnp/miniupnp/commit/e263ab6f56c382e10fed31347ec68095d691a0e8
+#include <string>
 
 // lib includes
 #include <miniupnpc/miniupnpc.h>
 #include <miniupnpc/upnpcommands.h>
 
 // local includes
+#include "browser/webrtc.h"
 #include "config.h"
 #include "confighttp.h"
 #include "globals.h"
@@ -88,6 +91,16 @@ namespace upnp {
     }
   }
 
+  namespace {
+    std::mutex external_address_mutex;  ///< Guards `last_external_address`.
+    std::string last_external_address;  ///< External address the router last reported.
+  }  // namespace
+
+  std::string external_address() {
+    std::scoped_lock lock {external_address_mutex};
+    return last_external_address;
+  }
+
   /**
    * @brief RAII helper that runs shutdown cleanup when destroyed.
    */
@@ -111,9 +124,11 @@ namespace upnp {
         {{gs_https, gs_https, "TCP"s}, "skylight - Client HTTPS"s},
       });
 
-      // Only map port for the Web Manager if it is configured to accept connection from WAN
+      // Only map ports for the Web Manager, and the browser streams it serves, if it accepts connections from WAN
       if (net::from_enum_string(config::nvhttp.origin_web_ui_allowed) > net::LAN) {
+        const auto webrtc = std::to_string(net::map_port(browser::webrtc::UDP_PORT));
         mappings.emplace_back(mapping_t {{wm_http, wm_http, "TCP"s}, "skylight - Web UI"s});
+        mappings.emplace_back(mapping_t {{webrtc, webrtc, "UDP"s}, "skylight - Browser stream"s});
       }
 
       // Start the mapping thread
@@ -365,6 +380,12 @@ namespace upnp {
         }
 
         std::string lan_addr_str {lan_addr.data()};
+
+        // Browser streams advertise this address to clients outside the LAN.
+        if (std::array<char, 40> external {}; UPNP_GetExternalIPAddress(urls->controlURL, data.first.servicetype, external.data()) == UPNPCOMMAND_SUCCESS) {
+          std::scoped_lock lock {external_address_mutex};
+          last_external_address = external.data();
+        }
 
         BOOST_LOG(debug) << "Found valid IGD device: "sv << urls->rootdescURL;
 

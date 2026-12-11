@@ -19,6 +19,8 @@
 // local includes
 #include <src/browser/session.h>
 #include <src/browser/webrtc.h>
+#include <src/config.h>
+#include <src/upnp.h>
 
 using namespace std::literals;
 
@@ -184,4 +186,56 @@ TEST(BrowserWebrtcTest, StreamsToABrowserPeer) {
   }));
   EXPECT_EQ(video_payload_type.load(), 104);
   answer.peer->send_audio("\xfc\xff\xfe", 5ms);
+}
+
+TEST(BrowserWebrtcTest, AddsAPublicCandidateToEachSection) {
+  const std::string sdp =
+    "v=0\r\n"
+    "m=video 47991 UDP/TLS/RTP/SAVPF 104\r\n"
+    "a=mid:0\r\n"
+    "a=candidate:1 1 UDP 2114977791 192.168.1.108 47991 typ host\r\n"
+    "a=end-of-candidates\r\n"
+    "m=audio 47991 UDP/TLS/RTP/SAVPF 111\r\n"
+    "a=mid:1\r\n"
+    "a=end-of-candidates\r\n";
+  const auto out = browser::webrtc::add_public_candidate(sdp, "203.0.113.7", 47991);
+  const std::string candidate = "a=candidate:public 1 UDP 1677729535 203.0.113.7 47991 typ host\r\n";
+  EXPECT_NE(out.find(candidate + "a=end-of-candidates\r\nm=audio"), std::string::npos);
+  EXPECT_TRUE(out.ends_with(candidate + "a=end-of-candidates\r\n"));
+
+  // Already present, or no address: unchanged.
+  EXPECT_EQ(browser::webrtc::add_public_candidate(out, "203.0.113.7", 47991), out);
+  EXPECT_EQ(browser::webrtc::add_public_candidate(sdp, "", 47991), sdp);
+
+  // Without end markers, the candidate follows each section's mid.
+  const auto trickled = browser::webrtc::add_public_candidate("m=video 9 UDP/TLS/RTP/SAVPF 104\na=mid:0\n", "2001:db8::1", 47991);
+  EXPECT_EQ(trickled, "m=video 9 UDP/TLS/RTP/SAVPF 104\na=mid:0\na=candidate:public 1 UDP 1677729535 2001:db8::1 47991 typ host\r\n");
+}
+
+TEST(BrowserWebrtcTest, FindsThePublicAddress) {
+  const auto saved = config::nvhttp.external_ip;
+  auto restore = util::fail_guard([&saved] {
+    config::nvhttp.external_ip = saved;
+  });
+
+  config::nvhttp.external_ip = "203.0.113.7";
+  EXPECT_EQ(browser::webrtc::public_address(), "203.0.113.7");
+  config::nvhttp.external_ip = "localhost";
+  EXPECT_EQ(browser::webrtc::public_address(), "127.0.0.1");
+  config::nvhttp.external_ip = "name.invalid";
+  EXPECT_EQ(browser::webrtc::public_address(), "");
+  // The setting wins over the page's host.
+  config::nvhttp.external_ip = "203.0.113.7";
+  EXPECT_EQ(browser::webrtc::public_address("198.51.100.2:443"), "203.0.113.7");
+
+  // Without the setting, the page's host counts when it is public; UPnP does not run in tests.
+  config::nvhttp.external_ip.clear();
+  EXPECT_EQ(browser::webrtc::public_address(), upnp::external_address());
+  EXPECT_EQ(browser::webrtc::public_address("198.51.100.2:443"), "198.51.100.2");
+  EXPECT_EQ(browser::webrtc::public_address("198.51.100.2"), "198.51.100.2");
+  EXPECT_EQ(browser::webrtc::public_address("[2001:4860::8888]:443"), "2001:4860::8888");
+  EXPECT_EQ(browser::webrtc::public_address("2001:4860::8888"), "2001:4860::8888");
+  EXPECT_EQ(browser::webrtc::public_address("localhost:47990"), upnp::external_address());
+  EXPECT_EQ(browser::webrtc::public_address("192.168.1.108:47990"), upnp::external_address());
+  EXPECT_EQ(browser::webrtc::public_address("name.invalid"), upnp::external_address());
 }
