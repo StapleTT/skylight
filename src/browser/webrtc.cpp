@@ -199,22 +199,50 @@ namespace browser::webrtc {
       }
 
       void send_control(const std::string &message) override {
-        std::shared_ptr<rtc::DataChannel> channel;
-        {
-          std::scoped_lock lock {mutex};
-          channel = control;
+        std::scoped_lock lock {mutex};
+        if (control && control->isOpen()) {
+          send_or_log(message);
+        } else {
+          // The session starts before ICE finishes; the cursor theme and mouse mode go out once.
+          pending.push_back(message);
         }
-        if (channel && channel->isOpen()) {
-          channel->send(message);
+      }
+
+      /**
+       * @brief Send the control messages queued before the control channel opened.
+       */
+      void flush_control() {
+        std::scoped_lock lock {mutex};
+        if (!control || !control->isOpen()) {
+          return;
         }
+        for (const auto &message : pending) {
+          send_or_log(message);
+        }
+        pending.clear();
       }
 
       void close() override {
         pc->close();
       }
 
-      std::mutex mutex;  ///< Guards `bound` and the data channels.
+      std::mutex mutex;  ///< Guards `bound`, the data channels and `pending`.
       std::weak_ptr<session_t> bound;  ///< Session the connection carries.
+      std::vector<std::string> pending;  ///< Control messages waiting for the control channel.
+
+    private:
+      /**
+       * @brief Send one control message, logging instead of throwing when the channel refuses it.
+       *
+       * @param message Serialized message.
+       */
+      void send_or_log(const std::string &message) {
+        try {
+          control->send(message);
+        } catch (const std::exception &e) {
+          BOOST_LOG(warning) << "WebRTC: control message of "sv << message.size() << " bytes not sent: "sv << e.what();
+        }
+      }
     };
 
     /**
@@ -362,6 +390,12 @@ namespace browser::webrtc {
             std::scoped_lock lock {peer->mutex};
             peer->control = channel;
           }
+          channel->onOpen([weak] {
+            if (auto peer = weak.lock()) {
+              peer->flush_control();
+            }
+          });
+          peer->flush_control();
           channel->onMessage([weak](rtc::binary) {
           },
                              [weak](const std::string &message) {

@@ -154,15 +154,26 @@ TEST(BrowserWebrtcTest, StreamsToABrowserPeer) {
     nullptr
   );
   std::atomic<bool> acked = false;
+  std::atomic<bool> early = false;
   client.control->onMessage(nullptr, [&](const std::string &message) {
-    if (nlohmann::json::parse(message).value("type", "") == "clipboard-ack") {
+    const auto type = nlohmann::json::parse(message).value("type", "");
+    if (type == "clipboard-ack") {
       acked = true;
+    } else if (type == "cursors") {
+      early = true;
     }
   });
+
+  // Messages sent before the control channel opens arrive once it does.
+  answer.peer->send_control(R"({"type":"cursors"})"s);
 
   client.pc->setRemoteDescription(rtc::Description {answer.sdp, rtc::Description::Type::Answer});
   ASSERT_TRUE(wait_until([&] {
     return client.video->isOpen() && client.control->isOpen() && client.input->isOpen();
+  }));
+
+  EXPECT_TRUE(wait_until([&] {
+    return early.load();
   }));
 
   // Control messages reach the session, and its answers reach the browser.
