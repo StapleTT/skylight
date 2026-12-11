@@ -158,6 +158,78 @@ namespace browser {
     std::optional<cursor_theme_t> load_cursor_theme(const std::string &theme, int size, const std::vector<std::filesystem::path> &dirs);
 
     /**
+     * @brief Places the host cursor theme and size may be set, each read as raw text.
+     */
+    struct cursor_sources_t {
+      std::optional<std::string> env_theme;  ///< `XCURSOR_THEME` in skylight's own environment.
+      std::optional<std::string> env_size;  ///< `XCURSOR_SIZE` in skylight's own environment.
+      std::optional<std::string> session_theme;  ///< `XCURSOR_THEME` the compositor gives the apps it starts.
+      std::optional<std::string> session_size;  ///< `XCURSOR_SIZE` the compositor gives the apps it starts.
+      std::optional<std::string> gsettings_theme;  ///< `org.gnome.desktop.interface cursor-theme`, as printed by gsettings.
+      std::optional<std::string> gsettings_size;  ///< `org.gnome.desktop.interface cursor-size`, as printed by gsettings.
+      std::optional<std::string> gtk_theme;  ///< `gtk-cursor-theme-name` in GTK's settings.ini.
+      std::optional<std::string> gtk_size;  ///< `gtk-cursor-theme-size` in GTK's settings.ini.
+    };
+
+    /**
+     * @brief Host cursor theme and size, and where they came from.
+     */
+    struct cursor_config_t {
+      std::string theme;  ///< XCursor theme name.
+      int size = 24;  ///< Cursor size in host pixels.
+      std::string source;  ///< Where the theme came from, for logs.
+    };
+
+    /**
+     * @brief Pick the cursor theme and size from the first source that sets each.
+     *
+     * Sources are checked in order: skylight's environment, the compositor session, gsettings, then GTK.
+     * Without any, the theme is `default` at 24 pixels.
+     *
+     * @param sources Values found.
+     * @return Theme and size.
+     */
+    cursor_config_t resolve_cursor_config(const cursor_sources_t &sources);
+
+    /**
+     * @brief Find a variable in a NUL-separated environment block, as in `/proc/<pid>/environ`.
+     *
+     * @param block Environment block.
+     * @param name Variable name.
+     * @return Value, or `std::nullopt` when it is not set.
+     */
+    std::optional<std::string> environ_value(std::string_view block, std::string_view name);
+
+    /**
+     * @brief Read a process's parent ID from its `/proc/<pid>/stat` line.
+     *
+     * @param stat Contents of the stat file.
+     * @return Parent process ID, or `std::nullopt` when the line cannot be read.
+     */
+    std::optional<int> parent_pid(std::string_view stat);
+
+    /**
+     * @brief Read the cursor variables a compositor gives the apps it starts.
+     *
+     * Hyprland sets `env` values for its children only, so its own environment lacks them. The first child
+     * with `XCURSOR_THEME` set provides the theme and size.
+     *
+     * @param compositor Compositor process ID.
+     * @param proc Mount point of procfs, normally `/proc`.
+     * @return Theme and size, each empty when not found.
+     */
+    std::pair<std::optional<std::string>, std::optional<std::string>> child_cursor_env(int compositor, const std::filesystem::path &proc);
+
+    /**
+     * @brief Read a value from an INI-style file, such as GTK's settings.ini.
+     *
+     * @param ini File contents.
+     * @param key Key to find, in any section.
+     * @return Trimmed value, or `std::nullopt` when the key is missing.
+     */
+    std::optional<std::string> ini_value(std::string_view ini, std::string_view key);
+
+    /**
      * @brief Cursor as seen in one capture: buffer size and hotspot.
      */
     struct cursor_frame_t {

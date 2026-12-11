@@ -3,6 +3,8 @@
  * @brief Definitions for the platform-independent pieces of the desktop integration.
  */
 // standard includes
+#include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <fstream>
 #include <set>
@@ -224,6 +226,123 @@ namespace browser::desktop {
       }
     }
     return dirs;
+  }
+
+  cursor_config_t resolve_cursor_config(const cursor_sources_t &sources) {
+    // gsettings prints strings quoted ('Adwaita') and numbers bare (24).
+    const auto clean = [](const std::optional<std::string> &raw) -> std::optional<std::string> {
+      if (!raw) {
+        return std::nullopt;
+      }
+      std::string value = *raw;
+      std::erase_if(value, [](char c) {
+        return c == '\n' || c == '\r' || c == '\'' || c == '"';
+      });
+      const auto start = value.find_first_not_of(" \t");
+      if (start == std::string::npos) {
+        return std::nullopt;
+      }
+      value = value.substr(start, value.find_last_not_of(" \t") - start + 1);
+      return value;
+    };
+    const std::array<std::pair<const char *, std::pair<const std::optional<std::string> *, const std::optional<std::string> *>>, 4> ordered {{
+      {"environment", {&sources.env_theme, &sources.env_size}},
+      {"compositor session", {&sources.session_theme, &sources.session_size}},
+      {"gsettings", {&sources.gsettings_theme, &sources.gsettings_size}},
+      {"GTK settings", {&sources.gtk_theme, &sources.gtk_size}},
+    }};
+
+    cursor_config_t config {"default", 0, "fallback"};
+    bool have_theme = false;
+    for (const auto &[source, values] : ordered) {
+      if (auto theme = clean(*values.first); !have_theme && theme) {
+        config.theme = *theme;
+        config.source = source;
+        have_theme = true;
+      }
+      if (auto size = clean(*values.second); config.size == 0 && size) {
+        const int value = std::atoi(size->c_str());
+        if (value > 0 && value <= 256) {
+          config.size = value;
+        }
+      }
+    }
+    if (config.size == 0) {
+      config.size = 24;
+    }
+    return config;
+  }
+
+  std::optional<std::string> environ_value(std::string_view block, std::string_view name) {
+    while (!block.empty()) {
+      const auto end = std::min(block.find('\0'), block.size());
+      const auto entry = block.substr(0, end);
+      if (entry.size() > name.size() && entry.starts_with(name) && entry[name.size()] == '=') {
+        return std::string {entry.substr(name.size() + 1)};
+      }
+      block.remove_prefix(std::min(end + 1, block.size()));
+    }
+    return std::nullopt;
+  }
+
+  std::optional<int> parent_pid(std::string_view stat) {
+    // The command name in field 2 may hold spaces and parentheses, so count from its last ')'.
+    const auto close = stat.rfind(')');
+    if (close == std::string_view::npos) {
+      return std::nullopt;
+    }
+    std::istringstream fields {std::string {stat.substr(close + 1)}};
+    std::string state;
+    int parent = 0;
+    if (!(fields >> state >> parent)) {
+      return std::nullopt;
+    }
+    return parent;
+  }
+
+  std::pair<std::optional<std::string>, std::optional<std::string>> child_cursor_env(int compositor, const std::filesystem::path &proc) {
+    std::error_code ec;
+    for (const auto &entry : std::filesystem::directory_iterator {proc, ec}) {
+      const auto name = entry.path().filename().string();
+      if (name.empty() || !std::ranges::all_of(name, [](char c) {
+            return c >= '0' && c <= '9';
+          })) {
+        continue;
+      }
+      const auto stat = read_file(entry.path() / "stat");
+      if (!stat || parent_pid(*stat) != compositor) {
+        continue;
+      }
+      const auto environ = read_file(entry.path() / "environ");
+      if (auto theme = environ ? environ_value(*environ, "XCURSOR_THEME") : std::nullopt) {
+        return {std::move(theme), environ_value(*environ, "XCURSOR_SIZE")};
+      }
+    }
+    return {};
+  }
+
+  std::optional<std::string> ini_value(std::string_view ini, std::string_view key) {
+    std::istringstream lines {std::string {ini}};
+    for (std::string line; std::getline(lines, line);) {
+      const auto equals = line.find('=');
+      if (equals == std::string::npos) {
+        continue;
+      }
+      auto name = line.substr(0, equals);
+      std::erase_if(name, [](char c) {
+        return c == ' ' || c == '\t';
+      });
+      if (name != key) {
+        continue;
+      }
+      auto value = line.substr(equals + 1);
+      const auto start = value.find_first_not_of(" \t");
+      if (start == std::string::npos) {
+        return std::string {};
+      }
+      return value.substr(start, value.find_last_not_of(" \t\r") - start + 1);
+    }
+    return std::nullopt;
   }
 
   std::optional<cursor_theme_t> load_cursor_theme(const std::string &theme, int size, const std::vector<std::filesystem::path> &dirs) {

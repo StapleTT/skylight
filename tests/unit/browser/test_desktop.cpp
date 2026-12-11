@@ -227,3 +227,87 @@ TEST(BrowserCursorMatcherTest, TellsStaticFromAnimatedShapes) {
   // Unknown shapes show as the default cursor.
   EXPECT_EQ(matcher.frame({32, 32, 0, 0}, now += 10ms), "default");
 }
+
+TEST(BrowserCursorConfigTest, PrefersEnvironmentThenSessionThenGsettingsThenGtk) {
+  cursor_sources_t sources;
+  auto config = resolve_cursor_config(sources);
+  EXPECT_EQ(config.theme, "default");
+  EXPECT_EQ(config.size, 24);
+  EXPECT_EQ(config.source, "fallback");
+
+  sources.gtk_theme = "GtkTheme";
+  sources.gtk_size = "40";
+  config = resolve_cursor_config(sources);
+  EXPECT_EQ(config.theme, "GtkTheme");
+  EXPECT_EQ(config.size, 40);
+  EXPECT_EQ(config.source, "GTK settings");
+
+  // gsettings prints quoted strings and a trailing newline.
+  sources.gsettings_theme = "'MacOS-Tahoe-Cursor'\n";
+  sources.gsettings_size = "32\n";
+  config = resolve_cursor_config(sources);
+  EXPECT_EQ(config.theme, "MacOS-Tahoe-Cursor");
+  EXPECT_EQ(config.size, 32);
+  EXPECT_EQ(config.source, "gsettings");
+
+  sources.session_theme = "Session";
+  config = resolve_cursor_config(sources);
+  EXPECT_EQ(config.theme, "Session");
+  EXPECT_EQ(config.size, 32);  // the session sets no size, so the next source's wins
+
+  sources.env_theme = "Override";
+  sources.env_size = "not a number";
+  config = resolve_cursor_config(sources);
+  EXPECT_EQ(config.theme, "Override");
+  EXPECT_EQ(config.source, "environment");
+  EXPECT_EQ(config.size, 32);
+
+  sources.env_theme = "  ";  // blank does not count
+  sources.env_size = "300";  // out of range does not count
+  config = resolve_cursor_config(sources);
+  EXPECT_EQ(config.theme, "Session");
+  EXPECT_EQ(config.size, 32);
+}
+
+TEST(BrowserCursorConfigTest, ReadsEnvironmentBlocks) {
+  const std::string block {"HOME=/home/me\0XCURSOR_THEME=Bibata\0XCURSOR_SIZE=\0", 49};
+  EXPECT_EQ(environ_value(block, "XCURSOR_THEME"), "Bibata");
+  EXPECT_EQ(environ_value(block, "XCURSOR_SIZE"), "");
+  EXPECT_FALSE(environ_value(block, "XCURSOR").has_value());
+  EXPECT_FALSE(environ_value("", "HOME").has_value());
+}
+
+TEST(BrowserCursorConfigTest, ReadsParentPidsFromStat) {
+  EXPECT_EQ(parent_pid("4237 (kitty) S 3397 4237 4237 0 -1"), 3397);
+  EXPECT_EQ(parent_pid("12 (a (weird) name) R 7 12"), 7);
+  EXPECT_FALSE(parent_pid("garbage").has_value());
+  EXPECT_FALSE(parent_pid("1 (x)").has_value());
+}
+
+TEST(BrowserCursorConfigTest, ReadsIniValues) {
+  const auto ini = "[Settings]\ngtk-theme-name=Adwaita\ngtk-cursor-theme-name = Bibata-Modern \r\ngtk-cursor-theme-size=\n";
+  EXPECT_EQ(ini_value(ini, "gtk-cursor-theme-name"), "Bibata-Modern");
+  EXPECT_EQ(ini_value(ini, "gtk-cursor-theme-size"), "");
+  EXPECT_FALSE(ini_value(ini, "gtk-icon-theme-name").has_value());
+}
+
+TEST_F(CursorThemeTest, FindsTheThemeTheCompositorGivesItsChildren) {
+  const auto proc = root / "proc";
+  write_file(proc / "100" / "stat", "100 (Hyprland) S 1 100");
+  write_file(proc / "100" / "environ", std::string {"HOME=/h\0", 8});
+  write_file(proc / "200" / "stat", "200 (1password) S 100 200");
+  write_file(proc / "200" / "environ", std::string {"HOME=/h\0", 8});
+  write_file(proc / "300" / "stat", "300 (kitty) S 100 300");
+  write_file(proc / "300" / "environ", std::string {"XCURSOR_THEME=Bibata\0XCURSOR_SIZE=32\0", 37});
+  write_file(proc / "400" / "stat", "400 (other) S 1 400");
+  write_file(proc / "400" / "environ", std::string {"XCURSOR_THEME=Wrong\0", 20});
+  write_file(proc / "self" / "stat", "1 (init) S 0 1");
+
+  const auto [theme, size] = child_cursor_env(100, proc);
+  EXPECT_EQ(theme, "Bibata");
+  EXPECT_EQ(size, "32");
+
+  const auto [none_theme, none_size] = child_cursor_env(999, proc);
+  EXPECT_FALSE(none_theme.has_value());
+  EXPECT_FALSE(child_cursor_env(100, root / "missing").first.has_value());
+}

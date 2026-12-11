@@ -8,9 +8,12 @@
 #include <csignal>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <mutex>
 #include <regex>
 #include <thread>
+#include <tuple>
 
 // platform includes
 #include <fcntl.h>
@@ -291,6 +294,72 @@ namespace browser {
           pending.clear();
         }
       }
+    }
+
+    /**
+     * @brief Run a helper and return what it prints.
+     *
+     * @param argv Program and arguments.
+     * @return Standard output, or `std::nullopt` when it cannot run or fails.
+     */
+    std::optional<std::string> run_output(const std::vector<std::string> &argv) {
+      int error = 0;
+      auto child = spawn(argv, false, true, error);
+      if (child.pid < 0) {
+        return std::nullopt;
+      }
+      std::string out;
+      std::array<char, 4096> buffer;
+      for (ssize_t n; (n = read(child.out.get(), buffer.data(), buffer.size())) > 0;) {
+        out.append(buffer.data(), n);
+      }
+      int status = 0;
+      waitpid(child.pid, &status, 0);
+      if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+        return std::nullopt;
+      }
+      return out;
+    }
+
+    /**
+     * @brief Gather every place the host cursor theme may be set.
+     *
+     * @return Raw values found.
+     */
+    desktop::cursor_sources_t cursor_sources() {
+      desktop::cursor_sources_t sources;
+      const auto env = [](const char *name) -> std::optional<std::string> {
+        const char *value = std::getenv(name);
+        return value && *value ? std::optional<std::string> {value} : std::nullopt;
+      };
+      sources.env_theme = env("XCURSOR_THEME");
+      sources.env_size = env("XCURSOR_SIZE");
+
+      // Hyprland writes its process ID on the first line of its instance lock file.
+      if (const auto lock = hyprland_socket("hyprland.lock"); !lock.empty()) {
+        std::ifstream file {lock};
+        std::string line;
+        if (std::getline(file, line)) {
+          if (const int pid = std::atoi(line.c_str()); pid > 0) {
+            std::tie(sources.session_theme, sources.session_size) = desktop::child_cursor_env(pid, "/proc");
+          }
+        }
+      }
+
+      sources.gsettings_theme = run_output({"gsettings", "get", "org.gnome.desktop.interface", "cursor-theme"});
+      sources.gsettings_size = run_output({"gsettings", "get", "org.gnome.desktop.interface", "cursor-size"});
+
+      const auto config_home = env("XDG_CONFIG_HOME");
+      const auto home = env("HOME");
+      const std::filesystem::path config = config_home ? std::filesystem::path {*config_home} : home ? std::filesystem::path {*home} / ".config" :
+                                                                                                       std::filesystem::path {};
+      if (!config.empty()) {
+        std::ifstream file {config / "gtk-3.0" / "settings.ini"};
+        const std::string ini {std::istreambuf_iterator<char> {file}, {}};
+        sources.gtk_theme = desktop::ini_value(ini, "gtk-cursor-theme-name");
+        sources.gtk_size = desktop::ini_value(ini, "gtk-cursor-theme-size");
+      }
+      return sources;
     }
 
 #ifdef SKYLIGHT_BUILD_WAYLAND
@@ -729,15 +798,13 @@ namespace browser {
        * @brief Send the cursor theme's images, then follow the host cursor's state.
        */
       void watch_cursor() {
-        const char *theme_env = std::getenv("XCURSOR_THEME");
-        const char *size_env = std::getenv("XCURSOR_SIZE");
-        const std::string theme_name = theme_env && *theme_env ? theme_env : "default";
-        const int size = size_env ? std::clamp(std::atoi(size_env), 0, 256) : 0;
-        auto theme = desktop::load_cursor_theme(theme_name, size > 0 ? size : 24, desktop::icon_dirs());
+        const auto cursor = desktop::resolve_cursor_config(cursor_sources());
+        auto theme = desktop::load_cursor_theme(cursor.theme, cursor.size, desktop::icon_dirs());
         if (!theme) {
-          BOOST_LOG(info) << "Browser desktop: cursor theme ["sv << theme_name << "] has no default cursor; the browser keeps its own"sv;
+          BOOST_LOG(info) << "Browser desktop: cursor theme ["sv << cursor.theme << "] from "sv << cursor.source << " has no default cursor; the browser keeps its own"sv;
           return;
         }
+        BOOST_LOG(info) << "Browser desktop: cursor theme ["sv << cursor.theme << "] at "sv << cursor.size << " px, from "sv << cursor.source;
         events.cursors(theme->message);
 
         desktop::cursor_matcher_t matcher {std::move(theme->shapes)};
