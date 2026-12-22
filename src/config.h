@@ -149,6 +149,7 @@ namespace config {
     std::string encoder;  ///< Encoder backend name selected by configuration.
     std::string adapter_name;  ///< Display adapter name selected in configuration.
     std::string output_name;  ///< Display output name selected in configuration.
+    bool virtual_display;  ///< Stream a virtual display at the client's resolution (Hyprland).
 
     /**
      * @brief Display-device integration settings.

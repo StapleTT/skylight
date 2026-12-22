@@ -51,6 +51,7 @@ namespace browser::websocket {
        * @param handshake Request fields for the handshake.
        */
       void run(const handshake_t &handshake) {
+        client_uuid = handshake.client_uuid;
         http::request<http::empty_body> request {http::verb::get, handshake.target, 11};
         request.set(http::field::host, handshake.host);
         request.set(http::field::upgrade, handshake.upgrade);
@@ -242,6 +243,7 @@ namespace browser::websocket {
             return;
           }
           request->sdp.clear();
+          request->client_uuid = self->client_uuid;
           auto result = start(*request, self);
           if (const auto *failure = std::get_if<start_error_t>(&result)) {
             self->fail(failure->status, failure->message);
@@ -288,6 +290,7 @@ namespace browser::websocket {
       }
 
       std::unique_ptr<socket_t> socket;  ///< Upgraded TLS socket.
+      std::string client_uuid;  ///< Paired client that connects, empty for one signed in to the web UI.
       beast::websocket::stream<socket_t &> ws;  ///< WebSocket over the socket.
       beast::flat_buffer buffer;  ///< Read buffer.
       std::deque<outgoing_t> queue;  ///< Messages waiting to be written.

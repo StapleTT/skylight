@@ -3,6 +3,7 @@
  * @brief Definitions for browser stream sessions.
  */
 // standard includes
+#include <atomic>
 #include <mutex>
 #include <thread>
 #include <utility>
@@ -20,6 +21,11 @@
 #include "src/input.h"
 #include "src/logging.h"
 #include "src/video.h"
+#include "src/virtual_display.h"
+
+#ifdef SKYLIGHT_BUILD_WAYLAND
+  #include "src/platform/linux/finger_scroll.h"
+#endif
 
 using namespace std::literals;
 
@@ -75,6 +81,7 @@ namespace browser {
     std::string owner;  ///< Tab that may reconnect to the stream.
     std::optional<std::chrono::steady_clock::time_point> resume_until;  ///< End of the reconnect window.
     int last_id = 0;  ///< Last session number handed out.
+    std::atomic<int> closing {0};  ///< Connections about to be closed by a worker thread.
     bool media_enabled = true;  ///< Start capture, input and desktop integration for sessions.
 
     /**
@@ -134,6 +141,7 @@ namespace browser {
       // The next session hides the host cursor again; otherwise the host gets it back.
       if (reason != reason_e::kicked) {
         display_cursor = true;
+        virtual_display::show_cursor(true);
       }
       BOOST_LOG(info) << "Browser stream "sv << session->id << " ended"sv;
 
@@ -144,9 +152,12 @@ namespace browser {
         session->transport->close();
         return;
       }
+      ++closing;
       run_detached([transport = session->transport] {
         std::this_thread::sleep_for(200ms);
         transport->close();
+        --closing;
+        closing.notify_all();
       });
     }
 
@@ -176,6 +187,16 @@ namespace browser {
     }
 
     /**
+     * @brief Give the virtual display back unless a stream runs or may still reconnect.
+     */
+    void release_display() {
+      std::scoped_lock lock {manager_mutex};
+      if (!current && (!resume_until || std::chrono::steady_clock::now() >= *resume_until)) {
+        virtual_display::release(virtual_display::holder_e::browser);
+      }
+    }
+
+    /**
      * @brief End a session for a reason, from any thread except its own.
      *
      * @param session Session to end.
@@ -189,6 +210,14 @@ namespace browser {
         }
       }
       shutdown_session(session, reason);
+      if (reason != reason_e::closed) {
+        release_display();
+      } else if (!virtual_display::active_output().empty()) {
+        run_detached([] {
+          std::this_thread::sleep_for(RESUME_WINDOW + 1s);
+          release_display();
+        });
+      }
     }
 
     /**
@@ -198,6 +227,9 @@ namespace browser {
      */
     void start_media(const std::shared_ptr<session_t> &session) {
       auto &request = session->request;
+      // Before capture starts, so it opens the right output.
+      virtual_display::acquire(virtual_display::holder_e::browser, {request.width, request.height, request.fps, request.scale});
+      virtual_display::show_cursor(false);
       session->input = ::input::alloc(session->mail, "browser");
 
       video::config_t video_config {};
@@ -293,6 +325,7 @@ namespace browser {
       request.height = json.value("height", 0);
       request.fps = json.value("fps", 0);
       request.bitrate_kbps = json.value("bitrate_kbps", 0);
+      request.scale = json.value("scale", 1.0);
     } catch (const nlohmann::json::exception &) {
       error = "request has a field of the wrong type";
       return std::nullopt;
@@ -310,6 +343,9 @@ namespace browser {
     }
     if (request.bitrate_kbps <= 0 || request.bitrate_kbps > 500000) {
       request.bitrate_kbps = request.height <= 800 ? 12000 : 25000;
+    }
+    if (!(request.scale >= 0.5 && request.scale <= 4)) {
+      request.scale = 1;
     }
     return request;
   }
@@ -373,6 +409,8 @@ namespace browser {
     session->request = request;
     session->transport = std::move(transport);
     session->live = true;
+    // The client draws its own cursor until the pointer is locked.
+    display_cursor = false;
     if (media_enabled) {
       start_media(session);
     }
@@ -380,8 +418,6 @@ namespace browser {
     current = session;
     owner = request.client_id;
     resume_until.reset();
-    // The browser draws its own cursor until the pointer is locked.
-    display_cursor = false;
 
     BOOST_LOG(info) << "Browser stream "sv << session->id << " started: "sv << request.width << 'x' << request.height << '@' << request.fps << ", "sv << request.bitrate_kbps << " kbps"sv;
     return session;
@@ -396,6 +432,19 @@ namespace browser {
     const auto type = json.value("type", ""s);
     if (type == "keyframe") {
       request_keyframe(session);
+      return;
+    }
+    if (type == "clock") {
+      // The client pairs this with its own send and receive times to measure how old a frame is.
+      const auto now = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - session.epoch);
+      session.send({{"type", "clock"}, {"id", json.value("id", 0)}, {"us", now.count()}});
+      return;
+    }
+    if (type == "disconnect") {
+      // Unlike a connection that drops, this gives the monitors back at once.
+      run_detached([session = session.shared_from_this()] {
+        end_session(session, reason_e::ended);
+      });
       return;
     }
     if (type != "clipboard" || !json.contains("text") || !json["text"].is_string()) {
@@ -445,10 +494,16 @@ namespace browser {
     }
     if (translated->host_cursor) {
       display_cursor = *translated->host_cursor;
+      virtual_display::show_cursor(*translated->host_cursor);
     }
     if (!session.input) {
       return;
     }
+#ifdef SKYLIGHT_BUILD_WAYLAND
+    if (const auto &pixels = translated->finger_scroll; pixels && config::input.mouse && wl::finger_scroll(pixels->first, pixels->second)) {
+      return;
+    }
+#endif
     for (auto &packet : translated->packets) {
       ::input::passthrough(session.input, std::move(packet));
     }
@@ -484,6 +539,23 @@ namespace browser {
     }
     if (session) {
       end_session(session, reason_e::shutdown);
+    }
+    // Connections use the web server, which goes away right after.
+    for (int left = closing; left != 0; left = closing) {
+      closing.wait(left);
+    }
+    // Nobody can reconnect any more, so do not wait for the window.
+    virtual_display::release(virtual_display::holder_e::browser);
+  }
+
+  void end_revoked(const std::function<bool(const std::string &)> &allowed) {
+    std::shared_ptr<session_t> session;
+    {
+      std::scoped_lock lock {manager_mutex};
+      session = current;
+    }
+    if (session && !session->request.client_uuid.empty() && !allowed(session->request.client_uuid)) {
+      end_session(session, reason_e::ended);
     }
   }
 

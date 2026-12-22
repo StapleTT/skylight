@@ -33,6 +33,7 @@ extern "C" {
 #include "stream.h"
 #include "sync.h"
 #include "video.h"
+#include "virtual_display.h"
 
 namespace asio = boost::asio;
 
@@ -577,6 +578,9 @@ namespace rtsp_stream {
           auto discarded = launch_event.pop(0s);
           if (discarded) {
             BOOST_LOG(debug) << "Event timeout: "sv << discarded->unique_id;
+            if (session_count() == 0) {
+              virtual_display::release(virtual_display::holder_e::gamestream);
+            }
           }
         }
       });

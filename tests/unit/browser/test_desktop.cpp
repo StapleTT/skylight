@@ -7,11 +7,24 @@
 #include "../../tests_common.h"
 
 // standard includes
+#include <algorithm>
+#include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
+#include <iterator>
+#include <set>
 #include <string>
+#include <thread>
 #include <vector>
+
+#ifdef __linux__
+  // platform includes
+  #include <fcntl.h>
+  #include <unistd.h>
+#endif
 
 // lib includes
 #include <Simple-Web-Server/crypto.hpp>
@@ -204,6 +217,41 @@ TEST_F(CursorThemeTest, RejectsThemesWithoutDefault) {
   EXPECT_FALSE(load_cursor_theme("absent", 24, {root}).has_value());
 }
 
+TEST_F(CursorThemeTest, HiddenThemeTellsEveryStateApart) {
+  ASSERT_TRUE(write_hidden_theme(root));
+  cursor_matcher_t matcher {{}};
+  std::set<std::string> names;
+  for (const auto &[state, aliases] : cursor_states()) {
+    for (const auto &name : aliases) {
+      EXPECT_TRUE(names.insert(name).second) << name << " belongs to two states";
+      std::ifstream file {root / HIDDEN_THEME / "cursors" / name, std::ios::binary};
+      const auto images = parse_xcursor(std::string {std::istreambuf_iterator<char> {file}, {}});
+      ASSERT_EQ(images.size(), 1U) << name;
+      const auto &image = images[0];
+      EXPECT_TRUE(std::ranges::all_of(image.rgba, [](auto byte) {
+        return byte == 0;
+      }));
+      EXPECT_EQ(matcher.frame({image.width, image.height, image.hot_x, image.hot_y}, {}), state);
+    }
+  }
+  // Sizes beside the theme's are ordinary cursors.
+  EXPECT_EQ(matcher.frame({HIDDEN_WIDTH + 1, HIDDEN_HEIGHT + 1, 0, 0}, {}), "default");
+  EXPECT_EQ(matcher.frame({HIDDEN_WIDTH - 1, HIDDEN_HEIGHT, 0, 0}, {}), "default");
+  EXPECT_EQ(matcher.frame({HIDDEN_WIDTH + 500, HIDDEN_HEIGHT, 0, 0}, {}), "default");
+
+  write_file(root / "blocked", "a file where the directory should go");
+  EXPECT_FALSE(write_hidden_theme(root / "blocked"));
+}
+
+TEST_F(CursorThemeTest, SendsImagesOfTheCommonStatesOnly) {
+  ASSERT_TRUE(write_hidden_theme(root));
+  const auto theme = load_cursor_theme(HIDDEN_THEME, 24, {root});
+  ASSERT_TRUE(theme.has_value());
+  EXPECT_EQ(theme->message["cursors"].size(), 5U);
+  EXPECT_TRUE(theme->message["cursors"].contains("text"));
+  EXPECT_EQ(theme->shapes.size(), cursor_states().size());
+}
+
 TEST(BrowserCursorMatcherTest, TellsStaticFromAnimatedShapes) {
   shapes_t shapes;
   shapes[{24, 4, 3}] = {{"default", false}};
@@ -311,3 +359,44 @@ TEST_F(CursorThemeTest, FindsTheThemeTheCompositorGivesItsChildren) {
   EXPECT_FALSE(none_theme.has_value());
   EXPECT_FALSE(child_cursor_env(100, root / "missing").first.has_value());
 }
+
+#if defined(__linux__) && defined(__GLIBC__)
+// A helper that inherits the listening sockets keeps the ports taken after a crash.
+TEST(BrowserDesktopTest, HelpersDoNotInheritDescriptors) {
+  const auto dir = std::filesystem::temp_directory_path() / std::format("skylight-helper-{}", getpid());
+  std::filesystem::create_directories(dir);
+  const auto listing = dir / "fds";
+  {
+    std::ofstream script {dir / "wl-paste"};
+    script << "#!/bin/sh\nls /proc/$$/fd > " << (dir / "partial") << "\nmv " << (dir / "partial") << ' ' << listing << "\nexec sleep 5\n";
+  }
+  std::filesystem::permissions(dir / "wl-paste", std::filesystem::perms::owner_all);
+  const std::string path = std::getenv("PATH");
+  setenv("PATH", std::format("{}:{}", dir.string(), path).c_str(), 1);
+  const int inherited = fcntl(STDERR_FILENO, F_DUPFD, 200);
+  ASSERT_GE(inherited, 200);
+
+  auto desktop = browser::start_desktop({
+    .mode = [](bool) {
+    },
+    .clipboard = [](const std::string &) {
+    },
+    .cursors = [](const nlohmann::json &) {
+    },
+    .cursor = [](const std::string &, int, int) {
+    },
+  });
+  for (int i = 0; i < 200 && !std::filesystem::exists(listing); ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds {10});
+  }
+  desktop.reset();
+  close(inherited);
+  setenv("PATH", path.c_str(), 1);
+
+  std::ifstream file {listing};
+  const std::vector<std::string> fds {std::istream_iterator<std::string> {file}, {}};
+  EXPECT_FALSE(fds.empty());
+  EXPECT_EQ(std::ranges::count(fds, std::to_string(inherited)), 0);
+  std::filesystem::remove_all(dir);
+}
+#endif

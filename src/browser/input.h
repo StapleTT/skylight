@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace browser::input {
@@ -24,6 +25,7 @@ namespace browser::input {
     scroll = 5,  ///< vertical, horizontal: i16 (120 is one notch; positive is up and right).
     gamepad = 6,  ///< slot u8, mask u16, buttons u32, lt u8, rt u8, lx, ly, rx, ry: i16.
     gamepad_arrival = 7,  ///< slot u8, mask u16.
+    finger_scroll = 10,  ///< vertical, horizontal: i16, in tenths of a logical pixel (positive is up and right), as a touchpad scrolls.
     host_cursor = 9,  ///< visible u8: draw the host cursor into the video (the pointer is locked).
   };
 
@@ -32,6 +34,7 @@ namespace browser::input {
    */
   struct translated_t {
     std::vector<std::vector<std::uint8_t>> packets;  ///< GameStream input packets for `::input::passthrough()`.
+    std::optional<std::pair<double, double>> finger_scroll;  ///< Pixels up and right, for `message_e::finger_scroll`. `packets` has the same as wheel turns.
     std::optional<bool> host_cursor;  ///< Requested host cursor visibility, for `message_e::host_cursor`.
   };
 

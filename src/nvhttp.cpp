@@ -185,6 +185,7 @@ namespace nvhttp {
     std::string uuid;  ///< Persistent Moonlight client UUID associated with the certificate.
     std::string cert;  ///< Certificate PEM string or path.
     bool enabled = true;  ///< Whether this persisted client entry may connect.
+    std::string token {};  ///< Hash of the token a native client streams with; such a client has no certificate.
   };
 
   /**
@@ -291,6 +292,9 @@ namespace nvhttp {
       named_cert_node.put("cert"s, named_cert.cert);
       named_cert_node.put("uuid"s, named_cert.uuid);
       named_cert_node.put("enabled"s, named_cert.enabled);
+      if (!named_cert.token.empty()) {
+        named_cert_node.put("token"s, named_cert.token);
+      }
       named_cert_nodes.push_back(std::make_pair(""s, named_cert_node));
     }
     root.add_child("root.named_devices"s, named_cert_nodes);
@@ -322,7 +326,7 @@ namespace nvhttp {
   void rebuild_client_cert_chain() {
     cert_chain.clear();
     for (const auto &named_cert : client_root.named_devices) {
-      if (!named_cert.enabled) {
+      if (!named_cert.enabled || !named_cert.token.empty()) {
         continue;
       }
 
@@ -427,6 +431,7 @@ namespace nvhttp {
         named_cert.cert = el.get_child("cert").get_value<std::string>();
         named_cert.uuid = el.get_child("uuid").get_value<std::string>();
         named_cert.enabled = el.get<bool>("enabled", true);
+        named_cert.token = el.get<std::string>("token", "");
         client.named_devices.emplace_back(named_cert);
       }
     }
@@ -1829,6 +1834,29 @@ namespace nvhttp {
     save_state();
   }
 
+  std::string add_token_client(const std::string &name, std::string token_hash) {
+    named_cert_t client;
+    client.name = name;
+    client.uuid = uuid_util::uuid_t::generate().string();
+    client.token = std::move(token_hash);
+    auto uuid = client.uuid;
+
+    std::lock_guard lock {client_auth_mutex()};
+    client_root.named_devices.emplace_back(std::move(client));
+    if (!config::skylight.flags[config::flag::FRESH_STATE]) {
+      save_state();
+    }
+    return uuid;
+  }
+
+  std::string authorize_token(const std::string_view token_hash) {
+    std::lock_guard lock {client_auth_mutex()};
+    const auto client = std::ranges::find_if(client_root.named_devices, [token_hash](const named_cert_t &device) {
+      return device.enabled && !device.token.empty() && device.token == token_hash;
+    });
+    return client == client_root.named_devices.end() ? std::string {} : client->uuid;
+  }
+
   bool unpair_client(const std::string_view uuid) {
     std::lock_guard lock {client_auth_mutex()};
     bool removed = false;
@@ -1878,7 +1906,7 @@ namespace nvhttp {
   std::pair<bool, std::string> get_client_status(const std::string_view cert_pem) {
     const client_t &client = client_root;
     for (const auto &named_cert : client.named_devices) {
-      if (named_cert.cert == cert_pem) {
+      if (named_cert.token.empty() && named_cert.cert == cert_pem) {
         return {named_cert.enabled, named_cert.name};
       }
     }

@@ -1,6 +1,6 @@
 // The host's cursor, as seen by the page. skylight sends the host theme's images
 // once ("cursors": RGBA pixels per state), then the state under the host pointer
-// ("cursor": default, pointer, text, wait, progress). Each state becomes a CSS
+// ("cursor": a CSS cursor keyword). Each state becomes a CSS
 // cursor over the video, at the host's cursor size in CSS pixels and sharp on
 // HiDPI screens. States without an image use the browser's cursor of that name.
 
@@ -31,7 +31,7 @@ export class HostCursor {
     const v = this.video;
     v.style.cursor = "";
     // Browsers ignore a value they can't parse, so the last one that works wins.
-    for (const css of this.css.get(state) ?? this.css.get("default") ?? [state]) v.style.cursor = css;
+    for (const css of this.css.get(state) ?? [state]) v.style.cursor = css;
   }
 }
 

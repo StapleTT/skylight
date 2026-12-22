@@ -247,6 +247,7 @@ if(WAYLAND_FOUND)
     GEN_WAYLAND("${WAYLAND_PROTOCOLS_DIR}" "staging/ext-image-copy-capture" ext-image-copy-capture-v1)
     CPMAddPackage(NAME wlr_protocols DOWNLOAD_ONLY YES)
     GEN_WAYLAND("${wlr_protocols_SOURCE_DIR}" "unstable" wlr-screencopy-unstable-v1)
+    GEN_WAYLAND("${wlr_protocols_SOURCE_DIR}" "unstable" wlr-virtual-pointer-unstable-v1)
 
     include_directories(
             SYSTEM
@@ -256,6 +257,8 @@ if(WAYLAND_FOUND)
     list(APPEND PLATFORM_LIBRARIES ${WAYLAND_LIBRARIES} gbm)
     list(APPEND PLATFORM_TARGET_FILES
             "${CMAKE_SOURCE_DIR}/src/platform/linux/wlgrab.cpp"
+            "${CMAKE_SOURCE_DIR}/src/platform/linux/finger_scroll.h"
+            "${CMAKE_SOURCE_DIR}/src/platform/linux/finger_scroll.cpp"
             "${CMAKE_SOURCE_DIR}/src/platform/linux/wayland.h"
             "${CMAKE_SOURCE_DIR}/src/platform/linux/wayland.cpp")
 endif()

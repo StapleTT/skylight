@@ -116,6 +116,21 @@ namespace browser {
      */
     const std::vector<std::pair<std::string, std::vector<std::string>>> &cursor_states();
 
+    constexpr auto HIDDEN_THEME = "skylight-hidden";  ///< Name of the theme from `write_hidden_theme()`.
+    constexpr int HIDDEN_WIDTH = 33;  ///< Image width of the hidden theme's first state; each further state is a pixel wider.
+    constexpr int HIDDEN_HEIGHT = 7;  ///< Image height in the hidden theme, which no real cursor of these widths has.
+
+    /**
+     * @brief Write a cursor theme of transparent images, one width per state.
+     *
+     * With it the compositor paints no cursor but still reports each change, and unlike in the host's own theme no
+     * two states look the same to `cursor_matcher_t`. Hotspots would not do: the compositor divides them by its scale.
+     *
+     * @param icons Icon directory to write the theme to.
+     * @return False when a file could not be written.
+     */
+    bool write_hidden_theme(const std::filesystem::path &icons);
+
     /**
      * @brief Directories XCursor themes live in, in lookup order, from the XDG environment.
      *
@@ -147,8 +162,8 @@ namespace browser {
     /**
      * @brief Load the host's XCursor theme, following `Inherits=`.
      *
-     * Each state's image is the largest one at most 64 pixels wide, sent as base64 RGBA. States the theme
-     * lacks are left out; the browser then shows its own cursor of that name.
+     * The message has the images of the five most common states, each the largest one at most 64 pixels wide,
+     * as base64 RGBA. Other states and those the theme lacks are left out; the browser then shows its own cursor of that name.
      *
      * @param theme Theme name.
      * @param size Cursor size in host pixels.
@@ -190,6 +205,15 @@ namespace browser {
      * @return Theme and size.
      */
     cursor_config_t resolve_cursor_config(const cursor_sources_t &sources);
+
+#ifdef __linux__
+    /**
+     * @brief Find the host's cursor theme and size.
+     *
+     * @return Theme and size.
+     */
+    cursor_config_t host_cursor();
+#endif
 
     /**
      * @brief Find a variable in a NUL-separated environment block, as in `/proc/<pid>/environ`.
@@ -253,6 +277,7 @@ namespace browser {
      * Hyprland does not draw the cursors apps pick by name into captured buffers, so shapes are matched
      * by size and hotspot instead. Animated cursors (wait, progress) keep producing identical frames,
      * one per animation tick, which tells them apart from static cursors that share their hotspot.
+     * The theme from `write_hidden_theme()` is recognised by its image sizes alone.
      */
     class cursor_matcher_t {
     public:

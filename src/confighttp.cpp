@@ -44,6 +44,7 @@
 #endif
 
 // local includes
+#include "browser/pairing.h"
 #include "browser/session.h"
 #include "browser/webrtc.h"
 #include "browser/websocket.h"
@@ -642,10 +643,18 @@ namespace confighttp {
     response->write(SimpleWeb::StatusCode::redirection_temporary_redirect, headers);
   }
 
-  auth_result_e check_auth(const req_https_t &request) {
-    auto address = net::addr_to_normalized_string(request->remote_endpoint().address());
+  /**
+   * @brief Report whether the web UI is open to the network a request comes from.
+   *
+   * @param request The HTTP request object.
+   * @return True when requests from there are allowed.
+   */
+  bool network_allowed(const req_https_t &request) {
+    return net::from_address(net::addr_to_normalized_string(request->remote_endpoint().address())) <= http::origin_web_ui_allowed;
+  }
 
-    if (const auto ip_type = net::from_address(address); ip_type > http::origin_web_ui_allowed) {
+  auth_result_e check_auth(const req_https_t &request) {
+    if (!network_allowed(request)) {
       return auth_result_e::forbidden;
     }
 
@@ -1442,6 +1451,18 @@ namespace confighttp {
   }
 
   /**
+   * @brief End the browser stream of a client that was just disabled or unpaired.
+   */
+  void end_revoked_stream() {
+    const auto clients = nvhttp::get_all_clients();
+    browser::end_revoked([&clients](const std::string &uuid) {
+      return std::ranges::any_of(clients, [&uuid](const nlohmann::json &client) {
+        return client["uuid"] == uuid && client["enabled"] == true;
+      });
+    });
+  }
+
+  /**
    * @brief Enable or disable a client.
    * @param response The HTTP response object.
    * @param request The HTTP request object.
@@ -1477,6 +1498,7 @@ namespace confighttp {
       std::string uuid = input_tree.value("uuid", "");
       bool enabled = input_tree.value("enabled", true);
       output_tree["status"] = nvhttp::set_client_enabled(uuid, enabled);
+      end_revoked_stream();
 
       if (!enabled && output_tree["status"]) {
         auto cert = nvhttp::get_cert_by_uuid(uuid);
@@ -1533,6 +1555,7 @@ namespace confighttp {
       const nlohmann::json input_tree = nlohmann::json::parse(ss);
       const std::string uuid = input_tree.value("uuid", "");
       const bool removed = nvhttp::unpair_client(uuid);
+      end_revoked_stream();
       output_tree["status"] = removed;
 
       if (removed && nvhttp::get_all_clients().empty()) {
@@ -1566,6 +1589,7 @@ namespace confighttp {
     print_req(request);
 
     nvhttp::erase_all_clients();
+    end_revoked_stream();
     proc::proc.terminate();
 
     nlohmann::json output_tree;
@@ -1926,6 +1950,15 @@ namespace confighttp {
         {"address", pairing.address},
       });
     }
+    // Moonlight clients all report the same name, but these report one worth keeping.
+    for (const auto &pairing : browser::pairing::waiting()) {
+      output_tree["pairings"].push_back({
+        {"id", pairing.id},
+        {"name", pairing.name},
+        {"address", pairing.address},
+        {"suggested_name", pairing.name},
+      });
+    }
     send_response(response, output_tree);
   }
 
@@ -1966,7 +1999,7 @@ namespace confighttp {
       }
 
       nlohmann::json output_tree;
-      output_tree["status"] = nvhttp::cancel_pairing(pairing_id);
+      output_tree["status"] = browser::pairing::cancel(pairing_id) || nvhttp::cancel_pairing(pairing_id);
       send_response(response, output_tree);
     } catch (nlohmann::json::exception &e) {
       BOOST_LOG(warning) << "CancelPairing: "sv << e.what();
@@ -1980,6 +2013,7 @@ namespace confighttp {
    * The request remains open for up to the configured `ping_timeout` while
    * Moonlight completes the cryptographic handshake. A wrong PIN, protocol
    * failure, cancellation, or timeout returns `{"status":false}`.
+   * Native skylight clients show eight digits instead of four.
    * The body for the post request should be JSON serialized in the following format:
    * @code{.json}
    * {
@@ -2018,7 +2052,8 @@ namespace confighttp {
         bad_request(response, "pairing_id must contain exactly 32 hexadecimal characters");
         return;
       }
-      if (!nvhttp::is_valid_pairing_pin(pin)) {
+      const bool native = std::ranges::contains(browser::pairing::waiting(), pairing_id, &nvhttp::pending_pairing_t::id);
+      if (!native && !nvhttp::is_valid_pairing_pin(pin)) {
         bad_request(response, "PIN must contain exactly 4 numeric digits");
         return;
       }
@@ -2027,7 +2062,12 @@ namespace confighttp {
         return;
       }
 
-      output_tree["status"] = nvhttp::pin(pairing_id, pin, name);
+      if (native) {
+        const auto certificate = file_handler::read_file(config::nvhttp.cert.c_str());
+        output_tree["status"] = browser::pairing::approve(pairing_id, pin, name, browser::pairing::fingerprint(certificate));
+      } else {
+        output_tree["status"] = nvhttp::pin(pairing_id, pin, name);
+      }
       send_response(response, output_tree);
     } catch (std::exception &e) {
       BOOST_LOG(warning) << "SavePin: "sv << e.what();
@@ -2643,9 +2683,86 @@ namespace confighttp {
   }
 
   /**
+   * @brief Pair a native client, which shows a code for the user to enter in the web UI.
+   *
+   * This needs no sign-in: nothing happens until a signed-in user enters the code under PIN Pairing.
+   * A client starts with its name and the SHA-256 hash of a random value, and gets a `pairing_id` and the host's `nonce`:
+   * @code{.json}
+   * {
+   *   "name": "MacBook",
+   *   "commitment": "<64 uppercase hexadecimal digits>"
+   * }
+   * @endcode
+   * It then sends its random value about once a second until `state` is no longer `waiting`. When it is `paired`, the
+   * answer has the `proof` half of the code and the `token` for `Authorization: Bearer` on `/api/browser/stream`:
+   * @code{.json}
+   * {
+   *   "pairing_id": "<pairing_id>",
+   *   "nonce": "<64 uppercase hexadecimal digits>"
+   * }
+   * @endcode
+   *
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   *
+   * @api_examples{/api/browser/pair|:| POST|:| {"pairing_id":"0123456789abcdef0123456789abcdef","nonce":"00..."}}
+   */
+  void pairBrowserClient(const resp_https_t &response, const req_https_t &request) {
+    if (!network_allowed(request)) {
+      response->write(SimpleWeb::StatusCode::client_error_forbidden);
+      return;
+    }
+    // Web pages cannot send this content type to another origin.
+    if (!check_content_type(response, request, "application/json") || !validate_csrf_token(response, request, get_client_id(request))) {
+      return;
+    }
+
+    try {
+      const auto input = nlohmann::json::parse(request->content.string());
+      nlohmann::json output;
+      if (input.contains("pairing_id")) {
+        const auto nonce = input.at("nonce").get<std::string>();
+        const auto id = input.at("pairing_id").get<std::string>();
+#if defined SKYLIGHT_TRAY && SKYLIGHT_TRAY >= 1
+        const auto known = browser::pairing::waiting().size();
+#endif
+        const auto answer = browser::pairing::ask(id, nonce);
+        switch (answer.state) {
+          using enum browser::pairing::state_e;
+          case waiting:
+            output["state"] = "waiting";
+            break;
+          case denied:
+            output["state"] = "denied";
+            break;
+          case paired:
+            output = {{"state", "paired"}, {"proof", answer.proof}, {"token", answer.token}};
+            break;
+        }
+#if defined SKYLIGHT_TRAY && SKYLIGHT_TRAY >= 1
+        if (browser::pairing::waiting().size() > known) {
+          system_tray::update_tray_require_pin();
+        }
+#endif
+      } else {
+        const auto address = net::addr_to_normalized_string(request->remote_endpoint().address());
+        const auto started = browser::pairing::start(input.at("name").get<std::string>(), address, input.at("commitment").get<std::string>());
+        if (!started) {
+          bad_request(response, "The request is malformed, or too many devices are waiting to pair");
+          return;
+        }
+        output = {{"pairing_id", started->id}, {"nonce", started->nonce}, {"name", config::nvhttp.skylight_name}};
+      }
+      send_response(response, output);
+    } catch (const nlohmann::json::exception &e) {
+      bad_request(response, e.what());
+    }
+  }
+
+  /**
    * @brief Take over an upgraded connection for the browser stream's WebSocket transport.
    *
-   * Only `/api/browser/stream` upgrades, for an authenticated user, from the page's own origin.
+   * Only `/api/browser/stream` upgrades, for a signed-in user or a paired client, from the page's own origin.
    *
    * @param socket Connection socket.
    * @param request The HTTP request object.
@@ -2666,7 +2783,13 @@ namespace confighttp {
       reject("400 Bad Request");
       return;
     }
-    if (check_auth(request) != auth_result_e::ok) {
+    constexpr auto bearer = "Bearer "sv;
+    const auto authorization = header("Authorization");
+    std::string client_uuid;
+    if (authorization.starts_with(bearer) && network_allowed(request)) {
+      client_uuid = nvhttp::authorize_token(browser::pairing::sha256(std::string_view {authorization}.substr(bearer.size())));
+    }
+    if (client_uuid.empty() && check_auth(request) != auth_result_e::ok) {
       BOOST_LOG(info) << "Web UI: ["sv << net::addr_to_normalized_string(request->remote_endpoint().address()) << "] -- stream WebSocket not authorized"sv;
       reject("401 Unauthorized");
       return;
@@ -2686,6 +2809,7 @@ namespace confighttp {
                                                    .version = header("Sec-WebSocket-Version"),
                                                    .upgrade = header("Upgrade"),
                                                    .connection = header("Connection"),
+                                                   .client_uuid = client_uuid,
                                                  });
   }
 
@@ -2726,6 +2850,7 @@ namespace confighttp {
 
     // rest api
     server.resource["^/api/browse$"]["GET"] = browseDirectory;
+    server.resource["^/api/browser/pair$"]["POST"] = pairBrowserClient;
     server.resource["^/api/browser/session$"]["POST"] = startBrowserSession;
     server.on_upgrade = [](std::unique_ptr<browser::websocket::socket_t> &socket, const req_https_t &request) {
       upgradeConnection(socket, request);

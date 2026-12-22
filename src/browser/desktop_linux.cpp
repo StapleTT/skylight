@@ -21,8 +21,6 @@
 #include <spawn.h>
 #include <sys/eventfd.h>
 #include <sys/mman.h>
-#include <sys/socket.h>
-#include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -37,6 +35,7 @@
 #include "desktop.h"
 #include "src/config.h"
 #include "src/logging.h"
+#include "src/platform/linux/hyprland.h"
 
 extern char **environ;
 
@@ -156,6 +155,10 @@ namespace browser {
         posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
       }
       posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
+#if defined(__GLIBC__) || defined(__FreeBSD__)
+      // A helper that outlives a crash must not keep the listening sockets, or skylight cannot start again.
+      posix_spawn_file_actions_addclosefrom_np(&actions, STDERR_FILENO + 1);
+#endif
 
       posix_spawnattr_t attr;
       posix_spawnattr_init(&attr);
@@ -194,62 +197,14 @@ namespace browser {
     }
 
     /**
-     * @brief Path of one of Hyprland's IPC sockets.
-     *
-     * @param name `.socket.sock` for requests or `.socket2.sock` for events.
-     * @return Socket path, or empty outside a Hyprland session.
-     */
-    std::string hyprland_socket(std::string_view name) {
-      const char *signature = std::getenv("HYPRLAND_INSTANCE_SIGNATURE");
-      const char *runtime = std::getenv("XDG_RUNTIME_DIR");
-      if (!signature || !runtime || !*signature) {
-        return {};
-      }
-      return std::format("{}/hypr/{}/{}", runtime, signature, name);
-    }
-
-    /**
-     * @brief Connect to a Unix socket.
-     *
-     * @param path Socket path.
-     * @return Connected socket, or an empty descriptor.
-     */
-    fd_t connect_unix(const std::string &path) {
-      sockaddr_un address {};
-      if (path.empty() || path.size() >= sizeof(address.sun_path)) {
-        return {};
-      }
-      fd_t fd {socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0)};
-      address.sun_family = AF_UNIX;
-      std::memcpy(address.sun_path, path.c_str(), path.size() + 1);
-      if (fd.get() < 0 || connect(fd.get(), reinterpret_cast<sockaddr *>(&address), sizeof(address))) {
-        return {};
-      }
-      return fd;
-    }
-
-    /**
      * @brief Send one request to Hyprland and return its JSON reply.
      *
      * @param request Request, e.g. `j/activewindow`.
      * @return Reply, or null when Hyprland cannot be reached.
      */
     nlohmann::json hyprland_request(std::string_view request) {
-      auto fd = connect_unix(hyprland_socket(".socket.sock"));
-      if (fd.get() < 0) {
-        return nullptr;
-      }
-      timeval timeout {2, 0};
-      setsockopt(fd.get(), SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
-      if (write(fd.get(), request.data(), request.size()) != static_cast<ssize_t>(request.size())) {
-        return nullptr;
-      }
-      std::string reply;
-      std::array<char, 4096> buffer;
-      for (ssize_t n; (n = read(fd.get(), buffer.data(), buffer.size())) > 0;) {
-        reply.append(buffer.data(), n);
-      }
-      return nlohmann::json::parse(reply, nullptr, false);
+      const auto reply = hyprland::request(request);
+      return reply ? nlohmann::json::parse(*reply, nullptr, false) : nullptr;
     }
 
     /**
@@ -336,7 +291,7 @@ namespace browser {
       sources.env_size = env("XCURSOR_SIZE");
 
       // Hyprland writes its process ID on the first line of its instance lock file.
-      if (const auto lock = hyprland_socket("hyprland.lock"); !lock.empty()) {
+      if (const auto lock = hyprland::socket_path("hyprland.lock"); !lock.empty()) {
         std::ifstream file {lock};
         std::string line;
         if (std::getline(file, line)) {
@@ -757,7 +712,7 @@ namespace browser {
        * @brief Follow the focused Hyprland window and report the mouse mode its class asks for.
        */
       void watch_focus() {
-        if (hyprland_socket(".socket2.sock").empty()) {
+        if (hyprland::socket_path(".socket2.sock").empty()) {
           BOOST_LOG(debug) << "Browser desktop: not in a Hyprland session; the mouse mode follows the browser only"sv;
           return;
         }
@@ -778,7 +733,7 @@ namespace browser {
           }
         };
         do {
-          auto fd = connect_unix(hyprland_socket(".socket2.sock"));
+          fd_t fd {hyprland::connect_unix(hyprland::socket_path(".socket2.sock"))};
           if (fd.get() < 0) {
             continue;
           }
@@ -798,16 +753,16 @@ namespace browser {
        * @brief Send the cursor theme's images, then follow the host cursor's state.
        */
       void watch_cursor() {
-        const auto cursor = desktop::resolve_cursor_config(cursor_sources());
+        const auto cursor = desktop::host_cursor();
         auto theme = desktop::load_cursor_theme(cursor.theme, cursor.size, desktop::icon_dirs());
-        if (!theme) {
+        if (theme) {
+          BOOST_LOG(info) << "Browser desktop: cursor theme ["sv << cursor.theme << "] at "sv << cursor.size << " px, from "sv << cursor.source;
+          events.cursors(theme->message);
+        } else {
           BOOST_LOG(info) << "Browser desktop: cursor theme ["sv << cursor.theme << "] from "sv << cursor.source << " has no default cursor; the browser keeps its own"sv;
-          return;
         }
-        BOOST_LOG(info) << "Browser desktop: cursor theme ["sv << cursor.theme << "] at "sv << cursor.size << " px, from "sv << cursor.source;
-        events.cursors(theme->message);
 
-        desktop::cursor_matcher_t matcher {std::move(theme->shapes)};
+        desktop::cursor_matcher_t matcher {theme ? std::move(theme->shapes) : desktop::shapes_t {}};
         std::string state;
         std::optional<std::chrono::steady_clock::time_point> deadline;
         const auto emit = [&](const std::string &next) {
@@ -857,6 +812,10 @@ namespace browser {
       std::vector<std::jthread> threads;  ///< Watcher threads; declared last so they stop first.
     };
   }  // namespace
+
+  desktop::cursor_config_t desktop::host_cursor() {
+    return resolve_cursor_config(cursor_sources());
+  }
 
   std::unique_ptr<desktop_t> start_desktop(desktop_events_t events) {
     return std::make_unique<linux_desktop_t>(std::move(events));
