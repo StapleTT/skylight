@@ -74,9 +74,23 @@ namespace confighttp {
   void startBrowserSession(const resp_https_t &response, const req_https_t &request);
 
   /**
+   * @brief Unpair a client and end its browser stream.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   */
+  void unpair(const resp_https_t &response, const req_https_t &request);
+
+  /**
+   * @brief Pair a native client, which shows a code for the user to enter in the web UI.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   */
+  void pairBrowserClient(const resp_https_t &response, const req_https_t &request);
+
+  /**
    * @brief Take over an upgraded connection for the browser stream's WebSocket transport.
    *
-   * Only `/api/browser/stream` upgrades, for an authenticated user, from the page's own origin.
+   * Only `/api/browser/stream` upgrades, for a signed-in user or a paired client, from the page's own origin.
    *
    * @param socket Connection socket.
    * @param request The HTTP request object.

@@ -130,6 +130,19 @@ TEST(BrowserInputTest, ScrollSendsOnePacketPerAxis) {
   EXPECT_EQ(util::endian::big(h.scrollAmount), 60);
 }
 
+TEST(BrowserInputTest, FingerScrollCarriesPixelsAndWheelTurns) {
+  EXPECT_FALSE(translate_ok({5, 120, 0, 0, 0}).finger_scroll.has_value());
+
+  // 100 pixels down, 2.5 right.
+  auto result = translate_ok({10, 0x18, 0xfc, 25, 0});
+  ASSERT_TRUE(result.finger_scroll.has_value());
+  EXPECT_DOUBLE_EQ(result.finger_scroll->first, -100);
+  EXPECT_DOUBLE_EQ(result.finger_scroll->second, 2.5);
+  ASSERT_EQ(result.packets.size(), 2U);
+  EXPECT_EQ(util::endian::big(as<NV_SCROLL_PACKET>(result.packets[0]).scrollAmt1), -120);
+  EXPECT_EQ(util::endian::big(as<SS_HSCROLL_PACKET>(result.packets[1]).scrollAmount), 3);
+}
+
 TEST(BrowserInputTest, GamepadStateCarriesAllFields) {
   bytes_t message {6, 1, 0x03, 0x00, 0x00, 0x10, 0x01, 0x00, 0x80, 0xff, 0x10, 0x00, 0xf0, 0xff, 0x00, 0x80, 0xff, 0x7f};
   auto result = translate_ok(message);

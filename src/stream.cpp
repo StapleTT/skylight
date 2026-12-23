@@ -34,6 +34,7 @@
 #include "system_tray.h"
 #include "thread_safe.h"
 #include "utility.h"
+#include "virtual_display.h"
 
 constexpr int IDX_START_A = 0;  ///< Control-stream message index for the first stream-start packet.
 constexpr int IDX_START_B = 1;  ///< Control-stream message index for the second stream-start packet.
@@ -2293,6 +2294,9 @@ namespace stream {
           revert_display_config = true;
           input::terminate_gamepads();
         }
+
+        // The monitors come back even while the app keeps running; resuming sets the display up again.
+        virtual_display::release(virtual_display::holder_e::gamestream);
 
         if (revert_display_config) {
           display_device::revert_configuration();

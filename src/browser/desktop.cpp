@@ -201,6 +201,35 @@ namespace browser::desktop {
       {"text", {"text", "xterm", "ibeam"}},
       {"wait", {"wait", "watch"}},
       {"progress", {"progress", "left_ptr_watch"}},
+      {"vertical-text", {"vertical-text"}},
+      {"crosshair", {"crosshair", "cross"}},
+      {"cell", {"cell", "plus"}},
+      {"help", {"help", "question_arrow", "whats_this"}},
+      {"context-menu", {"context-menu"}},
+      {"copy", {"copy", "dnd-copy"}},
+      {"alias", {"alias", "dnd-link"}},
+      {"move", {"move", "fleur", "dnd-move"}},
+      {"all-scroll", {"all-scroll"}},
+      {"no-drop", {"no-drop", "dnd-none"}},
+      {"not-allowed", {"not-allowed", "crossed_circle", "forbidden"}},
+      {"grab", {"grab", "openhand", "hand1"}},
+      {"grabbing", {"grabbing", "closedhand"}},
+      {"e-resize", {"e-resize", "right_side"}},
+      {"w-resize", {"w-resize", "left_side"}},
+      {"n-resize", {"n-resize", "top_side"}},
+      {"s-resize", {"s-resize", "bottom_side"}},
+      {"ne-resize", {"ne-resize", "top_right_corner"}},
+      {"nw-resize", {"nw-resize", "top_left_corner"}},
+      {"se-resize", {"se-resize", "bottom_right_corner"}},
+      {"sw-resize", {"sw-resize", "bottom_left_corner"}},
+      {"ew-resize", {"ew-resize", "sb_h_double_arrow"}},
+      {"ns-resize", {"ns-resize", "sb_v_double_arrow"}},
+      {"nesw-resize", {"nesw-resize", "fd_double_arrow"}},
+      {"nwse-resize", {"nwse-resize", "bd_double_arrow"}},
+      {"col-resize", {"col-resize", "split_h"}},
+      {"row-resize", {"row-resize", "split_v"}},
+      {"zoom-in", {"zoom-in"}},
+      {"zoom-out", {"zoom-out"}},
     };
     return states;
   }
@@ -347,6 +376,7 @@ namespace browser::desktop {
 
   std::optional<cursor_theme_t> load_cursor_theme(const std::string &theme, int size, const std::vector<std::filesystem::path> &dirs) {
     constexpr int max_image_width = 64;
+    constexpr std::size_t max_images = 5;  // the common states; every image would not fit in one data channel message
     cursor_theme_t out;
     auto images = nlohmann::json::object();
     for (const auto &[state, names] : cursor_states()) {
@@ -373,6 +403,9 @@ namespace browser::desktop {
           best = &frame;
         }
       }
+      if (images.size() >= max_images) {
+        continue;
+      }
       images[state] = {
         {"width", best->width},
         {"height", best->height},
@@ -388,7 +421,40 @@ namespace browser::desktop {
     return out;
   }
 
+  bool write_hidden_theme(const std::filesystem::path &icons) {
+    const auto root = icons / HIDDEN_THEME;
+    std::error_code error;
+    std::filesystem::create_directories(root / "cursors", error);  // a failure shows when writing the files
+    std::ofstream {root / "index.theme"} << "[Icon Theme]\nName=" << HIDDEN_THEME << "\nHidden=true\n";
+    constexpr std::uint32_t image_type = 0xfffd0002;
+    std::uint32_t width = HIDDEN_WIDTH;
+    for (const auto &[state, names] : cursor_states()) {
+      std::string data = "Xcur";
+      // File header, then one table entry for an image of nominal size 24, then that image with its hotspot at 0, 0.
+      for (const std::uint32_t word : {16U, 0x10000U, 1U, image_type, 24U, 28U, 36U, image_type, 24U, 1U, width, static_cast<std::uint32_t>(HIDDEN_HEIGHT), 0U, 0U, 0U}) {
+        for (int shift = 0; shift < 32; shift += 8) {
+          data += static_cast<char>(word >> shift);
+        }
+      }
+      data.append(std::size_t {width} * HIDDEN_HEIGHT * 4, '\0');
+      for (const auto &name : names) {
+        std::ofstream file {root / "cursors" / name, std::ios::binary};
+        file << data;
+        file.close();
+        if (!file) {
+          return false;
+        }
+      }
+      ++width;
+    }
+    return true;
+  }
+
   std::optional<std::string> cursor_matcher_t::frame(const cursor_frame_t &frame, std::chrono::steady_clock::time_point now) {
+    if (const auto index = static_cast<std::size_t>(frame.width - HIDDEN_WIDTH); frame.height == HIDDEN_HEIGHT && frame.width >= HIDDEN_WIDTH && index < cursor_states().size()) {
+      last = frame;
+      return cursor_states()[index].first;
+    }
     repeats = (frame == last && now - last_at < ANIMATION_GAP) ? repeats + 1 : 0;
     last = frame;
     last_at = now;

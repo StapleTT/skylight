@@ -338,6 +338,23 @@ namespace nvhttp {
   bool pin(std::string_view pairing_id, const std::string &pin, std::string name);
 
   /**
+   * @brief Save a client that signs in to browser streams with a token instead of a certificate.
+   *
+   * @param name Human-readable name to assign.
+   * @param token_hash SHA-256 hash of its token, in hexadecimal.
+   * @return Persistent UUID for the added client.
+   */
+  std::string add_token_client(const std::string &name, std::string token_hash);
+
+  /**
+   * @brief Look up the client that a token belongs to.
+   *
+   * @param token_hash SHA-256 hash of the presented token, in hexadecimal.
+   * @return UUID of the client, or an empty string when none is paired and enabled.
+   */
+  std::string authorize_token(std::string_view token_hash);
+
+  /**
    * @brief Remove single client.
    * @param uuid The UUID of the client to remove.
    * @examples

@@ -58,6 +58,9 @@ curl -u user:pass -H "X-CSRF-Token: your_token_here" \
 ## POST /api/clients/unpair
 @copydoc confighttp::unpair()
 
+## POST /api/browser/pair
+@copydoc confighttp::pairBrowserClient()
+
 ## POST /api/clients/unpair-all
 @copydoc confighttp::unpairAll()
 

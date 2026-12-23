@@ -97,6 +97,18 @@ const config = ref(props.config)
       :config="config"
     />
 
+    <PlatformLayout :platform="platform">
+      <template #linux>
+        <!-- Virtual Display -->
+        <Checkbox class="mb-3"
+                  id="virtual_display"
+                  locale-prefix="config"
+                  v-model="config.virtual_display"
+                  default="false"
+        ></Checkbox>
+      </template>
+    </PlatformLayout>
+
     <DisplayDeviceOptions
       :platform="platform"
       :config="config"

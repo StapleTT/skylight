@@ -32,6 +32,7 @@
 #include <Simple-Web-Server/server_https.hpp>
 
 // local includes
+#include <src/browser/pairing.h>
 #include <src/browser/session.h>
 #include <src/browser/websocket.h>
 #include <src/config.h>
@@ -301,6 +302,8 @@ protected:
 
     // Browser stream routes, as confighttp::start() registers them
     server->resource["^/stream-page-test$"]["GET"] = confighttp::getStreamPage;
+    server->resource["^/browser-pair-test$"]["POST"] = confighttp::pairBrowserClient;
+    server->resource["^/clients-unpair-test$"]["POST"] = confighttp::unpair;
     server->resource["^/browser-session-test$"]["POST"] = confighttp::startBrowserSession;
     server->on_upgrade = [](std::unique_ptr<browser::websocket::socket_t> &socket, const std::shared_ptr<SimpleWeb::ServerBase<SimpleWeb::HTTPS>::Request> &request) {
       confighttp::upgradeConnection(socket, request);
@@ -2400,4 +2403,84 @@ TEST_F(ConfigHttpTest, StreamWebSocketStartsAndRefusesStreams) {
 
   browser::stop();
   EXPECT_EQ(started.read_json()["reason"], "skylight is shutting down");
+}
+
+TEST_F(ConfigHttpTest, PairedClientStreamsUntilUnpaired) {
+  browser::testing::set_media_enabled(false);
+  const auto original_state = config::nvhttp.file_state;
+  const auto original_cert = config::nvhttp.cert;
+  config::nvhttp.file_state = (std::filesystem::path {SKYLIGHT_TEST_BIN_DIR} / "confighttp_pairing_state.json").string();
+  const auto cert_file = std::filesystem::path {SKYLIGHT_TEST_BIN_DIR} / "confighttp_pairing_cert.pem";
+  std::ofstream {cert_file} << TEST_PUBLIC_CERT;
+  config::nvhttp.cert = cert_file.string();
+  nvhttp::test_support::reset_client_state();
+  auto restore = util::fail_guard([&] {
+    browser::stop();
+    browser::testing::set_media_enabled(true);
+    display_cursor = true;
+    browser::pairing::waiting(browser::pairing::clock_t::time_point::max());
+    nvhttp::test_support::reset_client_state();
+    std::filesystem::remove(config::nvhttp.file_state);
+    std::filesystem::remove(cert_file);
+    config::nvhttp.file_state = original_state;
+    config::nvhttp.cert = original_cert;
+  });
+
+  const std::string nonce(64, 'B');
+  SimpleWeb::CaseInsensitiveMultimap json;
+  json.emplace("Content-Type", "application/json");
+  const auto pair = [&](const nlohmann::json &body) {
+    return client->request("POST", "/browser-pair-test", body.dump(), json);
+  };
+  EXPECT_EQ(pair({{"name", "MacBook"}})->status_code, "400 Bad Request");
+  EXPECT_EQ(pair({{"name", "MacBook"}, {"commitment", "x"}})->status_code, "400 Bad Request");
+  const auto started = nlohmann::json::parse(pair({{"name", "MacBook"}, {"commitment", browser::pairing::sha256(nonce)}})->content.string());
+  const nlohmann::json ask {{"pairing_id", started["pairing_id"]}, {"nonce", nonce}};
+  EXPECT_EQ(nlohmann::json::parse(pair(ask)->content.string())["state"], "waiting");
+
+  const auto headers = authenticated_json_headers();
+  const auto listed = nlohmann::json::parse(client->request("GET", "/pairing-test", "", headers)->content.string());
+  ASSERT_EQ(listed["pairings"].size(), 1);
+  EXPECT_EQ(listed["pairings"][0]["suggested_name"], "MacBook");
+
+  const auto code = browser::pairing::check_digits(browser::pairing::fingerprint(TEST_PUBLIC_CERT), nonce, started["nonce"].get<std::string>()) + "0427";
+  const nlohmann::json approval {{"pairing_id", started["pairing_id"]}, {"pin", code}, {"name", "Laptop"}};
+  EXPECT_EQ(client->request("POST", "/pairing-test", approval.dump(), json)->status_code, "401 Unauthorized");
+  EXPECT_EQ(nlohmann::json::parse(client->request("POST", "/pairing-test", approval.dump(), headers)->content.string())["status"], true);
+  const auto paired = nlohmann::json::parse(pair(ask)->content.string());
+  ASSERT_EQ(paired["state"], "paired");
+  EXPECT_EQ(paired["proof"], "0427");
+
+  const auto own = std::format("https://localhost:{}", port);
+  const auto bearer = "Bearer " + paired["token"].get<std::string>();
+  EXPECT_TRUE(stream_socket_t {}.open(port, "/api/browser/stream", "Bearer x", own));
+  EXPECT_TRUE(stream_socket_t {}.open(port, "/api/browser/stream", bearer, "https://evil.example"));
+  // The token starts streams and nothing else.
+  SimpleWeb::CaseInsensitiveMultimap token_headers;
+  token_headers.emplace("Authorization", bearer);
+  EXPECT_EQ(client->request("GET", "/pairing-test", "", token_headers)->status_code, "401 Unauthorized");
+
+  stream_socket_t stream;
+  ASSERT_FALSE(stream.open(port, "/api/browser/stream", bearer, own));
+  stream.ws.write(boost::asio::buffer(R"({"client_id":"mac","width":1280,"height":720})"s));
+  EXPECT_EQ(stream.read_json()["type"], "started");
+  const nlohmann::json unpair {{"uuid", nvhttp::get_all_clients().front()["uuid"]}};
+  EXPECT_EQ(client->request("POST", "/clients-unpair-test", unpair.dump(), headers)->status_code, "200 OK");
+  EXPECT_EQ(stream.read_json()["type"], "ended");
+  EXPECT_FALSE(browser::streaming());
+  EXPECT_TRUE(stream_socket_t {}.open(port, "/api/browser/stream", bearer, own));
+}
+
+TEST_F(ConfigHttpTest, BrowserPairingCanBeCancelled) {
+  const std::string nonce(64, 'B');
+  const auto started = browser::pairing::start("MacBook", "192.0.2.7", browser::pairing::sha256(nonce));
+  ASSERT_TRUE(started);
+  browser::pairing::ask(started->id, nonce);
+  const auto response = client->request("DELETE", "/pairing-test", nlohmann::json {{"pairing_id", started->id}}.dump(), authenticated_json_headers());
+  EXPECT_EQ(nlohmann::json::parse(response->content.string())["status"], true);
+  SimpleWeb::CaseInsensitiveMultimap json;
+  json.emplace("Content-Type", "application/json");
+  const nlohmann::json ask {{"pairing_id", started->id}, {"nonce", nonce}};
+  EXPECT_EQ(nlohmann::json::parse(client->request("POST", "/browser-pair-test", ask.dump(), json)->content.string())["state"], "denied");
+  browser::pairing::waiting(browser::pairing::clock_t::time_point::max());
 }

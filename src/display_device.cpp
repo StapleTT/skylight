@@ -27,6 +27,7 @@
 #include "audio.h"
 #include "platform/common.h"
 #include "rtsp.h"
+#include "virtual_display.h"
 
 // platform-specific includes
 #ifdef _WIN32
@@ -868,6 +869,9 @@ namespace display_device {
   }  // namespace
 
   std::unique_ptr<platf::deinit_t> init(const std::filesystem::path &persistence_filepath, const config::video_t &video_config) {
+    // A crash during a stream leaves the virtual display behind and the monitors mirroring it.
+    virtual_display::restore();
+
     std::lock_guard lock {DD_DATA.mutex};
     // We can support re-init without any issues, however we should make sure to clean up first!
     revert_configuration_unlocked(revert_option_e::try_once);
@@ -893,6 +897,8 @@ namespace display_device {
     class deinit_t: public platf::deinit_t {
     public:
       ~deinit_t() override {
+        virtual_display::restore();
+
         std::lock_guard lock {DD_DATA.mutex};
         try {
           // This may throw if used incorrectly. At the moment this will not happen, however
@@ -930,6 +936,10 @@ namespace display_device {
   }
 
   std::string map_output_name(const std::string &output_name) {
+    if (auto output = virtual_display::active_output(); !output.empty()) {
+      return output;
+    }
+
     std::lock_guard lock {DD_DATA.mutex};
     if (!DD_DATA.sm_instance) {
       // Fallback to giving back the output name if the platform is not supported.
@@ -950,6 +960,11 @@ namespace display_device {
   }
 
   void configure_display(const config::video_t &video_config, const rtsp_stream::launch_session_t &session) {
+    // ponytail: Moonlight does not report a desktop scale, so its streams use 1.
+    if (virtual_display::acquire(virtual_display::holder_e::gamestream, {.width = session.width, .height = session.height, .fps = session.fps})) {
+      return;
+    }
+
     const auto result {parse_configuration(video_config, session)};
     if (const auto *parsed_config {std::get_if<SingleDisplayConfiguration>(&result)}; parsed_config) {
       configure_display(*parsed_config);
@@ -999,6 +1014,8 @@ namespace display_device {
   }
 
   void revert_configuration() {
+    virtual_display::release(virtual_display::holder_e::gamestream);
+
     std::lock_guard lock {DD_DATA.mutex};
     revert_configuration_unlocked(revert_option_e::try_indefinitely_with_delay);
   }

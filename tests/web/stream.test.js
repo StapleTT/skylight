@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import BrowserStreamCard from '../../src_assets/common/assets/web/BrowserStreamCard.vue'
 import { chunkText, videoPosition, CLIP_CHUNK } from '../../src_assets/common/assets/web/stream/input.js'
 import { vkFor, VK } from '../../src_assets/common/assets/web/stream/keymap.js'
-import { preferStereo, sessionRequest, storedSettings } from '../../src_assets/common/assets/web/stream/settings.js'
+import { preferStereo, sessionRequest, storedSettings, usableHeight } from '../../src_assets/common/assets/web/stream/settings.js'
 import { avcCodec } from '../../src_assets/common/assets/web/stream/wsstream.js'
 
 describe('stream settings', () => {
@@ -20,16 +20,36 @@ describe('stream settings', () => {
       settings: { res: '', fps: '', bitrate: '' },
       screen: { width: 1366, height: 768 }, dpr: 1.5,
     })
-    expect(request).toEqual({ client_id: 'tab', resume_only: true, sdp: 'v=0', width: 2049, height: 1152, fps: 60, bitrate_kbps: 0 })
+    expect(request).toEqual({ client_id: 'tab', resume_only: true, sdp: 'v=0', width: 2049, height: 1152, fps: 60, bitrate_kbps: 0, scale: 1.5 })
+  })
+
+  it('leaves out the strip beside a MacBook notch', () => {
+    // 14" Pro, 16" Pro, 13" Air and 15" Air at their default scales.
+    for (const [width, height, usable] of [[1512, 982, 945], [1728, 1117, 1080], [1470, 956, 918.75], [1710, 1107, 1068.75]]) {
+      expect(usableHeight({ width, height })).toBe(usable)
+    }
+    const request = sessionRequest({
+      clientID: 'tab', resumeOnly: false, sdp: '',
+      settings: { res: '', fps: '', bitrate: '' },
+      screen: { width: 1512, height: 982 }, dpr: 2,
+    })
+    expect(request).toMatchObject({ width: 3024, height: 1890, scale: 2 })
+  })
+
+  it('keeps the full height of other screens', () => {
+    // 16:9, 16:10, 3:2, iPad mini and a portrait monitor.
+    for (const [width, height] of [[1920, 1080], [1440, 900], [1500, 1000], [1133, 744], [1080, 1920]]) {
+      expect(usableHeight({ width, height })).toBe(height)
+    }
   })
 
   it('uses a fixed resolution, frame rate and bitrate', () => {
     const request = sessionRequest({
       clientID: 'tab', resumeOnly: false, sdp: '',
       settings: { res: '1280x720', fps: '30', bitrate: '8000' },
-      screen: { width: 1, height: 1 }, dpr: 1,
+      screen: { width: 1600, height: 900 }, dpr: 2,
     })
-    expect(request).toMatchObject({ width: 1280, height: 720, fps: 30, bitrate_kbps: 8000 })
+    expect(request).toMatchObject({ width: 1280, height: 720, fps: 30, bitrate_kbps: 8000, scale: 0.8 })
   })
 
   it('asks for stereo Opus once', () => {

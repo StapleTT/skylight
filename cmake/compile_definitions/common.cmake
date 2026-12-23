@@ -134,7 +134,10 @@ list(APPEND PLATFORM_TARGET_FILES ${NVENC_SOURCES})
 
 # Host desktop integration for browser streams: clipboard, mouse mode and cursor shapes
 if(UNIX AND NOT APPLE)
-    set(SKYLIGHT_BROWSER_DESKTOP_FILES "${CMAKE_SOURCE_DIR}/src/browser/desktop_linux.cpp")
+    set(SKYLIGHT_BROWSER_DESKTOP_FILES
+            "${CMAKE_SOURCE_DIR}/src/browser/desktop_linux.cpp"
+            "${CMAKE_SOURCE_DIR}/src/platform/linux/hyprland.h"
+            "${CMAKE_SOURCE_DIR}/src/platform/linux/hyprland.cpp")
 else()
     set(SKYLIGHT_BROWSER_DESKTOP_FILES "${CMAKE_SOURCE_DIR}/src/browser/desktop_stub.cpp")
 endif()
@@ -156,6 +159,8 @@ set(SKYLIGHT_TARGET_FILES
         "${CMAKE_SOURCE_DIR}/src/config.cpp"
         "${CMAKE_SOURCE_DIR}/src/display_device.h"
         "${CMAKE_SOURCE_DIR}/src/display_device.cpp"
+        "${CMAKE_SOURCE_DIR}/src/virtual_display.h"
+        "${CMAKE_SOURCE_DIR}/src/virtual_display.cpp"
         "${CMAKE_SOURCE_DIR}/src/entry_handler.cpp"
         "${CMAKE_SOURCE_DIR}/src/entry_handler.h"
         "${CMAKE_SOURCE_DIR}/src/file_handler.cpp"
@@ -191,6 +196,8 @@ set(SKYLIGHT_TARGET_FILES
         "${CMAKE_SOURCE_DIR}/src/browser/desktop.h"
         "${CMAKE_SOURCE_DIR}/src/browser/input.cpp"
         "${CMAKE_SOURCE_DIR}/src/browser/input.h"
+        "${CMAKE_SOURCE_DIR}/src/browser/pairing.cpp"
+        "${CMAKE_SOURCE_DIR}/src/browser/pairing.h"
         "${CMAKE_SOURCE_DIR}/src/browser/session.cpp"
         "${CMAKE_SOURCE_DIR}/src/browser/session.h"
         "${CMAKE_SOURCE_DIR}/src/browser/webrtc.cpp"

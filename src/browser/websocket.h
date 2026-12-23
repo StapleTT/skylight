@@ -60,6 +60,7 @@ namespace browser::websocket {
     std::string version;  ///< `Sec-WebSocket-Version` header.
     std::string upgrade;  ///< `Upgrade` header.
     std::string connection;  ///< `Connection` header.
+    std::string client_uuid;  ///< Paired client that connects, empty for one signed in to the web UI.
   };
 
   /**

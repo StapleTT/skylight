@@ -121,6 +121,7 @@ namespace browser::input {
         case message_e::mouse_relative:
         case message_e::key:
         case message_e::scroll:
+        case message_e::finger_scroll:
           return 5;
         case message_e::mouse_button:
           return 3;
@@ -187,14 +188,23 @@ namespace browser::input {
           break;
         }
       case message_e::scroll:
+      case message_e::finger_scroll:
         {
-          if (const auto vertical = i16(message, 1); vertical != 0) {
+          // About 100 pixels make a wheel notch of 120.
+          const bool fingers = static_cast<message_e>(message[0]) == message_e::finger_scroll;
+          const auto wheel = [fingers](std::int16_t amount) {
+            return static_cast<std::int16_t>(fingers ? amount * 12 / 100 : amount);
+          };
+          if (fingers) {
+            out.finger_scroll = {i16(message, 1) / 10.0, i16(message, 3) / 10.0};
+          }
+          if (const auto vertical = wheel(i16(message, 1)); vertical != 0) {
             auto packet = make_packet<NV_SCROLL_PACKET>(SCROLL_MAGIC_GEN5);
             packet.scrollAmt1 = util::endian::big(vertical);
             packet.scrollAmt2 = packet.scrollAmt1;
             out.packets.push_back(bytes(packet));
           }
-          if (const auto horizontal = i16(message, 3); horizontal != 0) {
+          if (const auto horizontal = wheel(i16(message, 3)); horizontal != 0) {
             auto packet = make_packet<SS_HSCROLL_PACKET>(SS_HSCROLL_MAGIC);
             packet.scrollAmount = util::endian::big(horizontal);
             out.packets.push_back(bytes(packet));

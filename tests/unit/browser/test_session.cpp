@@ -124,17 +124,20 @@ TEST(BrowserRequestTest, NormalizesSizesAndFillsDefaults) {
   EXPECT_EQ(request->bitrate_kbps, 12000);
   EXPECT_EQ(request->sdp, "v=0");
   EXPECT_FALSE(request->resume_only);
+  EXPECT_DOUBLE_EQ(request->scale, 1);
 
-  request = browser::parse_request(R"({"width":1920,"height":1080,"fps":120,"bitrate_kbps":40000,"resume_only":true})", error);
+  request = browser::parse_request(R"({"width":1920,"height":1080,"fps":120,"bitrate_kbps":40000,"resume_only":true,"scale":1.5})", error);
   ASSERT_TRUE(request.has_value()) << error;
   EXPECT_EQ(request->fps, 120);
   EXPECT_EQ(request->bitrate_kbps, 40000);
   EXPECT_TRUE(request->resume_only);
+  EXPECT_DOUBLE_EQ(request->scale, 1.5);
 
-  request = browser::parse_request(R"({"width":1920,"height":1080,"fps":500})", error);
+  request = browser::parse_request(R"({"width":1920,"height":1080,"fps":500,"scale":9})", error);
   ASSERT_TRUE(request.has_value()) << error;
   EXPECT_EQ(request->fps, 60);
   EXPECT_EQ(request->bitrate_kbps, 25000);
+  EXPECT_DOUBLE_EQ(request->scale, 1);
 }
 
 TEST(BrowserRequestTest, RejectsBadRequests) {
@@ -242,6 +245,21 @@ TEST_F(BrowserSessionTest, ClosedConnectionMayResumeWithinTheWindow) {
   browser::on_connection(*again, true);
 }
 
+TEST_F(BrowserSessionTest, DisconnectingOnPurposeLeavesNothingToResume) {
+  auto transport = std::make_shared<fake_transport_t>();
+  auto session = start_ok("tab", transport);
+  ASSERT_TRUE(session);
+  browser::on_control(*session, R"({"type":"disconnect"})");
+  EXPECT_TRUE(transport->wait_for("ended").has_value());
+  EXPECT_TRUE(transport->wait_closed());
+  EXPECT_FALSE(browser::streaming());
+  EXPECT_TRUE(display_cursor.load());
+
+  browser::request_t resume {.client_id = "tab", .resume_only = true, .width = 1280, .height = 720, .fps = 60, .bitrate_kbps = 10000};
+  auto result = browser::start(resume, std::make_shared<fake_transport_t>());
+  EXPECT_TRUE(std::holds_alternative<browser::start_error_t>(result));
+}
+
 TEST_F(BrowserSessionTest, ClipboardWithoutDesktopIsAckedAtOnce) {
   auto transport = std::make_shared<fake_transport_t>();
   auto session = start_ok("tab", transport);
@@ -254,5 +272,10 @@ TEST_F(BrowserSessionTest, ClipboardWithoutDesktopIsAckedAtOnce) {
   ASSERT_TRUE(ack.has_value());
   EXPECT_EQ(ack->value("id", 0), 7);
   browser::on_control(*session, R"({"type":"keyframe"})");
+  browser::on_control(*session, R"({"type":"clock","id":3})");
+  auto clock = transport->wait_for("clock");
+  ASSERT_TRUE(clock.has_value());
+  EXPECT_EQ(clock->value("id", 0), 3);
+  EXPECT_GE(clock->value("us", std::int64_t {-1}), 0);
   browser::request_keyframe(*session);
 }

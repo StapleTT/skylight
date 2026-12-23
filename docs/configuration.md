@@ -1170,6 +1170,37 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     </tr>
 </table>
 
+### virtual_display
+
+<table>
+    <tr>
+        <td>Description</td>
+        <td colspan="2">
+            Stream a virtual display with the client's resolution instead of a monitor, at twice the stream's frame rate
+            so frames are captured as soon as they are drawn. Your
+            workspaces move to the virtual display and the monitors mirror it, with black bars where the shape differs. When the stream ends, skylight reloads the
+            Hyprland config to give the monitors their own desktop back. A browser stream keeps the display for 30 seconds after its
+            connection drops, so it can reconnect.
+            @note{Applies to Linux hosts running Hyprland with a Lua config, using `wlr` capture.}
+            @tip{If skylight crashes during a stream, the monitors return to normal when it starts again.
+            `hyprctl reload` does the same by hand, and `hyprctl setcursor THEME SIZE` brings the cursor back: a
+            browser stream replaces it with the transparent theme `skylight-hidden`, since clients draw their own.}
+        </td>
+    </tr>
+    <tr>
+        <td>Default</td>
+        <td colspan="2">@code{}
+            disabled
+            @endcode</td>
+    </tr>
+    <tr>
+        <td>Example</td>
+        <td colspan="2">@code{}
+            virtual_display = enabled
+            @endcode</td>
+    </tr>
+</table>
+
 ### dd_configuration_option
 
 <table>

@@ -51,6 +51,8 @@ skylight is built for Linux desktops, and Hyprland in particular. It is a fork o
   skylight finds the theme and size by itself from your Hyprland session, gsettings or GTK settings.
 * **Mouse mode follows the focused window** (Hyprland): focusing a Steam game or gamescope switches the browser to
   relative mouse and pointer lock; anything else goes back to absolute.
+* **Virtual display** (Hyprland, off by default): the desktop moves to a display with the client's own resolution,
+  refresh rate and scale, and your monitors mirror it until the stream ends. Turn on `virtual_display` under Audio/Video.
 * **Clipboard**: text syncs both ways, up to 1 MB. Ctrl+V waits until the host has your clipboard before it pastes.
 
 ## 🖥️ Requirements

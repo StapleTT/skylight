@@ -10,6 +10,7 @@
 // standard includes
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -40,13 +41,15 @@ namespace browser {
     int height = 0;  ///< Stream height in pixels.
     int fps = 0;  ///< Stream frame rate.
     int bitrate_kbps = 0;  ///< Video bitrate in kilobits per second.
+    double scale = 1;  ///< Desktop scale the client prefers on the virtual display.
+    std::string client_uuid;  ///< Paired client that asks, empty for one signed in to the web UI. Never read from the request.
   };
 
   /**
    * @brief Parse and normalize a browser's session request.
    *
    * Sizes are rounded down to even numbers; a missing frame rate becomes 60 and a missing bitrate a preset
-   * for the resolution.
+   * for the resolution. A scale outside 0.5 to 4 becomes 1.
    *
    * @param body JSON request body.
    * @param error Receives the reason when the request is rejected.
@@ -158,6 +161,13 @@ namespace browser {
    * @brief End the current browser stream because skylight is shutting down.
    */
   void stop();
+
+  /**
+   * @brief End the current stream if its client may not connect any more.
+   *
+   * @param allowed Reports whether a paired client, given by UUID, may still connect.
+   */
+  void end_revoked(const std::function<bool(const std::string &)> &allowed);
 
   /**
    * @brief Report whether a browser stream is running.

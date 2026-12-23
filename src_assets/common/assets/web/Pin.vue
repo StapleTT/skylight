@@ -32,7 +32,7 @@
           <span class="input-group-text">
             <hash :size="18" class="icon"></hash>
           </span>
-          <input v-model="pin" type="text" pattern="\d{4}" maxlength="4" inputmode="numeric" :placeholder="`${$t('navbar.pin')}`" id="pin-input" class="form-control" required />
+          <input v-model="pin" type="text" pattern="\d{4}( ?\d{4})?" maxlength="9" inputmode="numeric" :placeholder="`${$t('navbar.pin')}`" id="pin-input" class="form-control" required />
         </div>
         <div class="input-group my-4">
           <label for="name-input" class="visually-hidden">{{ $t('pin.device_name') }}</label>
@@ -85,6 +85,17 @@
         status: null,
       };
     },
+    watch: {
+      /**
+       * Offer the name the selected device chose for itself, without replacing one the user typed.
+       */
+      selectedPairingId(id) {
+        const suggested = this.pendingPairings.find((pairing) => pairing.id === id)?.suggested_name;
+        if (suggested && !this.name) {
+          this.name = suggested;
+        }
+      },
+    },
     mounted() {
       this.loadPendingPairings();
       this.refreshTimer = window.setInterval(() => this.loadPendingPairings(), 2000);
@@ -126,7 +137,7 @@
 
         const body = JSON.stringify({
           pairing_id: this.selectedPairingId,
-          pin: this.pin,
+          pin: this.pin.replaceAll(' ', ''),
           name: this.name,
         });
         const response = await apiFetch('./api/pin', {
