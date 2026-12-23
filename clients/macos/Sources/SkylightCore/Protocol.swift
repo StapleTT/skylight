@@ -7,7 +7,7 @@ public struct SessionRequest: Encodable, Equatable {
   public var width: Int
   public var height: Int
   public var fps: Int
-  public var bitrate_kbps = 0
+  public var bitrate_kbps: Int
   public var scale: Double
 
   /// Ask for a stream that fills a screen area exactly.
@@ -15,12 +15,14 @@ public struct SessionRequest: Encodable, Equatable {
   /// - Parameters:
   ///   - points: Usable screen size in points, without the strip beside the notch.
   ///   - backingScale: Pixels per point.
-  public init(clientID: String, points: CGSize, backingScale: Double, fps: Int) {
+  ///   - bitrateKbps: Video bitrate, or 0 to let the host choose.
+  public init(clientID: String, points: CGSize, backingScale: Double, fps: Int, bitrateKbps: Int = 0) {
     client_id = clientID
     // Encoders want even sizes.
     width = Int(points.width * backingScale) & ~1
     height = Int(points.height * backingScale) & ~1
     self.fps = fps
+    bitrate_kbps = bitrateKbps
     scale = backingScale
   }
 }

@@ -7,6 +7,8 @@ public struct SavedHost: Codable, Equatable, Identifiable {
   public var address: HostAddress
   /// Certificate the host had when it was paired, or nil when it is not paired.
   public var fingerprint: String?
+  /// Video bitrate to ask for, or nil to let the host choose.
+  public var bitrateKbps: Int?
 
   public init(id: UUID = UUID(), name: String, address: HostAddress, fingerprint: String? = nil) {
     self.id = id

@@ -34,7 +34,11 @@ final class StreamController: NSObject, NSWindowDelegate {
   private var hostCursor = NSCursor.arrow { didSet { view?.cursor = hostCursor } }
   private var input: InputCapture?
   private let pictureSize: CGSize
+  private var title = ""
   private var timer: Timer?
+  private var reconnecting = false
+  private var finished = false
+  private var awake: NSObjectProtocol?  // keeps the display on
   private var waitingForKeyframe = true  // connection queue only
   private var lastKeyframeRequest = 0.0  // connection queue only
 
@@ -43,7 +47,8 @@ final class StreamController: NSObject, NSWindowDelegate {
   ) {
     let screen = NSScreen.main ?? NSScreen.screens[0]
     let request = SessionRequest(
-      clientID: UUID().uuidString, points: Self.fullscreenSize(of: screen), backingScale: screen.backingScaleFactor, fps: min(screen.maximumFramesPerSecond, 120))
+      clientID: UUID().uuidString, points: Self.fullscreenSize(of: screen), backingScale: screen.backingScaleFactor, fps: min(screen.maximumFramesPerSecond, 120),
+      bitrateKbps: host.bitrateKbps ?? 0)
     pictureSize = CGSize(width: request.width, height: request.height)
     connection = StreamConnection(address: host.address, fingerprint: fingerprint)
     clipboard = ClipboardSync(pasteboard: Self.pasteboard) { [connection] in connection.sendClipboard($0) }
@@ -52,9 +57,14 @@ final class StreamController: NSObject, NSWindowDelegate {
     Self.active = self
     connection.onStarted = { [weak self] in
       DispatchQueue.main.async {
+        guard let self, !self.finished else { return }
         onStarted()
-        self?.openWindow(title: host.name)
+        if self.window == nil { self.openWindow(title: host.name) } else { self.resume() }
       }
+    }
+    connection.onDropped = { [weak self] in
+      self?.waitingForKeyframe = true
+      DispatchQueue.main.async { self?.pause() }
     }
     connection.onEnded = { [weak self] reason in DispatchQueue.main.async { self?.finish(reason) } }
     connection.onMedia = { [weak self] in self?.media($0) }
@@ -75,6 +85,34 @@ final class StreamController: NSObject, NSWindowDelegate {
   /// Disconnect and close the window.
   func close(done: @escaping () -> Void = {}) { finish(nil, done: done) }
 
+  /// The connection dropped. The last picture stays up while it is being restored.
+  private func pause() {
+    guard !finished else { return }
+    reconnecting = true
+    input?.release()  // the host let go of everything too
+    showInputState()
+  }
+
+  private func resume() {
+    reconnecting = false
+    input?.release()  // whatever was pressed meanwhile never reached the host
+    if window?.isKeyWindow == true { input?.start() }
+    showInputState()
+  }
+
+  /// Keep the display on while the picture is in sight: watching the host does not count as using the Mac.
+  private func updateAwake() {
+    let visible = window?.occlusionState.contains(.visible) == true
+    if visible, awake == nil {
+      awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "Showing a stream")
+    } else if !visible, let activity = awake {
+      ProcessInfo.processInfo.endActivity(activity)
+      awake = nil
+    }
+  }
+
+  func windowDidChangeOcclusionState(_: Notification) { updateAwake() }
+
   /// Size of a fullscreen window in points. Beside a notch it starts below the menu bar, which is a little taller than the notch.
   private static func fullscreenSize(of screen: NSScreen) -> CGSize {
     var size = screen.frame.size
@@ -89,6 +127,7 @@ final class StreamController: NSObject, NSWindowDelegate {
     guard let view = StreamView(frame: content, pictureSize: pictureSize) else { return finish(.message("Metal is not available on this Mac.")) }
     let window = NSWindow(contentRect: content, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
     window.title = title
+    self.title = title
     window.contentView = view
     window.contentAspectRatio = shape
     window.collectionBehavior = .fullScreenPrimary
@@ -97,7 +136,7 @@ final class StreamController: NSObject, NSWindowDelegate {
     let input = InputCapture(
       window: window, send: { [connection] in connection.send($0) }, onFullscreen: { [weak window] in window?.toggleFullScreen(nil) },
       onDisconnect: { [weak self] in self?.close() },
-      onChange: { [weak self] in self?.showInputState(title: title) })
+      onChange: { [weak self] in self?.showInputState() })
     view.input = input
     view.cursor = hostCursor  // may have been reported before the window opened
     view.onMouse = { [connection] in connection.send($0) }
@@ -108,6 +147,7 @@ final class StreamController: NSObject, NSWindowDelegate {
     window.makeKeyAndOrderFront(nil)
     window.makeFirstResponder(view)
     NSApp.activate()
+    updateAwake()
     askForSystemKeys()
     input.enableSystemKeys()
     input.start()
@@ -119,13 +159,14 @@ final class StreamController: NSObject, NSWindowDelegate {
     timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
       self?.report()
       self?.input?.enableSystemKeys()  // starts working as soon as the user allows it
-      if self?.window?.isKeyWindow == true { self?.clipboard.check() }  // copied on another device, for example
+      if self?.window?.isKeyWindow == true, self?.reconnecting == false { self?.clipboard.check() }  // copied on another device, for example
     }
   }
 
   func windowWillClose(_: Notification) { finish(nil) }
 
   func windowDidBecomeKey(_: Notification) {
+    guard !reconnecting else { return }  // `resume()` catches up
     input?.start()
     clipboard.check()
   }
@@ -155,8 +196,13 @@ final class StreamController: NSObject, NSWindowDelegate {
 
   private static let askedForSystemKeys = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
 
-  private func showInputState(title: String) {
+  private func showInputState() {
     guard let input else { return }
+    if reconnecting {
+      window?.title = "\(title) – reconnecting…"
+      view?.showHint("Connection lost. Reconnecting…   ⌃⌥⇧Q disconnect", for: nil)
+      return
+    }
     let hint = !input.capturing ? "click to control" : input.hasSystemKeys ? "⌃⌥⇧R releases the keyboard" : "⌃⌥⇧R releases the keyboard, system shortcuts stay on the Mac"
     window?.title = "\(title) – \(hint)"
     // The title is out of sight in fullscreen.
@@ -164,6 +210,7 @@ final class StreamController: NSObject, NSWindowDelegate {
   }
 
   private func finish(_ reason: StreamFailure?, done: @escaping () -> Void = {}) {
+    finished = true
     Self.active = nil
     timer?.invalidate()
     timer = nil
@@ -173,6 +220,7 @@ final class StreamController: NSObject, NSWindowDelegate {
     window?.delegate = nil
     window?.close()
     window = nil
+    updateAwake()
     connection.onEnded = { _ in }
     connection.close(done: done)  // after the releases above are on their way
     onEnded(reason)

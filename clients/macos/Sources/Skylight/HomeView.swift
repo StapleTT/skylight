@@ -11,6 +11,16 @@ struct HomeView: View {
     let pairAgain: Bool
   }
 
+  private struct Quality {
+    let name: String
+    let kbps: Int
+  }
+
+  /// The host's own choice is 25 Mbps for a Mac's screen.
+  private static let qualities = [
+    Quality(name: "Low", kbps: 5000), Quality(name: "Medium", kbps: 12000), Quality(name: "High", kbps: 50000), Quality(name: "Best", kbps: 100000),
+  ]
+
   @State private var store = HostStore()
   @State private var stream: StreamController?
   @State private var connecting: SavedHost.ID?
@@ -97,6 +107,11 @@ struct HomeView: View {
         newName = host.name
         renaming = host
       }
+      Picker("Quality", selection: Binding(get: { host.bitrateKbps }, set: { store.setBitrate($0, for: host) })) {
+        Text("Automatic").tag(Int?.none)
+        ForEach(Self.qualities, id: \.kbps) { Text("\($0.name) (\($0.kbps / 1000) Mbps)").tag(Int?.some($0.kbps)) }
+      }
+      .pickerStyle(.menu)
       Divider()
       Button("Remove…", role: .destructive) { removing = host }
     }

@@ -151,15 +151,14 @@ TEST(BrowserRequestTest, RejectsBadRequests) {
   EXPECT_EQ(error, "request has a field of the wrong type");
 }
 
-TEST(BrowserResumeTest, OnlyTheOwnerWithinTheWindow) {
-  const auto now = std::chrono::steady_clock::now();
-  EXPECT_TRUE(browser::may_resume("tab", "tab", true, std::nullopt, now));
-  EXPECT_FALSE(browser::may_resume("tab", "other", true, std::nullopt, now));
-  EXPECT_FALSE(browser::may_resume("", "", true, std::nullopt, now));
-  EXPECT_TRUE(browser::may_resume("tab", "tab", false, now + 1s, now));
-  EXPECT_TRUE(browser::may_resume("tab", "tab", true, now + 1s, now));
-  EXPECT_FALSE(browser::may_resume("tab", "tab", false, now - 1s, now));
-  EXPECT_FALSE(browser::may_resume("tab", "tab", false, std::nullopt, now));
+TEST(BrowserResumeTest, OnlyTheLastClientAndNeverOverMoonlight) {
+  EXPECT_TRUE(browser::may_resume("tab", "tab", true, false));
+  EXPECT_TRUE(browser::may_resume("tab", "tab", true, true));
+  // After the window, as when a laptop slept.
+  EXPECT_TRUE(browser::may_resume("tab", "tab", false, false));
+  EXPECT_FALSE(browser::may_resume("tab", "tab", false, true));
+  EXPECT_FALSE(browser::may_resume("tab", "other", true, false));
+  EXPECT_FALSE(browser::may_resume("", "", true, false));
 }
 
 TEST(BrowserClipboardTest, ChunksKeepCodePointsWhole) {
@@ -231,7 +230,7 @@ TEST_F(BrowserSessionTest, NewStreamTakesOver) {
   EXPECT_EQ(std::get<browser::start_error_t>(result).status, 409);
 }
 
-TEST_F(BrowserSessionTest, ClosedConnectionMayResumeWithinTheWindow) {
+TEST_F(BrowserSessionTest, ClosedConnectionMayResume) {
   auto transport = std::make_shared<fake_transport_t>();
   auto session = start_ok("tab", transport);
   ASSERT_TRUE(session);
