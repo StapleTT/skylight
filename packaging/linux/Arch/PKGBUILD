@@ -39,6 +39,7 @@ depends=(
   'hicolor-icon-theme'
   'libayatana-appindicator'
   'libcap'
+  'libdatachannel'
   'libdrm'
   'libevdev'
   'libmfx'
