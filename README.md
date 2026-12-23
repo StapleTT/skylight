@@ -14,8 +14,12 @@ skylight runs on your gaming PC and streams its desktop and games to a web brows
 Chromebook on your network. Open the web UI, click **Stream**, and play: video, audio, keyboard, mouse, gamepads and
 clipboard all go through the browser tab.
 
-Everything lives in one program on the host. There is no client app, no relay box and no separate helper to run.
+Everything lives in one program on the host. The browser needs no client app, no relay box and no separate helper.
 Moonlight clients can still connect too.
+
+If you want system shortcuts, native cursors and less delay, there are also native apps for
+[macOS](https://github.com/StapleTT/skylight/blob/master/clients/macos/README.md) and
+[Windows](https://github.com/StapleTT/skylight/blob/master/clients/windows/README.md).
 
 skylight is built for Linux desktops, and Hyprland in particular. It is a fork of
 [Sunshine](https://github.com/SunshineStream/Sunshine) and keeps its hardware encoding, Moonlight support and web UI.
