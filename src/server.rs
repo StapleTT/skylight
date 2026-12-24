@@ -260,12 +260,15 @@ async fn serve(host: Arc<Host>, address: SocketAddr, identity: Identity, page_id
     }
 }
 
-/// This computer's addresses in the answer of `ip -br address`, without unused networks and tunnels.
+/// This computer's addresses in the answer of `ip -br address`, without unused networks. Private networks
+/// such as Tailscale's have no state. 198.18.0.0/15 is only used inside of a computer.
 fn connected(answer: &str) -> Vec<IpAddr> {
     let address = |line: &str| {
         let mut words = line.split_whitespace();
-        (words.nth(1)? == "UP").then_some(())?;
-        words.next()?.split('/').next()?.parse().ok()
+        let state = words.nth(1)?;
+        let address: IpAddr = words.next()?.split('/').next()?.parse().ok()?;
+        let is_internal = address.is_loopback() || matches!(address, IpAddr::V4(a) if a.octets()[0] == 198 && a.octets()[1] & 254 == 18);
+        (state == "UP" || state == "UNKNOWN" && !is_internal).then_some(address)
     };
     answer.lines().filter_map(address).collect()
 }
@@ -655,9 +658,9 @@ mod tests {
     #[test]
     fn finds_its_addresses() {
         let answer = "lo UNKNOWN 127.0.0.1/8\neno1 UP 192.168.1.10/24 metric 100\nwlan0 UP 10.0.0.7/24 \n\
-                      docker0 DOWN 172.17.0.1/16\ntun0 UNKNOWN 198.18.0.1/24\neth1 UP\n";
+                      docker0 DOWN 172.17.0.1/16\ntun0 UNKNOWN 198.18.0.1/24\neth1 UP\ntailscale0 UNKNOWN 100.64.0.9/32\n";
         let addresses: Vec<_> = super::connected(answer).iter().map(|a| a.to_string()).collect();
-        assert_eq!(addresses, ["192.168.1.10", "10.0.0.7"]);
+        assert_eq!(addresses, ["192.168.1.10", "10.0.0.7", "100.64.0.9"]);
     }
 
     #[test]

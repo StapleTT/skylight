@@ -372,8 +372,8 @@ async function connect() {
   } catch (error) {
     if (!way) throw error; // it rarely changes
   }
-  // See src/dashboard.rs for why the name is not good enough.
-  const host = location.hostname.endsWith(".local") && way.address ? `${way.address}:${location.port || 443}` : location.host;
+  // See src/dashboard.rs for why the name is not good enough. These are names of the own network, or of a private one.
+  const host = /^[^.:[]+$|\.(local|ts\.net)$/.test(location.hostname) && way.address ? `${way.address}:${location.port || 443}` : location.host;
   const transport = new WebTransport(`https://${host}/stream`, {
     serverCertificateHashes: [{ algorithm: "sha-256", value: new Uint8Array(way.fingerprint) }],
     congestionControl: "low-latency",

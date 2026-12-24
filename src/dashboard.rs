@@ -70,7 +70,8 @@ impl From<anyhow::Error> for Problem {
 }
 
 /// How to connect to the stream: the fingerprint of its certificate, and this computer's address in the network of whoever
-/// asks. A name ending in .local also stands for IPv6 addresses, and Firefox tries only those, while skylight listens on IPv4.
+/// asks. A name in the own network or in Tailscale's also stands for IPv6 addresses, and browsers may try only those for the
+/// stream, while skylight listens on IPv4.
 async fn way(State(host): State<Arc<Host>>, ConnectInfo(from): ConnectInfo<SocketAddr>) -> Json<Value> {
     Json(json!({ "fingerprint": *host.fingerprint.lock().unwrap(), "address": address_for(from) }))
 }

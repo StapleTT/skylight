@@ -49,6 +49,18 @@ the picture. A virtual screen gets the size of the full screen from the start. B
 The coloured light on the page (`#light`) is plain CSS. `web/dashboard.js` puts it behind the panel in use, dims it while the computer
 does not answer, and lets it grow along with the first picture. It then rests, so that the stream has the GPU for itself. The font is Readex Pro, under the licence in `web/fonts/OFL.txt`.
 
+## From outside the home
+
+Do not forward a port on the router: whoever finds a way past the pairing controls the computer. Use a private network instead, which
+only your own devices can reach. With [Tailscale](https://tailscale.com), on both computers and with the same account, open
+`https://ADDRESS:48100/`, where ADDRESS is what `tailscale ip -4` says on the computer with skylight. Its name in Tailscale works too.
+
+- This address also works at home, where the traffic then stays. So use only this one, as each address has to be paired by itself.
+- skylight listens on it without a new start, because of `0.0.0.0`. It is printed only if it existed when skylight started.
+- The computer has to be on, awake, and logged in.
+- Tailscale asks each computer to log in again after 180 days. Turn off "key expiry" for the one with skylight in Tailscale's settings.
+- Where no direct connection is possible, Tailscale's relays carry the stream, which is slower.
+
 ## Virtual screen
 
 `serve virtual` makes a screen with exactly the size and scale of the viewer's window, so nothing is scaled and text is sharp.
@@ -161,7 +173,7 @@ refresh. No frame was torn or out of order.
 
 The bitrate follows the network, from 1 to 50 Mbps (`src/rate.rs`). Wireless links pause for a moment now and then: that
 does not lower it, unless nothing gets through for 0.2 s, and then it is back within about a second. The host prints "network too slow"
-whenever it lowers the bitrate. The table is from before that. Measured with a picture that takes all it can get
+whenever it lowers the bitrate. Measured with a picture that takes all it can get
 (`STEP=977 spike/links.sh`), while the simulated links have endless queues:
 
 | Link | Bitrate | Median delay | |
