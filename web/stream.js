@@ -2,6 +2,7 @@
 import { sendInput, toggleFullscreen } from "./input.js";
 import { Clipboard } from "./clipboard.js";
 import { Sound } from "./sound.js";
+import { settings } from "./settings.js";
 
 let screen = document.getElementById("screen"); // replaced once the way to draw is chosen
 const message = document.getElementById("message");
@@ -122,7 +123,7 @@ function followWindow(say) {
     const { width: across, height: down } = window.screen;
     const shown = !stage.closest("[inert]") ? [stage.clientWidth, stage.clientHeight] : willFill ? [across, down] : [innerWidth, innerHeight];
     const [width, height] = shown.map((size) => Math.round(size * devicePixelRatio));
-    const size = `screen ${width} ${height} ${devicePixelRatio}`;
+    const size = `screen ${width} ${height} ${settings.scale || devicePixelRatio}`;
     if (size === told || !width || !height) return;
     told = size;
     hooks.told.push(size);
@@ -291,6 +292,7 @@ async function receiveFrame(stream, player, sound) {
   const header = new DataView(bytes.buffer);
   if (header.getUint32(4, true) & 8) return receiveCursor(header);
   const isSound = (header.getUint32(4, true) & 4) !== 0;
+  if (isSound && !settings.sound) return;
   (isSound ? sound : player).add({
     sequence: header.getUint32(0, true),
     key: (header.getUint32(4, true) & 1) !== 0,
@@ -335,7 +337,7 @@ function showCursor() {
 }
 
 function showStats(player, sound, clock) {
-  const heard = sound.delay();
+  const heard = sound?.delay() ?? null;
   const soundLine = heard === null ? "" : `\nsound   ${heard.toFixed(1).padStart(5)} ms, ${sound.report.dropouts} dropouts`;
   const since = clock.offset === null ? Infinity : now() + clock.offset - 1e6;
   const recent = hooks.samples.filter((s) => s.presented > since);
@@ -403,8 +405,10 @@ async function watch(transport, hello, accepted) {
   const clock = new Clock();
   player.start(say, clock);
   lastCursor = -1;
-  sound ??= hooks.sound = new Sound(document.getElementById("sound"));
-  sound.restart(clock);
+  if (settings.sound) sound ??= hooks.sound = new Sound(document.getElementById("sound"));
+  else document.getElementById("sound").hidden = true;
+  sound?.restart(clock);
+  statsBox.hidden = !settings.stats;
 
   let end;
   const ended = new Promise((resolve) => (end = resolve));
@@ -423,7 +427,7 @@ async function watch(transport, hello, accepted) {
   for (let i = 0; i < 5; i++) setTimeout(ping, i * 50);
   const timers = [setInterval(ping, 1000), setInterval(() => showStats(player, sound, clock), 500)];
 
-  const clipboard = (hooks.clipboard = new Clipboard(say));
+  const clipboard = (hooks.clipboard = new Clipboard(say, settings.clipboard));
   const stopInput = sendInput(stage, () => screen, say, clipboard);
   document.getElementById("fullscreen").onclick = async () => {
     await toggleFullscreen();
@@ -507,7 +511,7 @@ export async function stream(secret, isForFullScreen) {
       const left = new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
       const transport = await Promise.race([connecting, left]);
       message.textContent = "Waiting for the picture…";
-      await watch(transport, [secret, `${wasIn ? "return" : "open"} ${visit}`], () => (wasIn = isIn = true));
+      await watch(transport, [secret, `${wasIn ? "return" : "open"} ${visit}`, `limit ${settings.most}`], () => (wasIn = isIn = true));
     } catch (error) {
       if (leaving.signal.aborted) return;
       if (!wasIn || error instanceof Refused) throw error;

@@ -56,6 +56,8 @@ struct Arrival {
 
 pub struct Rate {
     target: u64,
+    /// The viewer wants no more than this.
+    most: u64,
     /// Sent but not yet arrived: time sent and size, by sequence.
     on_the_way: BTreeMap<u32, (u64, u64)>,
     arrivals: VecDeque<Arrival>,
@@ -88,14 +90,16 @@ pub struct Rate {
 }
 
 impl Rate {
-    pub fn new() -> Self {
+    pub fn new(most: u64) -> Self {
+        let most = most.clamp(MIN, MAX);
         Self {
-            target: START,
+            target: START.min(most),
+            most,
             on_the_way: BTreeMap::new(),
             arrivals: VecDeque::new(),
             sent: VecDeque::new(),
             round_trips: VecDeque::new(),
-            normal: START,
+            normal: START.min(most),
             ceiling: None,
             settled: 0,
             queue: 0,
@@ -268,7 +272,7 @@ impl Rate {
         let measured = self.speed();
         if measured * 8 / 10 < self.target {
             self.ceiling = Some((measured, now));
-            self.normal = START;
+            self.normal = START.min(self.most);
         } else {
             self.normal = self.normal.max(self.target);
         }
@@ -295,7 +299,7 @@ impl Rate {
         let near = self
             .ceiling
             .is_some_and(|(speed, at)| at + CEILING_AGE > now && self.target < speed * 110 / 100);
-        self.target = (self.target * if near { 101 } else { 108 } / 100).min(MAX);
+        self.target = (self.target * if near { 101 } else { 108 } / 100).min(self.most);
         if self.ceiling.is_some_and(|(speed, _)| self.target > speed * 110 / 100) {
             self.ceiling = None;
         }
@@ -318,6 +322,8 @@ mod tests {
         demand: u64,
         /// Bytes that a frame has at least, however low the bitrate.
         least: u64,
+        /// What the viewer wants.
+        most: u64,
     }
 
     impl Default for Link {
@@ -328,13 +334,14 @@ mod tests {
                 lossy: None,
                 demand: MAX,
                 least: 0,
+                most: MAX,
             }
         }
     }
 
     /// Outcome of each second: average target, and the longest delay beyond the round trip.
     fn play(link: Link, seconds: u64) -> Vec<(u64, u64)> {
-        let mut rate = Rate::new();
+        let mut rate = Rate::new(link.most);
         let mut arriving: BTreeMap<(u64, u32), ()> = BTreeMap::new();
         let (mut free_at, mut paid) = (0, 0);
         let mut result = vec![];
@@ -435,6 +442,16 @@ mod tests {
     }
 
     #[test]
+    fn stays_below_what_the_viewer_wants() {
+        let link = Link {
+            most: 5_000_000,
+            ..Link::default()
+        };
+        assert!(play(link, 10).iter().all(|s| s.0 == 5_000_000));
+        assert_eq!([Rate::new(0).target(), Rate::new(u64::MAX).target()], [MIN, START]);
+    }
+
+    #[test]
     fn ignores_random_loss() {
         // Every sixth frame waits for a packet to be sent again.
         let seconds = play(
@@ -512,7 +529,7 @@ mod tests {
 
     #[test]
     fn notices_a_slow_decoder() {
-        let mut rate = Rate::new();
+        let mut rate = Rate::new(MAX);
         for i in 0..4 {
             rate.sent(5_000 * MS, i, 40_000, MS);
         }
@@ -531,7 +548,7 @@ mod tests {
 
     #[test]
     fn learns_what_a_decoder_holds_back() {
-        let mut rate = Rate::new();
+        let mut rate = Rate::new(MAX);
         let mut now = 5_000 * MS;
         for i in 0..40 {
             if rate.busy_until() > now {
@@ -550,7 +567,7 @@ mod tests {
 
     #[test]
     fn a_slow_decoder_holds_nothing_back() {
-        let mut rate = Rate::new();
+        let mut rate = Rate::new(MAX);
         let (mut now, mut done) = (5_000 * MS, 0);
         let mut decoding = VecDeque::new();
         for i in 0..40 {
@@ -604,7 +621,7 @@ mod tests {
 
     #[test]
     fn lowers_when_nothing_arrives() {
-        let mut rate = Rate::new();
+        let mut rate = Rate::new(MAX);
         for i in 0..30 {
             rate.sent(5_000 * MS + i as u64 * FRAME, i, 40_000, 5 * MS);
         }
@@ -613,7 +630,7 @@ mod tests {
         rate.arrived(5_600 * MS, 0);
         assert_eq!(rate.busy_until(), 0);
         // A picture that stood still is not a silent link.
-        let mut rate = Rate::new();
+        let mut rate = Rate::new(MAX);
         for i in 0..10 {
             let now = 5_000 * MS + i as u64 * 2_000 * MS;
             rate.sent(now, i, 40_000, 5 * MS);

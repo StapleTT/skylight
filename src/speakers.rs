@@ -1,4 +1,5 @@
 //! Keeps the computer's own speakers silent while somebody watches. A viewer still hears everything, see sound.rs.
+use crate::settings::Settings;
 use anyhow::{Context, Result, bail};
 use std::process::Stdio;
 use std::time::Duration;
@@ -6,7 +7,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::watch;
 
-/// The speakers stay off this long after the last viewer, so that a lost connection does not make a sudden noise.
+/// The speakers stay off at least this long after the last viewer, so that a lost connection does not make a sudden noise.
 const LINGER: Duration = Duration::from_secs(30);
 
 /// Mutes the default output until its input is closed. That also happens when skylight crashes, so the speakers never stay
@@ -21,11 +22,19 @@ wpctl set-mute "$id" 0
 "#;
 
 /// Never ends. `viewers` is how many there are.
-pub async fn silence_while_watched(mut viewers: watch::Receiver<usize>) {
+pub async fn silence_while_watched(mut viewers: watch::Receiver<usize>, settings: watch::Receiver<Settings>) {
+    let mut wanted = settings.clone();
     while viewers.wait_for(|count| *count > 0).await.is_ok() {
+        let _ = wanted.wait_for(|s| s.silence).await;
+        if *viewers.borrow() == 0 {
+            continue;
+        }
         let mut muted = Vec::new();
+        // Not before the computer is locked.
+        let time = || settings.borrow().wait().max(LINGER);
         tokio::select! {
-            () = unwatched(&mut viewers, LINGER) => {}
+            () = unwatched(&mut viewers, time) => {}
+            _ = wanted.wait_for(|s| !s.silence) => {}
             () = mute_outputs(&mut muted) => {}
         }
         for mut helper in muted {
@@ -35,11 +44,11 @@ pub async fn silence_while_watched(mut viewers: watch::Receiver<usize>) {
     }
 }
 
-/// Wait until there has been no viewer for some time.
-pub async fn unwatched(viewers: &mut watch::Receiver<usize>, time: Duration) {
+/// Wait until there has been no viewer for some time, which is asked for when the last one leaves.
+pub async fn unwatched(viewers: &mut watch::Receiver<usize>, time: impl Fn() -> Duration) {
     loop {
         let _ = viewers.wait_for(|count| *count == 0).await;
-        if tokio::time::timeout(time, viewers.wait_for(|count| *count > 0)).await.is_err() {
+        if tokio::time::timeout(time(), viewers.wait_for(|count| *count > 0)).await.is_err() {
             return;
         }
     }

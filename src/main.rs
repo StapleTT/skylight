@@ -12,6 +12,7 @@ mod nvenc;
 mod pipeline;
 mod rate;
 mod server;
+mod settings;
 mod sound;
 mod source;
 mod speakers;

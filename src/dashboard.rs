@@ -1,13 +1,14 @@
-//! The page and what it asks for over HTTPS: pairing, the list of devices, and who watches.
+//! The page and what it asks for over HTTPS: pairing, the list of devices, who watches, and the settings of this computer.
 //!
 //! A paired device sends its secret as `Authorization: Bearer SECRET`. Other websites cannot use this, not even to show a
 //! code: browsers ask first before they send JSON or this header to another site, and nothing here answers that.
 use crate::display;
 use crate::server::Host;
+use crate::settings::Settings;
 use axum::extract::{ConnectInfo, Path, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -33,9 +34,11 @@ pub fn routes(host: Arc<Host>) -> Router {
         .route("/input.js", script(include_str!("../web/input.js")))
         .route("/clipboard.js", script(include_str!("../web/clipboard.js")))
         .route("/sound.js", script(include_str!("../web/sound.js")))
+        .route("/settings.js", script(include_str!("../web/settings.js")))
         .route("/speaker.js", script(include_str!("../web/speaker.js")))
         .route("/way", get(way))
         .route("/api/status", get(status))
+        .route("/api/settings", put(change_settings))
         .route("/api/code", post(show_code))
         .route("/api/devices", post(pair))
         .route("/api/devices/{id}", delete(remove))
@@ -100,7 +103,24 @@ async fn status(State(host): State<Arc<Host>>, headers: HeaderMap) -> Result<Jso
         .iter()
         .map(|d| json!({ "id": d.id, "name": d.name, "paired": d.paired, "used": d.used, "own": d.id == own, "watching": watching.as_ref() == Some(&d.id) }))
         .collect();
-    Ok(Json(json!({ "host": host.name, "virtual": host.is_virtual(), "devices": devices })))
+    Ok(Json(
+        json!({ "host": host.name, "virtual": host.is_virtual(), "devices": devices, "settings": host.settings.get() }),
+    ))
+}
+
+async fn change_settings(State(host): State<Arc<Host>>, headers: HeaderMap, Json(new): Json<Settings>) -> Result<StatusCode, Problem> {
+    authorize(&host, &headers)?;
+    host.settings.set(new).map_err(|e| Problem(StatusCode::BAD_REQUEST, format!("{e:#}")))?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Without any device, nobody could turn pairing on again.
+fn check_pairing(host: &Host) -> Result<(), Problem> {
+    if host.settings.get().pairing || host.devices.all().is_empty() {
+        return Ok(());
+    }
+    let text = "New devices are turned off. Turn them on in the settings, on a device that is already paired.";
+    Err(Problem(StatusCode::FORBIDDEN, text.into()))
 }
 
 /// So that only JSON is taken, see above.
@@ -108,6 +128,7 @@ async fn status(State(host): State<Arc<Host>>, headers: HeaderMap) -> Result<Jso
 struct Nothing {}
 
 async fn show_code(State(host): State<Arc<Host>>, Json(Nothing {}): Json<Nothing>) -> Result<StatusCode, Problem> {
+    check_pairing(&host)?;
     let refuse = |error: anyhow::Error| Problem(StatusCode::TOO_MANY_REQUESTS, error.to_string());
     // Or somebody who only sees the lock screen could let a device in.
     if display::is_locked().await? {
@@ -132,6 +153,7 @@ struct Candidate {
 }
 
 async fn pair(State(host): State<Arc<Host>>, Json(new): Json<Candidate>) -> Result<Json<Value>, Problem> {
+    check_pairing(&host)?;
     let secret = host
         .devices
         .pair(&new.code, &new.name)

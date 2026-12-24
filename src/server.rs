@@ -29,7 +29,8 @@ use crate::devices::{self, Devices, write_private};
 use crate::display::{self, Mode, Request};
 use crate::input::Input;
 use crate::pipeline::{self, Command, Frame, Limits, Viewer};
-use crate::rate::{self, Rate};
+use crate::rate::Rate;
+use crate::settings::Store;
 use crate::sound::Sound;
 use crate::speakers;
 use anyhow::{Context, Result, ensure};
@@ -89,6 +90,7 @@ pub struct Host {
     /// Of this computer.
     pub name: String,
     pub devices: Devices,
+    pub settings: Store,
     /// Of the stream's certificate.
     pub fingerprint: Mutex<[u8; 32]>,
     output: String,
@@ -177,6 +179,7 @@ pub fn run(output: &str, address: SocketAddr) -> Result<()> {
     let host = Arc::new(Host {
         name: std::fs::read_to_string("/proc/sys/kernel/hostname")?.trim().to_owned(),
         devices: Devices::load(&folder)?,
+        settings: Store::load(&folder)?,
         fingerprint: Mutex::new(fingerprint(&identity)),
         output: output.clone(),
         commands,
@@ -189,7 +192,8 @@ pub fn run(output: &str, address: SocketAddr) -> Result<()> {
     std::thread::spawn(move || pipeline::run(&output, receiver));
     tokio::runtime::Runtime::new()?.block_on(async {
         if is_virtual {
-            tokio::spawn(display::run(host.viewers.subscribe(), requests));
+            let host = host.clone();
+            tokio::spawn(async move { display::run(host.viewers.subscribe(), requests, &host.settings).await });
         }
         serve(host, address, identity, page_identity(&folder)?).await
     })
@@ -215,7 +219,7 @@ async fn serve(host: Arc<Host>, address: SocketAddr, identity: Identity, page_id
         }
     });
 
-    tokio::spawn(speakers::silence_while_watched(host.viewers.subscribe()));
+    tokio::spawn(speakers::silence_while_watched(host.viewers.subscribe(), host.settings.follow()));
 
     let tls = axum_server::tls_rustls::RustlsConfig::from_der(
         page_identity.certificate_chain().as_slice().iter().map(|c| c.der().to_vec()).collect(),
@@ -286,15 +290,17 @@ async fn watch_screen(host: Arc<Host>, session: IncomingSession) -> Result<()> {
         let mut lines = BufReader::new(lines);
         let secret = read_line(&mut lines, MAX_LINE).await?;
         let visit = read_line(&mut lines, MAX_LINE).await?;
+        let limit = read_line(&mut lines, MAX_LINE).await?;
         let window = read_line(&mut lines, MAX_LINE).await?;
-        Ok((connection, reply, lines, secret, visit, window))
+        Ok((connection, reply, lines, secret, visit, limit, window))
     };
-    let (connection, mut reply, mut lines, secret, visit, window) =
+    let (connection, mut reply, mut lines, secret, visit, limit, window) =
         tokio::time::timeout(Duration::from_secs(10), hello).await.context("said nothing")??;
     let Some(device) = host.devices.find(&secret) else {
         say_goodbye(&connection, &mut reply, "this device is not paired").await;
         anyhow::bail!("is not paired");
     };
+    let limit: u32 = limit.strip_prefix("limit ").context("did not tell its limit")?.parse()?;
     let window = window_size(window.strip_prefix("screen ").context("did not tell its size")?)?;
     if let Err(error) = host.admit(&visit).await {
         say_goodbye(&connection, &mut reply, &format!("{error:#}")).await;
@@ -318,12 +324,13 @@ async fn watch_screen(host: Arc<Host>, session: IncomingSession) -> Result<()> {
     }
 
     let (sender, frames) = mpsc::unbounded_channel();
+    let rate = Rate::new(limit as u64 * 1_000_000);
     let limits = Arc::new(Limits {
-        bitrate: AtomicU64::new(rate::START),
+        bitrate: AtomicU64::new(rate.target()),
         busy_until: AtomicU64::new(0),
     });
     let network = Arc::new(Network {
-        rate: Mutex::new(Rate::new()),
+        rate: Mutex::new(rate),
         limits: limits.clone(),
     });
     host.commands.send(Command::Watch(Viewer { frames: sender, limits }))?;

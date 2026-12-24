@@ -43,6 +43,12 @@ try {
   browser = await startBrowser();
   await browser.open(link); await wait(1500);
   check("off for the next viewer", muted(second));
+  const silence = (isOn) => browser.evaluate(`fetch("/api/settings", { method: "PUT", headers: { "content-type": "application/json", authorization: "Bearer spike" }, body: '{ "silence": ${isOn} }' }).then((a) => a.status)`);
+  check("the setting can be changed", (await silence(false)) === 204); await wait(700);
+  check("on at once when they are not to be silent", !muted(second));
+  check("what the user muted is left alone", muted(first));
+  await silence(true); await wait(700);
+  check("off at once when they are again", muted(second));
   sh(`wpctl set-default ${first}`); await wait(1000);
   sh(`kill -KILL ${host}`); await wait(700);
   check("on again when skylight is killed", !muted(second));

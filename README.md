@@ -49,6 +49,23 @@ the picture. A virtual screen gets the size of the full screen from the start. B
 The coloured light on the page (`#light`) is plain CSS. `web/dashboard.js` puts it behind the panel in use, dims it while the computer
 does not answer, and lets it grow along with the first picture. It then rests, so that the stream has the GPU for itself. The font is Readex Pro, under the licence in `web/fonts/OFL.txt`.
 
+## Settings
+
+The "Settings" button on the dashboard has two groups. Every change is saved at once.
+
+**This device** is kept in the browser (`web/settings.js`) and counts from the next stream on: auto fullscreen, sound, shared clipboard,
+window scaling (of the virtual screen), a data limit (2 to 50 Mbps for the picture; sound adds about 0.3), and statistics and info over
+the picture.
+
+**The computer** is kept in `~/.local/share/skylight/settings.json` (`src/settings.rs`) and counts at once, for every device: lock when the
+stream ends, the lock delay (10 seconds to 10 minutes, during which its screens stay off; it also counts without locking), mute speakers while
+streaming, and allow new devices to pair.
+
+- Any paired device can change these, as it can use the mouse and keyboard anyway.
+- Without locking, whoever is in the room can use the computer as soon as its screens are back on.
+- With new devices turned off, nobody can ask for a code. If no device is paired any more, pairing works again.
+- After editing the file by hand, start skylight again.
+
 ## From outside the home
 
 Do not forward a port on the router: whoever finds a way past the pairing controls the computer. Use a private network instead, which
@@ -67,13 +84,13 @@ only your own devices can reach. With [Tailscale](https://tailscale.com), on bot
 It follows the window when that changes, in about 0.7 seconds. While somebody watches, **the computer's own screens are off**
 and their windows are on the virtual one, so nobody in the room sees them.
 
-Ten seconds after the last viewer has left, **the computer is locked**, and then everything goes back: the screens, their
+Ten seconds after the last viewer has left (see Settings), **the computer is locked**, and then everything goes back: the screens, their
 windows and the cursor theme. That also happens when skylight is stopped or crashes. Whoever connects again has to unlock it.
 
 - It locks with `loginctl lock-session`, which hypridle and others listen to. If that does nothing for 3 seconds, it starts
   hyprlock. If the computer still is not locked then, the screens come back anyway and skylight says so.
 - Screens that were asleep go back to sleep.
-- A viewer who vanishes without a word is noticed after 10 seconds, so then it takes 20.
+- A viewer who vanishes without a word is noticed after 10 seconds, so then it takes 10 more.
 - The way back is `hyprctl reload`, which also undoes other settings that were only made with `hyprctl`.
 - Sizes are rounded down by a few pixels where the scale needs it, and scales to quarters. H.264 allows up to 4096 pixels.
 - It needs Hyprland with a configuration in Lua.
@@ -128,7 +145,7 @@ Text only, up to 1 MiB, with `wl-clipboard`.
 ## Sound
 
 The page plays what the computer plays, as 160 kbps Opus. The computer's own speakers are muted while somebody
-watches, and turned on again 30 seconds after the last viewer left, or at once when skylight ends, even by a crash. Speakers
+watches, and turned on again 30 seconds after the last viewer left (or after the wait in the settings, if that is longer), or at once when skylight ends, even by a crash. Speakers
 that were muted before stay muted. After a power cut they may have to be turned on by hand. Somebody at the computer can turn
 them on at any time.
 
@@ -231,6 +248,7 @@ Lessons:
     spike/hidden.sh spike/screen.mjs drop                      # connecting again: short interruptions, another browser
     spike/hidden.sh spike/screen.mjs away                      # the same: a viewer that sleeps for longer
     spike/hidden.sh spike/pairing.mjs                          # pairing, the dashboard, and getting around them
+    spike/hidden.sh spike/settings.mjs                         # the settings, and whether skylight does what they say
     spike/hidden.sh spike/service.mjs                          # the service, and what happens when it is stopped or crashes
     spike/record.sh 90                                         # a real run, recording network, screens and connections
     OUTPUT=DP-3 cargo test -- --ignored --nocapture            # names the cursor of the real screen for 10 seconds

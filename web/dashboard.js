@@ -1,10 +1,12 @@
-// Pairs this device, starts the stream and lists the paired devices. The requests are described in src/dashboard.rs.
+// Pairs this device, starts the stream, lists the paired devices and shows the settings. The requests are described in src/dashboard.rs.
 import { toggleFullscreen } from "./input.js";
+import { set, settings } from "./settings.js";
 import { leave, stream } from "./stream.js";
 
 const SECRET = "skylight"; // where the browser keeps what the host gave this device
 const REFRESH = 5000; // milliseconds
 const WATCHING = "#stream"; // in the address while the stream is shown, so that a reload or a bookmark goes straight to it
+const SETTINGS = "#settings";
 const get = (id) => document.getElementById(id);
 const canStream = globalThis.WebTransport && globalThis.VideoDecoder;
 
@@ -47,7 +49,8 @@ function show(next) {
   document.body.classList.toggle("open", isPlayer);
   if (isPlayer) scrollTo(0, 0);
   // The dashboard fades out as it was.
-  if (!isPlayer) for (const id of ["loading", "pairing", "home"]) get(id).hidden = id !== next;
+  if (!isPlayer) for (const id of ["loading", "pairing", "home", "settings"]) get(id).hidden = id !== next;
+  get("open-settings").hidden = next !== "home";
   light.classList.remove("resting");
   light.classList.add("moving");
   clearTimeout(stopping);
@@ -193,7 +196,9 @@ async function refresh() {
   if (error) {
     if (error instanceof Unpaired) return startPairing();
     setAsleep(true);
-    if (isShown("home")) {
+    get("host-settings").disabled = true;
+    if (isShown("settings")) get("settings-problem").textContent = error.message;
+    else if (isShown("home")) {
       get("start").disabled = true;
       get("state").textContent = error.message;
     } else {
@@ -208,15 +213,65 @@ async function refresh() {
   get("state").textContent = !canStream ? "This browser cannot show the stream. Try a recent Chrome, Edge or Firefox."
     : watching ? `${watching.own ? "This device" : watching.name} is watching now. Starting here ends the stream there.` : "Ready. Nobody is watching.";
   get("start").disabled = !canStream;
-  get("virtual").hidden = !status.virtual;
+  showHostSettings(status);
   listDevices(status.devices);
   setAsleep(false);
-  if (!isShown("home")) show("home");
+  const place = location.hash === SETTINGS ? "settings" : "home";
+  if (!isShown(place)) show(place);
 }
 
+// Settings. Those of the computer are shown as it last told them, so one that could not be saved goes back.
+
+let hostSettings = null;
+let saving = 0; // changes that are not saved yet
+let saved = Promise.resolve(); // after those before it
+const WAITS = { 10: "Ten seconds", 30: "Half a minute", 60: "A minute", 300: "Five minutes", 600: "Ten minutes" };
+
+const fill = (place, values) => place.querySelectorAll("[name]").forEach((field) => {
+  if (field.type === "checkbox") field.checked = values[field.name];
+  else field.value = values[field.name];
+});
+const valueOf = (field) => (field.type === "checkbox" ? field.checked : Number(field.value));
+
+function showHostSettings({ host, virtual, settings: now }) {
+  const { lock, wait } = now;
+  get("virtual").hidden = !virtual;
+  get("virtual").textContent = `The computer's own screens are off while you watch. ${WAITS[wait] ?? `${wait} seconds`} after you leave, ${lock ? "it locks and they come back on" : "they come back on, unlocked"}.`;
+  document.querySelectorAll("[data-virtual]").forEach((row) => (row.hidden = !virtual));
+  for (const name of [get("host-title"), ...get("host-settings").querySelectorAll("bdi")]) name.textContent = host;
+  if (saving) return;
+  if (get("host-settings").disabled) get("settings-problem").textContent = "";
+  get("host-settings").disabled = false;
+  hostSettings = now;
+  fill(get("host-settings"), now);
+}
+
+fill(get("device-settings"), settings);
+get("device-settings").onchange = ({ target }) => set(target.name, valueOf(target));
+get("host-settings").onchange = ({ target }) => {
+  const wanted = (hostSettings = { ...hostSettings, [target.name]: valueOf(target) });
+  saving++;
+  get("settings-problem").textContent = "";
+  saved = saved.then(() => ask("PUT", "settings", wanted)).catch((error) => {
+    get("settings-problem").textContent = `This was not saved. ${error.message}`;
+  }).then(() => --saving || refresh());
+};
+get("open-settings").onclick = () => {
+  history.pushState(null, "", SETTINGS);
+  show("settings");
+  scrollTo(0, 0);
+  get("choices").scrollTop = 0;
+  get("close-settings").focus({ focusVisible: false });
+};
+get("close-settings").onclick = () => {
+  history.pushState(null, "", location.pathname);
+  show("home");
+  get("open-settings").focus({ focusVisible: false });
+};
+
 get("address").textContent = location.origin;
-setInterval(() => (isShown("home") || isShown("loading")) && !document.hidden && refresh(), REFRESH);
-document.addEventListener("visibilitychange", () => !document.hidden && isShown("home") && refresh());
+setInterval(() => ["home", "loading", "settings"].some(isShown) && !document.hidden && refresh(), REFRESH);
+document.addEventListener("visibilitychange", () => !document.hidden && (isShown("home") || isShown("settings")) && refresh());
 
 // The stream. It connects while the dashboard is still there, which then turns into the first picture.
 
@@ -247,6 +302,7 @@ function setConnecting(isConnecting) {
 async function watch() {
   if (phase === "ended") closePlayer();
   if (phase) return;
+  if (view === "settings") show("home");
   phase = "connecting";
   morphing?.finish();
   const player = get("player");
@@ -259,7 +315,7 @@ async function watch() {
   let problem = "";
   try {
     // Browsers only allow full screen for a few seconds after a click. Safari on phones never does.
-    await stream(localStorage.getItem(SECRET), document.fullscreenEnabled && navigator.userActivation?.isActive !== false);
+    await stream(localStorage.getItem(SECRET), settings.fullscreen && document.fullscreenEnabled && navigator.userActivation?.isActive !== false);
   } catch (error) {
     console.error(error);
     problem = error.message;
@@ -283,7 +339,7 @@ async function arrive() {
   phase = "arriving";
   const stage = get("stage");
   stage.onclick = null;
-  if (!document.fullscreenElement && document.fullscreenEnabled) {
+  if (settings.fullscreen && !document.fullscreenElement && document.fullscreenEnabled) {
     // After a reload or a long wait it takes another click.
     const fill = () => toggleFullscreen().catch(() => {});
     await toggleFullscreen().catch(() => (stage.onclick = () => ((stage.onclick = null), document.fullscreenElement || fill())));
@@ -338,8 +394,9 @@ get("stop").onclick = stop;
 get("back").onclick = stop;
 get("retry").onclick = watch;
 addEventListener("popstate", () => {
-  if (location.hash !== WATCHING) stop();
-  else watch();
+  if (location.hash === WATCHING) watch();
+  else if (phase) stop();
+  else refresh();
 });
 
 if (location.hash === WATCHING && localStorage.getItem(SECRET) && canStream) watch();

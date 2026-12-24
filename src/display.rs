@@ -1,9 +1,11 @@
 //! A screen of its own for the viewer, in the size and scale of the viewer's window. The computer's other screens are off
 //! meanwhile, so their windows are on this one, and nobody in the room sees them.
 // ponytail: Hyprland with a Lua configuration only
+use crate::settings::Store;
 use crate::speakers::unwatched;
 use crate::theme;
 use anyhow::{Context, Result, bail, ensure};
+use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 use tokio::process::{Child, Command};
@@ -13,8 +15,6 @@ use tokio::time::{Instant, sleep};
 pub const NAME: &str = "SKYLIGHT";
 /// Twice the stream's rate, so that a picture never waits long for the next refresh.
 const REFRESH: u32 = 120;
-/// The screen stays this long after the last viewer, so that reloading the page does not rearrange everything twice.
-const LINGER: Duration = Duration::from_secs(10);
 /// Longest wait for Hyprland to change its screens.
 const SETTLE: Duration = Duration::from_secs(3);
 /// Desktop shells ask for the list of screens after each change. If the next change comes before the answer, they may show
@@ -37,7 +37,7 @@ if locked && hyprctl activeworkspace | grep -q 'windows: 0$'; then
 fi
 "#;
 
-/// Locks the computer and brings the other screens back. It runs after WORKSPACE, once its input is closed, which also
+/// Locks the computer, unless its settings say otherwise, and brings the other screens back. It runs after WORKSPACE, once its input is closed, which also
 /// happens when skylight crashes.
 const RESTORE: &str = r#"
 asleep=$(hyprctl monitors | grep 'dpmsStatus: 0$')
@@ -49,7 +49,7 @@ wait_locked() {
   false
 }
 # First, so that nobody sees anything on the other screens.
-if ! locked; then
+if ! locked && ! grep -q '"lock": false' "$4"; then
   # A service is in no session itself.
   loginctl lock-session "${XDG_SESSION_ID:-$(loginctl show-user "$(id -u)" -p Display --value)}"
   if ! wait_locked; then
@@ -113,13 +113,14 @@ pub struct Request {
     pub done: oneshot::Sender<Result<()>>,
 }
 
-/// Never ends. `viewers` is how many there are.
-pub async fn run(mut viewers: watch::Receiver<usize>, mut requests: mpsc::UnboundedReceiver<Request>) {
+/// Never ends. `viewers` is how many there are. The screen stays for some time after the last one, so that reloading the page
+/// does not rearrange everything twice.
+pub async fn run(mut viewers: watch::Receiver<usize>, mut requests: mpsc::UnboundedReceiver<Request>, settings: &Store) {
     while viewers.wait_for(|count| *count > 0).await.is_ok() {
         let mut restorer = None;
         tokio::select! {
-            () = unwatched(&mut viewers, LINGER) => {}
-            () = hold(&mut requests, &mut restorer) => {}
+            () = unwatched(&mut viewers, || settings.get().wait()) => {}
+            () = hold(&mut requests, &mut restorer, &settings.path) => {}
         }
         if let Some(mut restorer) = restorer {
             drop(restorer.stdin.take());
@@ -129,12 +130,12 @@ pub async fn run(mut viewers: watch::Receiver<usize>, mut requests: mpsc::Unboun
 }
 
 /// Keep the screens as requested. Never ends.
-async fn hold(requests: &mut mpsc::UnboundedReceiver<Request>, restorer: &mut Option<Child>) {
+async fn hold(requests: &mut mpsc::UnboundedReceiver<Request>, restorer: &mut Option<Child>, settings: &Path) {
     let mut held = None;
     loop {
         tokio::select! {
             Some(Request { mode, done }) = requests.recv() => {
-                let result = apply(mode, restorer).await;
+                let result = apply(mode, restorer, settings).await;
                 held = result.is_ok().then_some(mode);
                 let _ = done.send(result);
             }
@@ -142,7 +143,7 @@ async fn hold(requests: &mut mpsc::UnboundedReceiver<Request>, restorer: &mut Op
                 if let Some(mode) = held
                     && let Ok(screens) = screens().await
                     && !(is_ready(&screens, mode) && is_alone(&screens))
-                    && let Err(error) = apply(mode, restorer).await
+                    && let Err(error) = apply(mode, restorer, settings).await
                 {
                     eprintln!("cannot keep the virtual screen: {error:#}");
                     held = None;
@@ -152,7 +153,7 @@ async fn hold(requests: &mut mpsc::UnboundedReceiver<Request>, restorer: &mut Op
     }
 }
 
-async fn apply(mode: Mode, restorer: &mut Option<Child>) -> Result<()> {
+async fn apply(mode: Mode, restorer: &mut Option<Child>, settings: &Path) -> Result<()> {
     let exists = |screens: &[Screen]| screens.iter().any(|s| s.name == NAME);
     let is_new = !exists(&screens().await?);
     let find = crate::helper(&["sh", "-c", &format!("{WORKSPACE} echo $workspace")]).output().await?;
@@ -165,6 +166,7 @@ async fn apply(mode: Mode, restorer: &mut Option<Child>) -> Result<()> {
         let started = Command::new("sh")
             .args(["-c", &format!("trap '' INT TERM HUP\ncat >/dev/null\n{WORKSPACE}{RESTORE}")])
             .args(["sh", NAME, &cursors, &size])
+            .arg(settings)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .process_group(0) // or Ctrl+C would reach its programs as well

@@ -10,7 +10,8 @@ export class Clipboard {
   waiting = null; // text from the host that the browser has not taken yet
   hostIsNewer = false; // something was copied there, and nothing can have been copied here since
 
-  constructor(say) {
+  constructor(say, isShared) {
+    this.isShared = isShared;
     this.say = say;
     this.stop = new AbortController();
     const on = (type, act) => addEventListener(type, act, { capture: true, signal: this.stop.signal });
@@ -22,7 +23,7 @@ export class Clipboard {
 
   // `line` is null when the host has something that it does not pass on, like a picture.
   fromHost(line) {
-    if (!document.hasFocus()) return;
+    if (!this.isShared || !document.hasFocus()) return;
     this.hostIsNewer = true;
     this.waiting = line === null ? null : unescape(line);
     this.write();
@@ -43,7 +44,7 @@ export class Clipboard {
   // Tell the host what was pasted here, unless it has that or something newer.
   toHost(pasted) {
     const text = pasted.replaceAll("\r\n", "\n");
-    if (this.hostIsNewer || !text || text === this.known) return;
+    if (!this.isShared || this.hostIsNewer || !text || text === this.known) return;
     if (new TextEncoder().encode(text).length > LONGEST) return console.warn("clipboard: too long to paste");
     this.known = text;
     this.say(`clipboard ${escape(text)}`);
