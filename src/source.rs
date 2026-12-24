@@ -6,7 +6,6 @@ use rustix::fs::MemfdFlags;
 use std::fs::File;
 use std::io::Write;
 use std::os::fd::AsFd;
-use std::sync::mpsc::Sender;
 use std::time::Duration;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{
@@ -29,8 +28,9 @@ struct State {
     size: Option<(u32, u32)>,
 }
 
-/// Draw `frames` frames at `fps` on an output, sending the time each was committed.
-pub fn run(output: &str, fps: u32, commits: Sender<(u32, u64)>) -> Result<()> {
+/// Draw frames at `fps` on an output until `committed`, called with each frame's number and time, returns false.
+/// The page scrolls by `step` rows per frame; a large, odd step makes a picture that needs all the bitrate it can get.
+pub fn run(output: &str, fps: u32, step: u32, committed: impl Fn(u32, u64) -> bool) -> Result<()> {
     let connection = Connection::connect_to_env()?;
     let (globals, mut queue) = registry_queue_init::<State>(&connection)?;
     let qh = queue.handle();
@@ -117,11 +117,11 @@ pub fn run(output: &str, fps: u32, commits: Sender<(u32, u64)>) -> Result<()> {
             surface.damage_buffer(0, 0, i32::MAX, i32::MAX);
             surface.commit();
         }
-        viewport.set_source(0.0, (number * 6 % h) as f64, w as f64, h as f64);
+        viewport.set_source(0.0, (number.wrapping_mul(step) % h) as f64, w as f64, h as f64);
         page.commit();
         let at = now();
         connection.flush()?;
-        if commits.send((number, at)).is_err() {
+        if !committed(number, at) {
             break;
         }
         queue.dispatch_pending(&mut state)?;

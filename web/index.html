@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>skylight</title>
+<style>
+  html, body { height: 100%; margin: 0; background: #000; color: #ddd; font: 14px system-ui, sans-serif; }
+  #stage { height: 100%; outline: none; touch-action: none; }
+  #stage:not(:focus) { outline: 2px solid #fff8; outline-offset: -2px; } /* keys do not go to the host */
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+  #message { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 2em; background: #000a; }
+  #message:empty { display: none; }
+  #panel { position: fixed; top: 8px; right: 8px; display: grid; gap: 6px; justify-items: end; pointer-events: none; }
+  :fullscreen #fullscreen { display: none; }
+  button { font: inherit; color: inherit; background: #000b; border: 1px solid #fff4; border-radius: 6px; padding: 4px 10px; pointer-events: auto; }
+  #stats { margin: 0; padding: 6px 10px; background: #000b; border-radius: 6px; font: 12px ui-monospace, monospace; white-space: pre; }
+  #stats:empty { display: none; }
+</style>
+<div id="stage" tabindex="0" role="application" aria-label="Host screen. Control Alt Shift Q stops sending keys to it.">
+  <canvas id="screen"></canvas>
+</div>
+<div id="message" role="status">Connecting…</div>
+<div id="panel">
+  <button id="fullscreen" title="Ctrl+Alt+Shift+F">Full screen</button>
+  <button id="sound" hidden>Turn on sound</button>
+  <pre id="stats" aria-hidden="true"></pre>
+</div>
+<script type="module" src="/stream.js"></script>
+</html>

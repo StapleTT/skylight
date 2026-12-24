@@ -25,6 +25,8 @@ pub struct VulkanEncoder {
     capacity: u64,
     fps: u32,
     bitrate: u64,
+    /// Bitrate the video session is set to, which every frame has to repeat.
+    active_bitrate: u64,
     quality: u32,
     frame: u64,
     since_idr: u32,
@@ -205,12 +207,17 @@ impl VulkanEncoder {
                 capacity,
                 fps,
                 bitrate,
+                active_bitrate: bitrate,
                 quality,
                 frame: 0,
                 since_idr: 0,
                 idr_count: 0,
             })
         }
+    }
+
+    pub fn set_bitrate(&mut self, bitrate: u64) {
+        self.bitrate = bitrate;
     }
 
     /// Encode one screen image and append it to `out` as Annex B.
@@ -295,18 +302,23 @@ impl VulkanEncoder {
             // Optional in the specification, but without it NVIDIA's driver (620.85) fails vkEndCommandBuffer
             // with ERROR_INVALID_VIDEO_STD_PARAMETERS_KHR.
             let mut h264_layer = vk::VideoEncodeH264RateControlLayerInfoKHR::default();
-            let layer = [vk::VideoEncodeRateControlLayerInfoKHR::default()
-                .average_bitrate(self.bitrate)
-                .max_bitrate(self.bitrate)
-                .frame_rate_numerator(self.fps)
-                .frame_rate_denominator(1)
-                .push_next(&mut h264_layer)];
+            let mut h264_layer_after = h264_layer;
+            let fps = self.fps;
+            let layer = |bitrate| {
+                vk::VideoEncodeRateControlLayerInfoKHR::default()
+                    .average_bitrate(bitrate)
+                    .max_bitrate(bitrate)
+                    .frame_rate_numerator(fps)
+                    .frame_rate_denominator(1)
+            };
+            let before = [layer(self.active_bitrate).push_next(&mut h264_layer)];
+            let after = [layer(self.bitrate).push_next(&mut h264_layer_after)];
             // A buffer of one frame keeps every frame close to the same size.
             let window = 1000u32.div_ceil(self.fps);
-            let rate = || {
+            let rate = |layers| {
                 vk::VideoEncodeRateControlInfoKHR::default()
                     .rate_control_mode(vk::VideoEncodeRateControlModeFlagsKHR::CBR)
-                    .layers(&layer)
+                    .layers(layers)
                     .virtual_buffer_size_in_ms(window)
                     .initial_virtual_buffer_size_in_ms(window)
             };
@@ -316,7 +328,7 @@ impl VulkanEncoder {
                     .idr_period(u32::MAX)
                     .temporal_layer_count(1)
             };
-            let (mut rate1, mut rate2, mut h1, mut h2) = (rate(), rate(), h264_rate(), h264_rate());
+            let (mut rate1, mut rate2, mut h1, mut h2) = (rate(&before), rate(&after), h264_rate(), h264_rate());
             let mut begin = vk::VideoBeginCodingInfoKHR::default()
                 .video_session(self.session)
                 .video_session_parameters(self.parameters)
@@ -325,15 +337,19 @@ impl VulkanEncoder {
                 begin = begin.push_next(&mut rate1).push_next(&mut h1);
             }
             (self.queue.fp().cmd_begin_video_coding_khr)(self.cmd, &begin);
-            if first {
+            if first || self.bitrate != self.active_bitrate {
                 use vk::VideoCodingControlFlagsKHR as C;
                 let mut level = vk::VideoEncodeQualityLevelInfoKHR::default().quality_level(self.quality);
-                let control = vk::VideoCodingControlInfoKHR::default()
-                    .flags(C::RESET | C::ENCODE_RATE_CONTROL | C::ENCODE_QUALITY_LEVEL)
+                let mut control = vk::VideoCodingControlInfoKHR::default()
+                    .flags(C::ENCODE_RATE_CONTROL)
                     .push_next(&mut rate2)
-                    .push_next(&mut h2)
-                    .push_next(&mut level);
+                    .push_next(&mut h2);
+                if first {
+                    control = control.push_next(&mut level);
+                    control.flags |= C::RESET | C::ENCODE_QUALITY_LEVEL;
+                }
                 (self.queue.fp().cmd_control_video_coding_khr)(self.cmd, &control);
+                self.active_bitrate = self.bitrate;
             }
 
             let mut lists: StdVideoEncodeH264ReferenceListsInfo = std::mem::zeroed();

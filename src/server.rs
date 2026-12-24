@@ -1,0 +1,555 @@
+//! Serves the page over HTTPS and the stream over WebTransport, on the same port number.
+//!
+//! The browser opens one bidirectional stream for text lines. It first sends the token, and the host answers
+//! `size WIDTH HEIGHT`. After that the browser may send `ping X`, answered with `pong X MICROSECONDS`, `key` to ask for a
+//! key frame after its decoder failed, `decoded SEQUENCE` for every frame it has decoded, so that the host sends no more than it can take, and
+//! `stats TEXT` with measurements for the host to print. Mouse and keyboard are `move X Y` from 0 to 65535 across the
+//! screen, `button CODE 1|0`, `scroll RIGHT DOWN` in notches of a wheel, `press CODE 1|0` for keys, all with the codes of
+//! linux/input-event-codes.h, and `release` for everything held. While something is held, the browser has to say
+//! something at least every second, such as `hold`, or the host releases it. The host says `bye REASON` before it ends a stream.
+//! Both say `clipboard TEXT` with the text of `clipboard::escape`, the host when something was copied there and the browser
+//! before a paste. Without text, something was copied that is not passed on.
+//!
+//! Each video frame comes on its own unidirectional stream: a 28-byte little-endian header (sequence u32, flags u32 with
+//! bit 0 for key frames and bit 1 for repeats of a still picture, time shown and time encoded in microseconds as u64,
+//! encoder bitrate in kbps as u32), then Annex B. Sound comes the same way, with bit 2 of the flags set, sequences of its
+//! own. Each stream has 10 ms of Opus, after a copy of the packet before it and its length as u16, so that a lost packet need
+//! not be waited for. Silence is left out. Bit 3 is for a new look of the cursor: width, height and the position of the pixel
+//! that points as u16, then RGBA. Without a size there is none, and with
+//! only a height it is not known.
+use crate::capture::now;
+use crate::clipboard;
+use crate::cursor::Cursors;
+use crate::input::Input;
+use crate::pipeline::{self, Command, Frame, Limits, Viewer};
+use crate::rate::{self, Rate};
+use crate::sound::Sound;
+use crate::speakers;
+use anyhow::{Context, Result, ensure};
+use axum::{Router, http::header, response::Html, routing::get};
+use std::net::SocketAddr;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, mpsc::Sender};
+use std::time::{Duration, SystemTime};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
+use tokio::sync::{mpsc, watch};
+use wtransport::endpoint::IncomingSession;
+use wtransport::quinn;
+use wtransport::tls::{Certificate, CertificateChain, PrivateKey};
+use wtransport::{Connection, Endpoint, Identity, RecvStream, SendStream, ServerConfig, VarInt};
+
+/// Browsers accept a pinned certificate only when it is valid for 14 days or less.
+const STREAM_CERTIFICATE_DAYS: u32 = 13;
+const DAY: Duration = Duration::from_secs(86400);
+/// Bytes before the picture in each frame.
+const HEADER: usize = 28;
+/// A browser that says nothing for this long may be gone, so nothing it holds stays held.
+const SILENCE: Duration = Duration::from_secs(1);
+/// A browser that has not answered for this long is gone.
+const GONE: Duration = Duration::from_secs(10);
+/// Sound older than this is of no use any more.
+const SOUND_AGE: Duration = Duration::from_millis(300);
+/// Between two looks of the cursor, as an animated one changes with every refresh of the screen.
+const CURSOR_PAUSE: Duration = Duration::from_millis(30);
+/// Longest line of a browser that has not shown the token yet.
+const MAX_LINE: u64 = 256;
+
+/// What is known about the way to a browser, and what follows from it for the encoder.
+struct Network {
+    rate: Mutex<Rate>,
+    limits: Arc<Limits>,
+}
+
+impl Network {
+    fn update<T>(&self, change: impl FnOnce(&mut Rate) -> T) -> T {
+        let mut rate = self.rate.lock().unwrap();
+        let result = change(&mut rate);
+        self.limits.bitrate.store(rate.target(), Ordering::Relaxed);
+        self.limits.busy_until.store(rate.busy_until(), Ordering::Relaxed);
+        result
+    }
+}
+
+struct Host {
+    output: String,
+    token: String,
+    size: OnceLock<(u32, u32)>,
+    commands: Sender<Command>,
+    viewers: watch::Sender<usize>,
+}
+
+/// Counts a viewer for as long as it exists.
+struct Counted<'a>(&'a watch::Sender<usize>);
+
+impl<'a> Counted<'a> {
+    fn new(viewers: &'a watch::Sender<usize>) -> Self {
+        viewers.send_modify(|count| *count += 1);
+        Self(viewers)
+    }
+}
+
+impl Drop for Counted<'_> {
+    fn drop(&mut self) {
+        self.0.send_modify(|count| *count -= 1);
+    }
+}
+
+pub fn run(output: &str, address: SocketAddr) -> Result<()> {
+    let (commands, receiver) = std::sync::mpsc::channel();
+    let host = Arc::new(Host {
+        output: output.to_owned(),
+        token: random_token()?,
+        size: OnceLock::new(),
+        commands,
+        viewers: watch::Sender::new(0),
+    });
+    let (started, wait_started) = std::sync::mpsc::channel();
+    let output = output.to_owned();
+    std::thread::spawn(move || {
+        let result = pipeline::run(&output, receiver, |size| started.send(size).unwrap());
+        // Everything the encoder holds is released by now, so exiting cannot hang.
+        if let Err(error) = result {
+            eprintln!("Error: {error:#}");
+            std::process::exit(1);
+        }
+    });
+    // The thread ends the process if it cannot start.
+    let Ok(size) = wait_started.recv() else {
+        std::thread::park();
+        unreachable!()
+    };
+    host.size.set(size).unwrap();
+    tokio::runtime::Runtime::new()?.block_on(serve(host, address))
+}
+
+async fn serve(host: Arc<Host>, address: SocketAddr) -> Result<()> {
+    let identity = stream_identity()?;
+    let hash = Arc::new(Mutex::new(fingerprint(&identity)));
+    let endpoint = Arc::new(Endpoint::server(stream_config(address, identity)).context("stream port")?);
+
+    // Replace the stream's certificate well before it runs out. Open connections are not affected.
+    let (renewed, renewing) = (hash.clone(), endpoint.clone());
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(DAY * (STREAM_CERTIFICATE_DAYS / 2)).await;
+            let result = stream_identity().and_then(|identity| {
+                let hash = fingerprint(&identity);
+                renewing.reload_config(stream_config(address, identity), false)?;
+                *renewed.lock().unwrap() = hash;
+                Ok(())
+            });
+            if let Err(error) = result {
+                eprintln!("could not renew the stream certificate: {error:#}");
+            }
+        }
+    });
+
+    tokio::spawn(speakers::silence_while_watched(host.viewers.subscribe()));
+
+    let script = |text: &'static str| get(move || async move { ([(header::CONTENT_TYPE, "text/javascript")], text) });
+    let page = Router::new()
+        .route("/", get(|| async { Html(include_str!("../web/index.html")) }))
+        .route("/stream.js", script(include_str!("../web/stream.js")))
+        .route("/input.js", script(include_str!("../web/input.js")))
+        .route("/clipboard.js", script(include_str!("../web/clipboard.js")))
+        .route("/sound.js", script(include_str!("../web/sound.js")))
+        .route("/speaker.js", script(include_str!("../web/speaker.js")))
+        .route("/fingerprint", get(move || async move { format!("{:?}", hash.lock().unwrap()) }));
+    let identity = page_identity()?;
+    let tls = axum_server::tls_rustls::RustlsConfig::from_der(
+        identity.certificate_chain().as_slice().iter().map(|c| c.der().to_vec()).collect(),
+        identity.private_key().secret_der().to_vec(),
+    )
+    .await?;
+    let listener = std::net::TcpListener::bind(address).context("page port")?;
+    listener.set_nonblocking(true)?;
+    println!("open https://{address}/#{}", host.token);
+    let page = axum_server::from_tcp_rustls(listener, tls)?.serve(page.into_make_service());
+
+    let accept = async {
+        loop {
+            let session = endpoint.accept().await;
+            let host = host.clone();
+            tokio::spawn(async move {
+                let from = session.remote_address();
+                if let Err(error) = watch_screen(host, session).await {
+                    eprintln!("{from}: {error:#}");
+                }
+            });
+        }
+    };
+    tokio::select! {
+        result = page => Ok(result?),
+        () = accept => unreachable!(),
+    }
+}
+
+/// Handle one browser from its first packet until it leaves.
+async fn watch_screen(host: Arc<Host>, session: IncomingSession) -> Result<()> {
+    let hello = async {
+        let request = session.await?;
+        if request.path() != "/stream" {
+            request.not_found().await;
+            anyhow::bail!("asked for an unknown path");
+        }
+        let connection = request.accept().await?;
+        let (reply, lines) = connection.accept_bi().await?;
+        let mut lines = BufReader::new(lines);
+        let token = read_line(&mut lines, MAX_LINE).await?;
+        Ok((connection, reply, lines, token))
+    };
+    let (connection, mut reply, mut lines, token) = tokio::time::timeout(Duration::from_secs(10), hello).await.context("said nothing")??;
+    if !same(token.as_bytes(), host.token.as_bytes()) {
+        say_goodbye(&connection, &mut reply, "this link is no longer valid, use the newest one").await;
+        anyhow::bail!("sent a wrong token");
+    }
+    let _counted = Counted::new(&host.viewers);
+    let mut input = Input::new(&host.output)?;
+    let (w, h) = host.size.get().unwrap();
+    reply.write_all(format!("size {w} {h}\n").as_bytes()).await?;
+    eprintln!("{}: watching", connection.remote_address());
+
+    let (sender, frames) = mpsc::unbounded_channel();
+    let limits = Arc::new(Limits {
+        bitrate: AtomicU64::new(rate::START),
+        busy_until: AtomicU64::new(0),
+    });
+    let network = Arc::new(Network {
+        rate: Mutex::new(Rate::new()),
+        limits: limits.clone(),
+    });
+    host.commands.send(Command::Watch(Viewer { frames: sender, limits }))?;
+    let (copy, mut copied) = mpsc::unbounded_channel();
+    // Whichever ends first ends the other.
+    let result = tokio::select! {
+        result = answer(&host, &network, &mut input, &mut lines, &mut reply, &mut copied) => result,
+        result = send_frames(&host, &connection, frames, &network) => result,
+        result = send_sound(&connection) => result,
+        never = without("clipboard", clipboard::follow(&copy)) => never,
+        never = without("cursor shapes", send_cursors(&host.output, &connection)) => never,
+        _ = connection.closed() => Ok(Ended::Left),
+    };
+    if let Ok(Ended::TakenOver) = result {
+        say_goodbye(&connection, &mut reply, "it was opened in another browser").await;
+    }
+    connection.close(VarInt::from_u32(0), b"");
+    eprintln!("{}: left", connection.remote_address());
+    result.map(|_| ())
+}
+
+enum Ended {
+    Left,
+    TakenOver,
+}
+
+/// Tell the browser why its stream ends. The reason in a QUIC close does not reach scripts.
+async fn say_goodbye(connection: &Connection, reply: &mut SendStream, reason: &str) {
+    let say = async {
+        reply.write_all(format!("bye {reason}\n").as_bytes()).await?;
+        reply.finish().await // returns once the browser has it
+    };
+    let _ = tokio::time::timeout(Duration::from_secs(1), say).await;
+    connection.close(VarInt::from_u32(0), b"");
+}
+
+async fn answer(
+    host: &Host,
+    network: &Network,
+    input: &mut Input,
+    lines: &mut BufReader<RecvStream>,
+    reply: &mut SendStream,
+    copied: &mut mpsc::UnboundedReceiver<Option<String>>,
+) -> Result<Ended> {
+    let mut pasted = None;
+    loop {
+        let line = {
+            let mut line = std::pin::pin!(read_line(lines, 2 * clipboard::LONGEST + MAX_LINE));
+            loop {
+                tokio::select! {
+                    line = &mut line => break line?,
+                    Some(text) = copied.recv() => {
+                        if text.is_none() || text != pasted {
+                            let text = text.map(|t| format!(" {}", clipboard::escape(&t))).unwrap_or_default();
+                            reply.write_all(format!("clipboard{text}\n").as_bytes()).await?;
+                        }
+                    }
+                    _ = tokio::time::sleep(SILENCE) => input.release_all()?,
+                }
+            }
+        };
+        match line.split_once(' ') {
+            Some(("move", at)) => {
+                let (x, y) = pair(at)?;
+                input.move_to(x, y)?;
+            }
+            Some(("button", change)) => {
+                let (button, down) = pair::<u32>(change)?;
+                input.button(button, down != 0)?;
+            }
+            Some(("press", change)) => {
+                let (key, down) = pair::<u32>(change)?;
+                input.key(key, down != 0)?;
+            }
+            Some(("scroll", distance)) => {
+                let (right, down) = pair(distance)?;
+                input.scroll(right, down)?;
+            }
+            Some(("clipboard", text)) => {
+                let text = clipboard::unescape(text);
+                if let Err(error) = clipboard::copy(&text).await {
+                    eprintln!("cannot paste: {error:#}");
+                }
+                pasted = Some(text); // it comes back as something copied here
+            }
+            None if line == "hold" => {}
+            None if line == "release" => input.release_all()?,
+            Some(("ping", echo)) => reply.write_all(format!("pong {echo} {}\n", now() / 1000).as_bytes()).await?,
+            Some(("decoded", sequence)) => {
+                let sequence = sequence.parse().context("sent a wrong sequence")?;
+                network.update(|rate| rate.decoded(now(), sequence));
+            }
+            Some(("stats", text)) => {
+                let text: String = text.chars().filter(|c| !c.is_control()).collect(); // it goes to a terminal
+                eprintln!("viewer: {text}, holds back {}", network.update(|rate| rate.held()));
+            }
+            None if line == "key" => {
+                network.update(Rate::decoder_restarted);
+                host.commands.send(Command::KeyFrame)?;
+            }
+            None if line.is_empty() => return Ok(Ended::Left), // the browser closed the stream
+            _ => anyhow::bail!("sent an unknown message"),
+        }
+    }
+}
+
+/// Say so when a part that can be done without fails, and then never end.
+async fn without(what: &str, part: impl Future<Output = Result<()>>) -> Result<Ended> {
+    if let Err(error) = part.await {
+        eprintln!("no {what}: {error:#}");
+    }
+    std::future::pending().await
+}
+
+async fn send_cursors(output: &str, connection: &Connection) -> Result<()> {
+    let mut cursors = Cursors::new(output)?;
+    for sequence in 0u32.. {
+        let cursor = cursors.next().await?;
+        let mut stream = connection.open_uni().await?.await?;
+        stream.set_priority(i32::MAX);
+        let mut content = vec![0; HEADER];
+        content[..4].copy_from_slice(&sequence.to_le_bytes());
+        content[4..8].copy_from_slice(&8u32.to_le_bytes());
+        for number in [cursor.width, cursor.height, cursor.hotspot.0, cursor.hotspot.1] {
+            content.extend(number.to_le_bytes());
+        }
+        content.extend(cursor.pixels);
+        stream.write_all(&content).await?;
+        tokio::spawn(async move { stream.finish().await });
+        tokio::time::sleep(CURSOR_PAUSE).await;
+    }
+    Ok(())
+}
+
+/// Ends only when the connection does. A computer without sound can still be watched.
+async fn send_sound(connection: &Connection) -> Result<Ended> {
+    let mut sequence = 0u32;
+    let mut told = false;
+    let mut before = Vec::new();
+    loop {
+        let result = async {
+            let mut sound = Sound::new()?;
+            loop {
+                let packet = sound.next().await?;
+                told = false;
+                // The connection is watched elsewhere, so a stream that cannot be opened is not reported here.
+                let Ok(opening) = connection.open_uni().await else { continue };
+                let Ok(mut stream) = opening.await else { continue };
+                stream.set_priority(i32::MAX); // before any picture
+                let mut header = [0; HEADER];
+                header[..4].copy_from_slice(&sequence.to_le_bytes());
+                header[4..8].copy_from_slice(&4u32.to_le_bytes());
+                header[8..16].copy_from_slice(&(packet.played / 1000).to_le_bytes());
+                header[16..24].copy_from_slice(&(now() / 1000).to_le_bytes());
+                sequence = sequence.wrapping_add(1);
+                let content = [&header, &(before.len() as u16).to_le_bytes()[..], &before, &packet.data].concat();
+                before = packet.data;
+                tokio::spawn(async move {
+                    let send = async {
+                        stream.write_all(&content).await?;
+                        stream.finish().await
+                    };
+                    if tokio::time::timeout(SOUND_AGE, send).await.is_err() {
+                        let _ = stream.reset(VarInt::from_u32(0));
+                    }
+                });
+            }
+        };
+        let result: Result<()> = result.await;
+        if let Err(error) = result
+            && !told
+        {
+            eprintln!("no sound: {error:#}");
+            told = true;
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+}
+
+async fn send_frames(host: &Host, connection: &Connection, mut frames: mpsc::UnboundedReceiver<Frame>, network: &Arc<Network>) -> Result<Ended> {
+    let (abandon, _) = watch::channel(());
+    let mut stuck = false;
+    let mut sequence = 0u32;
+    // Ends when another browser takes over.
+    while let Some(frame) = frames.recv().await {
+        // Each frame needs those before it, so one can only be skipped along with all up to the next key frame.
+        if stuck && !frame.key {
+            continue;
+        }
+        stuck = false;
+        let hopeless = network.update(|rate| {
+            let hopeless = rate.hopeless(now());
+            if hopeless {
+                rate.abandoned(now());
+            }
+            hopeless
+        });
+        if hopeless {
+            abandon.send_replace(());
+            host.commands.send(Command::KeyFrame)?;
+            stuck = true;
+            continue;
+        }
+        let mut stream = connection.open_uni().await?.await?;
+        stream.set_priority(-(sequence as i32)); // older frames first
+        let mut header = [0; HEADER];
+        header[..4].copy_from_slice(&sequence.to_le_bytes());
+        header[4..8].copy_from_slice(&(frame.key as u32 | (frame.repeat as u32) << 1).to_le_bytes());
+        header[8..16].copy_from_slice(&(frame.presented / 1000).to_le_bytes());
+        header[16..24].copy_from_slice(&(frame.encoded / 1000).to_le_bytes());
+        header[24..].copy_from_slice(&((frame.bitrate / 1000) as u32).to_le_bytes());
+        network.update(|rate| rate.sent(now(), sequence, frame.data.len(), connection.rtt().as_nanos() as u64));
+
+        let (network, mut abandoned) = (network.clone(), abandon.subscribe());
+        tokio::spawn(async move {
+            let send = async {
+                stream.write_all(&header).await?;
+                stream.write_all(&frame.data).await?;
+                stream.finish().await // returns once the browser has it all
+            };
+            let sent = tokio::select! {
+                result = send => result.is_ok(),
+                _ = abandoned.changed() => false,
+            };
+            if sent {
+                network.update(|rate| rate.arrived(now(), sequence));
+            } else {
+                let _ = stream.reset(VarInt::from_u32(0));
+            }
+        });
+        sequence = sequence.wrapping_add(1);
+    }
+    Ok(Ended::TakenOver)
+}
+
+/// Two numbers with a space between them.
+fn pair<T: std::str::FromStr>(text: &str) -> Result<(T, T)> {
+    let numbers = text.split_once(' ').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)));
+    numbers.context("sent something that is not two numbers")
+}
+
+/// Read one line without its end. Empty when the stream has ended.
+async fn read_line(lines: &mut BufReader<RecvStream>, longest: u64) -> Result<String> {
+    let mut line = String::new();
+    if lines.take(longest).read_line(&mut line).await.is_err() {
+        return Ok(String::new()); // the browser left without closing the stream
+    }
+    ensure!(line.is_empty() || line.ends_with('\n'), "sent an overlong or unfinished line");
+    Ok(line.trim_end_matches('\n').to_owned())
+}
+
+/// Compare without revealing through timing how much of the token was right.
+fn same(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0, |diff, (x, y)| diff | (x ^ y)) == 0
+}
+
+fn random_token() -> Result<String> {
+    let mut bytes = [0u8; 16];
+    std::io::Read::read_exact(&mut std::fs::File::open("/dev/urandom")?, &mut bytes)?;
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn stream_config(address: SocketAddr, identity: Identity) -> ServerConfig {
+    let mut transport = quinn::TransportConfig::default();
+    // The default, Cubic, slows down for every lost packet: with 80 ms round trips and 0.5% loss that left 2 fps.
+    transport.congestion_controller_factory(Arc::new(quinn::congestion::BbrConfig::default()));
+    ServerConfig::builder()
+        .with_bind_address(address)
+        .with_custom_transport(identity, transport)
+        .keep_alive_interval(Some(Duration::from_secs(3)))
+        .max_idle_timeout(Some(GONE))
+        .expect("a short time")
+        .build()
+}
+
+/// Certificate for the stream. The page tells the browser its fingerprint, so nobody has to confirm it.
+fn stream_identity() -> Result<Identity> {
+    self_signed(STREAM_CERTIFICATE_DAYS)
+}
+
+fn self_signed(days: u32) -> Result<Identity> {
+    // An hour back, for clients whose clocks are behind.
+    let start = SystemTime::now() - Duration::from_secs(3600);
+    Ok(Identity::self_signed_builder()
+        .subject_alt_names(["localhost", "127.0.0.1", "::1"])
+        .not_before(start.into())
+        .validity_days(days)
+        .build()?)
+}
+
+fn fingerprint(identity: &Identity) -> [u8; 32] {
+    *identity.certificate_chain().as_slice()[0].hash().as_ref()
+}
+
+/// Certificate for the page, kept on disk so that a browser has to be told only once to trust it.
+fn page_identity() -> Result<Identity> {
+    let base = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
+    let base = match base {
+        Some(path) => path,
+        None => PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?).join(".local/share"),
+    };
+    let folder = base.join("skylight");
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&folder)?;
+    let path = folder.join("page-certificate.der");
+    let key_path = folder.join("page-key.der");
+    if let (Ok(certificate), Ok(key)) = (std::fs::read(&path), std::fs::read(&key_path)) {
+        let certificate = Certificate::from_der(certificate)
+            .ok()
+            .context("page-certificate.der is damaged; delete it")?;
+        return Ok(Identity::new(CertificateChain::single(certificate), PrivateKey::from_der_pkcs8(key)));
+    }
+    // Safari refuses certificates that are valid for longer than 825 days.
+    // ponytail: not renewed; delete the files when it runs out.
+    let identity = self_signed(800)?;
+    let write = |path, bytes| {
+        let mut options = std::fs::OpenOptions::new();
+        let mut file = options.write(true).create(true).truncate(true).mode(0o600).open(path)?;
+        std::io::Write::write_all(&mut file, bytes)
+    };
+    write(&path, identity.certificate_chain().as_slice()[0].der())?;
+    write(&key_path, identity.private_key().secret_der())?;
+    Ok(identity)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn takes_only_two_numbers() {
+        assert_eq!(super::pair::<u32>("30 1").unwrap(), (30, 1));
+        assert_eq!(super::pair::<f64>("0 -0.3").unwrap(), (0.0, -0.3));
+        for wrong in ["", "30", "30 1 2", "-1 1", "a b", "4294967296 1", "1  1"] {
+            assert!(super::pair::<u32>(wrong).is_err(), "{wrong}");
+        }
+    }
+}

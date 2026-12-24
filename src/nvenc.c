@@ -16,6 +16,8 @@ struct sky_nvenc {
   NV_ENC_OUTPUT_PTR output;
   uint32_t width, height, pitch, frame;
   int locked;
+  NV_ENC_CONFIG config;
+  NV_ENC_INITIALIZE_PARAMS init;
 };
 
 #define CHECK(call) \
@@ -142,6 +144,9 @@ struct sky_nvenc *sky_nvenc_open(const uint8_t *uuid, int fd, uint64_t size, uin
     .encodeConfig = &config,
   };
   CHECK(e->api.nvEncInitializeEncoder(e->session, &init));
+  e->config = config;
+  e->init = init;
+  e->init.encodeConfig = &e->config;
 
   NV_ENC_REGISTER_RESOURCE resource = {
     .version = NV_ENC_REGISTER_RESOURCE_VER,
@@ -166,6 +171,19 @@ fail:
   }
   sky_nvenc_close(e);
   return NULL;
+}
+
+// Change the bitrate from the next frame on, without a key frame.
+int sky_nvenc_set_bitrate(struct sky_nvenc *e, uint32_t bitrate) {
+  e->config.rcParams.averageBitRate = bitrate;
+  e->config.rcParams.vbvBufferSize = bitrate / e->init.frameRateNum;
+  e->config.rcParams.vbvInitialDelay = bitrate / e->init.frameRateNum;
+  NV_ENC_RECONFIGURE_PARAMS change = {.version = NV_ENC_RECONFIGURE_PARAMS_VER, .reInitEncodeParams = e->init};
+  CHECK(e->api.nvEncReconfigureEncoder(e->session, &change));
+  return 0;
+
+fail:
+  return -1;
 }
 
 // Encode the buffer's current contents. The data stays valid until the next call.

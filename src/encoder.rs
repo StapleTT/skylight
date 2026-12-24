@@ -41,6 +41,17 @@ impl Encoder {
         }
     }
 
+    /// Change the bitrate from the next frame on, without a key frame.
+    pub fn set_bitrate(&mut self, bitrate: u64) -> Result<()> {
+        match self {
+            Self::Nvenc(e) => e.set_bitrate(bitrate),
+            Self::Vulkan(e) => {
+                e.set_bitrate(bitrate);
+                Ok(())
+            }
+        }
+    }
+
     /// Encode one screen image and append it to `out` as Annex B.
     pub fn encode(&mut self, gpu: &Gpu, index: usize, idr: bool, out: &mut Vec<u8>) -> Result<()> {
         match self {

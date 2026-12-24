@@ -156,17 +156,34 @@ impl Capture {
         self.frame = Some(frame);
     }
 
-    /// Wait for a frame. The one after it is requested before this returns, so none is missed while encoding;
-    /// the returned image stays valid until the next call.
-    pub fn next(&mut self) -> Result<Captured> {
+    /// Wait for a changed frame until `deadline`. The image stays valid until the next frame is returned.
+    ///
+    /// The frame after it is already requested when this returns. Hyprland answers a waiting request about 1 ms after an
+    /// app draws, but one that comes after the drawing only around 10 ms later. So never delay requests to limit the rate.
+    pub fn next(&mut self, deadline: u64) -> Result<Option<Captured>> {
         let answer = loop {
+            self.queue.dispatch_pending(&mut self.state)?;
             if let Some(answer) = self.state.answer.take() {
                 break answer;
             }
             if self.state.stopped {
                 bail!("the compositor ended the capture");
             }
-            self.queue.blocking_dispatch(&mut self.state)?;
+            self.queue.flush()?;
+            let Some(guard) = self.queue.prepare_read() else { continue };
+            let left = deadline.saturating_sub(now());
+            let timeout = Timespec {
+                tv_sec: (left / 1_000_000_000) as _,
+                tv_nsec: (left % 1_000_000_000) as _,
+            };
+            let ready = match poll(&mut [PollFd::new(&guard.connection_fd(), PollFlags::IN)], Some(&timeout)) {
+                Err(rustix::io::Errno::INTR) => continue,
+                other => other?,
+            };
+            if ready == 0 {
+                return Ok(None);
+            }
+            guard.read()?;
         };
         let ready = answer.map_err(|e| anyhow::anyhow!("capture failed: {e}"))?;
         let (index, presented) = (self.next, self.state.presented);
@@ -187,12 +204,12 @@ impl Capture {
         {
             bail!("the compositor's copy did not finish");
         }
-        Ok(Captured {
+        Ok(Some(Captured {
             index,
             presented,
             ready,
             fenced: now(),
-        })
+        }))
     }
 }
 

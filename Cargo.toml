@@ -8,10 +8,15 @@ publish = false
 [dependencies]
 anyhow = "1"
 ash = "0.38"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+axum-server = { version = "0.9", default-features = false, features = ["tls-rustls-no-provider"] }
 rustix = { version = "1.1", features = ["event", "fs", "mm", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "io-util", "process", "signal"] }
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+wtransport = { version = "0.7", default-features = false, features = ["quinn", "ring", "self-signed"] }
 
 [build-dependencies]
 cc = "1"

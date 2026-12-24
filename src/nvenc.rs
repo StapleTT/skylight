@@ -18,6 +18,7 @@ unsafe extern "C" {
         preset: c_int,
     ) -> *mut c_void;
     fn sky_nvenc_encode(encoder: *mut c_void, idr: c_int, data: *mut *const u8, length: *mut usize) -> c_int;
+    fn sky_nvenc_set_bitrate(encoder: *mut c_void, bitrate: u32) -> c_int;
     fn sky_nvenc_close(encoder: *mut c_void);
 }
 
@@ -85,6 +86,14 @@ impl Nvenc {
                 frame: 0,
             })
         }
+    }
+
+    pub fn set_bitrate(&mut self, bitrate: u64) -> Result<()> {
+        ensure!(
+            unsafe { sky_nvenc_set_bitrate(self.session.0, bitrate as u32) } == 0,
+            "NVENC refused {bitrate} bits per second"
+        );
+        Ok(())
     }
 
     pub fn encode(&mut self, gpu: &Gpu, index: usize, idr: bool, out: &mut Vec<u8>) -> Result<()> {

@@ -1,9 +1,31 @@
-//! Spike: capture a Hyprland output, encode it as H.264 and time every stage.
+//! skylight: stream a Hyprland output to a browser.
 mod capture;
+mod clipboard;
+mod cursor;
 mod encoder;
 mod gpu;
+mod input;
 mod nvenc;
+mod pipeline;
+mod rate;
+mod server;
+mod sound;
 mod source;
+mod speakers;
+mod theme;
+
+/// A program that ends together with skylight, even after a crash. Dropping it ends it as well.
+fn helper(arguments: &[&str]) -> tokio::process::Command {
+    let mut command = tokio::process::Command::new("setpriv");
+    command
+        .args(["--pdeathsig", "TERM"])
+        .args(arguments)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true);
+    command
+}
 mod vkenc;
 
 use anyhow::{Context, Result, bail};
@@ -14,6 +36,12 @@ use std::io::Write;
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["serve", output] => return server::run(output, "127.0.0.1:48100".parse()?),
+        ["serve", output, address] => return server::run(output, address.parse()?),
+        ["source", output, fps, step] => {
+            let print = |number, at| writeln!(std::io::stdout(), "{number} {}", at / 1000).is_ok();
+            return source::run(output, fps.parse()?, step.parse()?, print);
+        }
         ["selftest", kind] => return selftest(kind, (2940, 1846)),
         ["selftest", kind, w, h] => return selftest(kind, (w.parse()?, h.parse()?)),
         _ => {}
@@ -23,11 +51,14 @@ fn main() -> Result<()> {
     {
         return Ok(std::fs::write(out, source::draw_page(2940, 1846 * 2))?); // reference for spike/check.py
     }
-    let [output, encoder, quality, frames, fps, mbps, out] = args.as_slice() else {
+    let [mode, output, encoder, quality, frames, fps, mbps, out] = args.as_slice() else {
         bail!(
-            "usage: skylight selftest auto|nvenc|vulkan [WIDTH HEIGHT]\n       skylight OUTPUT auto|nvenc|vulkan QUALITY FRAMES FPS MBPS OUT_PREFIX"
+            "usage: skylight serve OUTPUT [ADDRESS:PORT]\n       skylight selftest auto|nvenc|vulkan [WIDTH HEIGHT]\n       skylight bench OUTPUT auto|nvenc|vulkan QUALITY FRAMES FPS MBPS OUT_PREFIX"
         );
     };
+    if mode != "bench" {
+        bail!("unknown command {mode}");
+    }
     let (quality, frames, fps): (u32, usize, u32) = (quality.parse()?, frames.parse()?, fps.parse()?);
     let bitrate = mbps.parse::<u64>()? * 1_000_000;
 
@@ -35,7 +66,7 @@ fn main() -> Result<()> {
     let (sender, commits) = std::sync::mpsc::channel();
     let source = std::thread::spawn({
         let output = output.clone();
-        move || source::run(&output, fps, sender)
+        move || source::run(&output, fps, 6, |number, at| sender.send((number, at)).is_ok())
     });
     // The picture must be up before the first capture.
     commits.recv().context("the test picture did not start")?;
@@ -57,7 +88,7 @@ fn main() -> Result<()> {
     let mut rows = Vec::with_capacity(frames);
     let mut data = Vec::new();
     for i in 0..frames {
-        let frame = capture.next()?;
+        let frame = capture.next(u64::MAX)?.context("no frame")?;
         data.clear();
         // One key frame in the middle, as a client asks for after losing data.
         let idr = i == frames / 2;
