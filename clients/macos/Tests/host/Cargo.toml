@@ -1,0 +1,12 @@
+[package]
+name = "test-host"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "time"] }
+wtransport = { version = "0.7", default-features = false, features = ["quinn", "ring", "self-signed"] }
+
+[workspace]

@@ -1,0 +1,44 @@
+---
+name: Mac client
+permissions: {}
+
+on:
+  push:
+    paths:
+      - clients/macos/**
+      - .github/workflows/mac-client.yml
+  workflow_dispatch:
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test
+    permissions:
+      contents: read
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: clients/macos
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: ./build.sh
+
+      - name: Build for debugging
+        run: swift build
+
+      - name: Build the test host
+        run: cargo build --locked --manifest-path Tests/host/Cargo.toml
+
+      - name: Test
+        env:
+          SKYLIGHT_TEST_HOST_PROGRAM: Tests/host/target/debug/test-host
+        run: swift test
