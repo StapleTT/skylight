@@ -21,7 +21,7 @@
 
 namespace browser {
   /**
-   * @brief How long a disconnected browser may reconnect to its stream.
+   * @brief How long the host stays set up for a stream whose connection dropped.
    */
   constexpr std::chrono::seconds RESUME_WINDOW {30};
 
@@ -179,14 +179,16 @@ namespace browser {
   /**
    * @brief Decide whether a reconnect request may resume the stream.
    *
-   * @param owner Tab that owns the stream, empty if none.
-   * @param client Tab asking to reconnect.
-   * @param running Whether the stream is still running.
-   * @param resume_until End of the reconnect window, if the connection dropped.
-   * @param now Current time.
-   * @return True when the tab may resume.
+   * The reconnect window only limits how long the host's screen stays set up. A client that was the last to stream may
+   * come back later too, such as a laptop that slept, unless that would disturb a Moonlight stream.
+   *
+   * @param owner Client that owns the stream or did last, empty if none.
+   * @param client Client asking to reconnect.
+   * @param held Whether the stream still runs or its reconnect window is open.
+   * @param moonlight Whether a Moonlight client streams.
+   * @return True when the client may resume.
    */
-  bool may_resume(std::string_view owner, std::string_view client, bool running, std::optional<std::chrono::steady_clock::time_point> resume_until, std::chrono::steady_clock::time_point now);
+  bool may_resume(std::string_view owner, std::string_view client, bool held, bool moonlight);
 
   /**
    * @brief Split UTF-8 text into pieces of at most `max_chars` code points.

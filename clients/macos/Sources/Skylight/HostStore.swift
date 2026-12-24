@@ -50,7 +50,10 @@ final class HostStore {
     var host = host
     // The user may add an address that is already here.
     if let known = hosts.first(where: { $0.id == host.id || $0.address == host.address }) {
-      if known.id != host.id { host.name = known.name }
+      if known.id != host.id {
+        host.name = known.name
+        host.bitrateKbps = known.bitrateKbps
+      }
       host.id = known.id
     }
     host.fingerprint = result.fingerprint
@@ -63,6 +66,11 @@ final class HostStore {
     let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !name.isEmpty, let index = hosts.firstIndex(where: { $0.id == host.id }) else { return }
     hosts[index].name = name
+  }
+
+  func setBitrate(_ kbps: Int?, for host: SavedHost) {
+    guard let index = hosts.firstIndex(where: { $0.id == host.id }) else { return }
+    hosts[index].bitrateKbps = kbps
   }
 
   func remove(_ host: SavedHost) {

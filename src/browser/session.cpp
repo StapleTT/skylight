@@ -20,6 +20,7 @@
 #include "src/globals.h"
 #include "src/input.h"
 #include "src/logging.h"
+#include "src/rtsp.h"
 #include "src/video.h"
 #include "src/virtual_display.h"
 
@@ -350,8 +351,8 @@ namespace browser {
     return request;
   }
 
-  bool may_resume(std::string_view owner, std::string_view client, bool running, std::optional<std::chrono::steady_clock::time_point> resume_until, std::chrono::steady_clock::time_point now) {
-    return !client.empty() && owner == client && ((running && !resume_until) || (resume_until && now < *resume_until));
+  bool may_resume(std::string_view owner, std::string_view client, bool held, bool moonlight) {
+    return !client.empty() && owner == client && (held || !moonlight);
   }
 
   std::vector<std::string> chunk_utf8(std::string_view text, std::size_t max_chars) {
@@ -395,9 +396,9 @@ namespace browser {
 
   std::variant<std::shared_ptr<session_t>, start_error_t> start(const request_t &request, std::shared_ptr<transport_t> transport) {
     std::scoped_lock lock {manager_mutex};
-    const auto now = std::chrono::steady_clock::now();
-    if (request.resume_only && !may_resume(owner, request.client_id, current != nullptr, resume_until, now)) {
-      return start_error_t {409, "reconnect window closed or another device took over"};
+    const bool held = current || (resume_until && std::chrono::steady_clock::now() < *resume_until);
+    if (request.resume_only && !may_resume(owner, request.client_id, held, !held && rtsp_stream::session_count() > 0)) {
+      return start_error_t {409, "the stream was ended or another device took over"};
     }
 
     if (auto previous = current; previous && detach_locked(previous, reason_e::kicked)) {

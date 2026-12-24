@@ -34,7 +34,7 @@ skylight is built for Linux desktops, and Hyprland in particular. It is a fork o
 * WebRTC over a single UDP port for the lowest latency. If UDP can't get through, such as behind an HTTP reverse
   proxy, the page switches to a WebSocket on the web UI port and decodes with WebCodecs.
 * Resolution, frame rate and bitrate presets, saved per browser. By default the stream matches the client's screen.
-* One stream at a time: a new browser takes over, and a dropped connection may reconnect within 30 seconds.
+* One stream at a time: a new browser takes over, and a dropped connection reconnects by itself.
 
 **Input**
 

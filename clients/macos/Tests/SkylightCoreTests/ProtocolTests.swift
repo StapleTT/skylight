@@ -11,6 +11,8 @@ final class ProtocolTests: XCTestCase {
     let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(air)) as? [String: Any]
     XCTAssertEqual(json?["client_id"] as? String, "a")
     XCTAssertEqual(json?["scale"] as? Double, 2)
+    XCTAssertEqual(json?["bitrate_kbps"] as? Int, 0)
+    XCTAssertEqual(SessionRequest(clientID: "a", points: .zero, backingScale: 1, fps: 60, bitrateKbps: 8000).bitrate_kbps, 8000)
   }
 
   func testParsesMedia() {
