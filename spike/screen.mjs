@@ -110,7 +110,7 @@ try {
   check("nothing changes before somebody watches", [layout(), windows()], before);
   viewer = await startBrowser();
   const open = async (link) => { await viewer.open("about:blank"); await viewer.open(link); };
-  const size = () => viewer.evaluate(`(() => { const s = document.getElementById("screen"), b = s.getBoundingClientRect(), k = devicePixelRatio;
+  const size = () => viewer.evaluate(`(() => { const s = document.getElementById("screen") ?? document.createElement("canvas"), b = s.getBoundingClientRect(), k = devicePixelRatio;
     return s.width + "x" + s.height + (Math.abs(b.width * k - s.width) < 0.1 && Math.abs(b.height * k - s.height) < 0.1 ? "" : " stretched to " + b.width * k + "x" + b.height * k); })()`);
   await viewer.resize(1280, 800, 1.25);
   let link = host.link, cut;
@@ -160,7 +160,7 @@ try {
     await until("back after the configuration was reloaded", 6000, async () => layout() === "SKYLIGHT 1600x1000 1.25" && (await size()) === "1600x1000");
   } else if (part === "drop" || part === "away") {
     const says = () => viewer.evaluate("document.getElementById('message').textContent");
-    const visits = () => host.said.split(": watching").length - 1;
+    const visits = () => host.said.split("is watching").length - 1;
     const typed = () => json("clients")[0].title.match(/^app(\w*)/)?.[1];
     const type = (key) => viewer.evaluate(`void ["keydown", "keyup"].forEach((type) => document.getElementById("stage").dispatchEvent(
       new KeyboardEvent(type, { code: "Key${key.toUpperCase()}", key: "${key}", bubbles: true, cancelable: true })))`);
@@ -197,7 +197,7 @@ try {
         await until("another browser takes over", 8000, () => visits() === 3);
         await until("the first gives up", 9000, async () => /Connecting again/.test(await says()));
         cut(false);
-        await until("and is not let in again", 9000, async () => /another browser. Reload/.test(await says()));
+        await until("and is not let in again", 9000, async () => /in another browser/.test(await says()));
         check("the other one still watches", [visits(), await second.evaluate("document.getElementById('message').textContent")], [3, ""]);
         await second.close();
         second = null;
@@ -209,7 +209,7 @@ try {
       await until("the page notices that skylight is gone", 9000, async () => /Connecting again/.test(await says()));
       await until("the screens are back", 9000, () => layout() === before[0]);
       host = await serve();
-      await until("the old link does not work for a new start", 9000, async () => /no longer valid.*Reload/.test(await says()));
+      await until("it comes back after a new start of skylight", 9000, () => returned(1));
     } else {
       const unlock = () => execFileSync("qs", ["-p", lockFile, "ipc", "call", "lock", "unlock"], { timeout: 5000 });
       const isBack = () => layout() === before[0] && isLocked();
@@ -229,7 +229,7 @@ try {
       unlock();
       await until("somebody unlocks the computer itself", 3000, () => !isLocked());
       cut(false);
-      await until("the viewer does not disturb them", 9000, async () => /somebody is using the computer now. Reload/.test(await says()));
+      await until("the viewer does not disturb them", 9000, async () => /somebody is using the computer now/.test(await says()));
       check("the screens stay on", [layout(), isLocked()], [before[0], false]);
       await viewer.open("about:blank");
       await viewer.open(link);

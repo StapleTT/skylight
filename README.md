@@ -7,15 +7,35 @@ Streams a Hyprland desktop to a browser tab. A from-scratch rewrite in Rust; exp
     target/release/skylight serve DP-3 0.0.0.0:48100    # the whole network
     target/release/skylight serve virtual 0.0.0.0:48100 # with a screen of its own, see below
 
-It prints a link, or one for each of the computer's addresses with `0.0.0.0`. The part after `#` is a random token, new on every start: **whoever has the link can see the screen,
-hear the sound and use the mouse and keyboard**, until skylight is stopped. The
-browser warns once about the page's self-signed certificate. The stream uses TCP for the page and UDP for the picture, on
-the same port number.
+Then open the address that it prints, such as `https://my-computer.local:48100/`, and bookmark it: it stays the same. The
+browser warns once about the page's self-signed certificate. The page uses TCP and the stream UDP, on the same port number.
 
 Needs Hyprland, `shaderc` (glslc) and `ffnvcodec-headers`. It encodes with NVENC, or Vulkan Video where NVENC does not
 work. The browser needs WebTransport and WebCodecs.
 
 While somebody watches a changing picture, skylight prints what the browser measured every 10 seconds.
+
+## Pairing
+
+A new device has to be paired once. Its browser asks for that by itself: the computer shows a code of six digits, in a
+notification and in skylight's terminal, and it has to be entered on the device. From then on the page has a button that starts the
+stream, and a list of the paired devices to remove them from. **A paired device can see the screen, hear the sound and use
+the mouse and keyboard at any time**, until it is removed, which also ends its stream at once.
+
+- A code works once and for three minutes. After ten wrong ones, nobody can pair until skylight is started again.
+- While the computer is locked, it shows no codes.
+- Pairing counts for one browser and one address, so use the same one each time. The name needs Avahi on the computer.
+- The device keeps a random secret, and the computer only its hash, in `~/.local/share/skylight/devices.json`.
+- With `#stream` at the end, the address goes straight to the stream.
+- The first time, make sure that the address is right before accepting the certificate. Whoever sits between the device and
+  the computer at that moment could pretend to be the computer.
+
+"Start streaming" connects while the dashboard stays, which turns into the computer's screen once there is a picture, in full screen.
+Browsers allow full screen only for about 5 seconds after a click, so after a longer wait or a reload it comes with the next click on
+the picture. A virtual screen gets the size of the full screen from the start. Brave gives pages a wrong one, so there it changes once more.
+
+The coloured light on the page (`#light`) is plain CSS. `web/dashboard.js` puts it behind the panel in use, dims it while the computer
+does not answer, and lets it grow along with the first picture. It then rests, so that the stream has the GPU for itself. The font is Readex Pro, under the licence in `web/fonts/OFL.txt`.
 
 ## Virtual screen
 
@@ -41,8 +61,8 @@ its own, which tells the shape. Cursors that apps draw themselves stay in the pi
 ## Lost connections
 
 When the host does not answer for 5 seconds, the page connects again by itself and keeps trying, for example after a
-laptop wakes up or changes its network. The link stays the same until skylight is started again. The page does not come back by itself, but
-says why and waits for a reload, when
+laptop wakes up or changes its network. This also works after skylight was started again. The page does not come back by itself, but
+says why and waits for a click, when
 
 - the stream was opened in another browser since, or
 - with a virtual screen, somebody has unlocked the computer and is using it, as its screens would go dark.
@@ -170,7 +190,7 @@ Lessons:
 - No fallback for networks that block UDP, or browsers without WebTransport.
 - On a link that is constantly full, sound has short dropouts. Microphones are not passed on.
 - Not tried yet: Safari, a busy picture on real Wi-Fi, and renewing the stream certificate after 6 days.
-- No pairing, so every start of skylight needs its new link. No relative mouse movement, which most 3D games need.
+- No relative mouse movement, which most 3D games need.
 - A cursor theme in Hyprland's own format (hyprcursor) is not read, so the viewer sees an arrow.
 - The keymap is read when a viewer connects; switching the layout later counts from the next connection on.
 
@@ -184,6 +204,7 @@ Lessons:
     spike/hidden.sh spike/screen.mjs restore                   # the same: leaving, crashes and locking
     spike/hidden.sh spike/screen.mjs drop                      # connecting again: short interruptions, another browser
     spike/hidden.sh spike/screen.mjs away                      # the same: a viewer that sleeps for longer
+    spike/hidden.sh spike/pairing.mjs                          # pairing, the dashboard, and getting around them
     spike/record.sh 90                                         # a real run, recording network, screens and connections
     OUTPUT=DP-3 cargo test -- --ignored --nocapture            # names the cursor of the real screen for 10 seconds
     STILL=1 CHECKER=sound.mjs spike/stream.sh 10               # sound, on an audio server without speakers

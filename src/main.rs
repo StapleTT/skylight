@@ -2,6 +2,8 @@
 mod capture;
 mod clipboard;
 mod cursor;
+mod dashboard;
+mod devices;
 mod display;
 mod encoder;
 mod gpu;

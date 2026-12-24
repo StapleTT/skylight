@@ -40,25 +40,27 @@ async function brave() {
     browser.once("exit", fail);
     setTimeout(fail, 10000);
   }).catch(async (error) => { await close(); throw error; });
-  const [tab] = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === "page");
+  let tab;
+  while (!(tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page"))) await wait(50); // it comes a little later
   const call = await connect(tab.webSocketDebuggerUrl, (m) => {
     if (m.method === "Runtime.consoleAPICalled") console.log("console:", m.params.args.map((a) => a.value ?? a.description).join(" "));
     else if (m.method === "Runtime.exceptionThrown") console.log("exception:", m.params.exceptionDetails.exception?.description);
   });
   await call("Runtime.enable");
   await call("Page.enable");
+  await call("Page.setBypassCSP", { enabled: true }); // sound.mjs adds a script
   return {
     close,
     pid: browser.pid,
     open: (url) => call("Page.navigate", { url }),
     before: (source) => call("Page.addScriptToEvaluateOnNewDocument", { source }),
-    evaluate: async (expression) => {
-      const { result, exceptionDetails } = await call("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    evaluate: async (expression, userGesture = false) => {
+      const { result, exceptionDetails } = await call("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, userGesture });
       if (exceptionDetails) throw new Error(exceptionDetails.exception?.description);
       return result.value;
     },
     screenshot: async () => (await call("Page.captureScreenshot")).data,
-    resize: (width, height, scale) => call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: scale, mobile: false }),
+    resize: (width, height, scale) => call("Emulation.setDeviceMetricsOverride", { width, height, screenWidth: width, screenHeight: height, deviceScaleFactor: scale, mobile: false }),
   };
 }
 
@@ -74,8 +76,8 @@ async function firefox(port) {
     close: () => call("browser.close").catch(() => {}),
     before: (source) => call("script.addPreloadScript", { functionDeclaration: `() => { ${source} }` }),
     open: (url) => call("browsingContext.navigate", { context, url, wait: "complete" }),
-    evaluate: async (expression) => {
-      const answer = await call("script.evaluate", { expression: `(async () => JSON.stringify(await (${expression})))()`, target: { context }, awaitPromise: true });
+    evaluate: async (expression, userActivation = false) => {
+      const answer = await call("script.evaluate", { expression: `(async () => JSON.stringify(await (${expression})))()`, target: { context }, awaitPromise: true, userActivation });
       if (answer.exceptionDetails) throw new Error(answer.exceptionDetails.text);
       return answer.result.value && JSON.parse(answer.result.value);
     },
@@ -84,4 +86,11 @@ async function firefox(port) {
   };
 }
 
-export const startBrowser = () => (process.env.FIREFOX_PORT ? firefox(process.env.FIREFOX_PORT) : brave());
+// Unless told otherwise, it is paired with a host that has devices.json, and goes straight to the stream.
+export const PAIRED = `try { localStorage.setItem("skylight", "spike"); } catch {}`; // about:blank has none
+export async function startBrowser({ isPaired = true } = {}) {
+  const browser = await (process.env.FIREFOX_PORT ? firefox(process.env.FIREFOX_PORT) : brave());
+  if (!isPaired) return browser;
+  await browser.before(PAIRED);
+  return { ...browser, open: (url) => browser.open(url.startsWith("https:") ? url + "#stream" : url) };
+}

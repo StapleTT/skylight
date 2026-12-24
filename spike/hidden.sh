@@ -57,7 +57,8 @@ END
 chmod +x "$dir/bin/loginctl"
 export PATH="$dir/bin:$PATH" DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent
 unset XDG_SESSION_ID
-export XDG_RUNTIME_DIR=$dir HYPRLAND_INSTANCE_SIGNATURE=$signature WAYLAND_DISPLAY=$display
+install -Dm600 "$(dirname "$0")/devices.json" "$dir/data/skylight/devices.json" # what drive.mjs is paired as
+export XDG_DATA_HOME=$dir/data XDG_RUNTIME_DIR=$dir HYPRLAND_INSTANCE_SIGNATURE=$signature WAYLAND_DISPLAY=$display
 unset DISPLAY
 sleep 0.5
 "$@" & # in the background, so that being stopped does not have to wait for it

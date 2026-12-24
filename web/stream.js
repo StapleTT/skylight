@@ -18,7 +18,7 @@ const PAUSE = 1000; // milliseconds between two attempts
 const now = () => performance.now() * 1000; // microseconds
 
 // For measurements from outside, see spike/browser.mjs.
-const hooks = (globalThis.skylight = { onFrame: null, samples: [], lost: 0 });
+const hooks = (globalThis.skylight = { onFrame: null, samples: [], told: [], lost: 0 });
 
 class Clock {
   // Difference between the host's clock and ours, from the ping that came back fastest.
@@ -118,10 +118,14 @@ function followWindow(say) {
   let told = "";
   let timer;
   const tell = () => {
-    const [width, height] = [stage.clientWidth, stage.clientHeight].map((size) => Math.round(size * devicePixelRatio));
+    // Before it is shown, the size it is going to have: a virtual screen takes a moment to change.
+    const { width: across, height: down } = window.screen;
+    const shown = !stage.closest("[inert]") ? [stage.clientWidth, stage.clientHeight] : willFill ? [across, down] : [innerWidth, innerHeight];
+    const [width, height] = shown.map((size) => Math.round(size * devicePixelRatio));
     const size = `screen ${width} ${height} ${devicePixelRatio}`;
     if (size === told || !width || !height) return;
     told = size;
+    hooks.told.push(size);
     say(size);
   };
   const changed = () => {
@@ -323,8 +327,8 @@ function receiveCursor(message) {
 // Its pixels are as large as those of the picture.
 function showCursor() {
   if (!cursor?.startsWith("data:")) return void (stage.style.cursor = cursor ?? "");
-  const box = screen.getBoundingClientRect();
-  const density = +Math.max(screen.width / box.width, screen.height / box.height).toFixed(3) || 1;
+  const { width, height } = getComputedStyle(screen); // unlike its rectangle, not enlarged while the dashboard turns into it
+  const density = +Math.max(screen.width / parseFloat(width), screen.height / parseFloat(height)).toFixed(3) || 1;
   const [x, y] = cursorPoints.map((at) => Math.round(at / density));
   stage.style.cursor = `url(${cursor}) ${x} ${y}, auto`; // for a browser that does not know the next one
   if (density !== 1) stage.style.cursor = `image-set(url(${cursor}) ${density}x) ${x} ${y}, auto`;
@@ -351,21 +355,27 @@ function showStats(player, sound, clock) {
 
 // The host ended the stream on purpose, so trying again by itself would be wrong.
 class Refused extends Error {}
+// The viewer did.
+class Left extends Error {}
 
 const visit = crypto.randomUUID(); // by which the host knows this page when it comes back
 const player = new Player();
 let sound;
-let fingerprint; // of the stream's certificate
+let leaving = null; // aborted when the viewer wants to stop
+let willFill = false; // the stream will be shown in full screen
+let way; // to the stream: its certificate's fingerprint, and the host's address
 
 async function connect() {
   try {
-    const answer = await fetch("/fingerprint", { cache: "no-store", signal: AbortSignal.timeout(ATTEMPT) });
-    fingerprint = new Uint8Array(await answer.json());
+    const answer = await fetch("/way", { cache: "no-store", signal: AbortSignal.timeout(ATTEMPT) });
+    way = await answer.json();
   } catch (error) {
-    if (!fingerprint) throw error; // it rarely changes
+    if (!way) throw error; // it rarely changes
   }
-  const transport = new WebTransport(`https://${location.host}/stream`, {
-    serverCertificateHashes: [{ algorithm: "sha-256", value: fingerprint }],
+  // See src/dashboard.rs for why the name is not good enough.
+  const host = location.hostname.endsWith(".local") && way.address ? `${way.address}:${location.port || 443}` : location.host;
+  const transport = new WebTransport(`https://${host}/stream`, {
+    serverCertificateHashes: [{ algorithm: "sha-256", value: new Uint8Array(way.fingerprint) }],
     congestionControl: "low-latency",
   });
   transport.closed.catch(() => {});
@@ -450,7 +460,9 @@ async function watch(transport, hello, accepted) {
   try {
     listen().catch(() => {});
     receive().catch(() => {});
+    leaving.signal.addEventListener("abort", end);
     await Promise.race([transport.closed.catch(() => {}), ended]);
+    leaving.signal.throwIfAborted();
     throw reason ? new Refused(`The host ended the stream: ${reason}.`) : new Error("The connection to the host was lost.");
   } finally {
     timers.forEach(clearInterval);
@@ -471,34 +483,38 @@ function pause() {
     const done = new AbortController();
     const go = () => (done.abort(), resolve());
     setTimeout(go, PAUSE);
+    leaving.signal.addEventListener("abort", go, done);
     addEventListener("online", go, done);
     document.addEventListener("visibilitychange", go, done);
   });
 }
 
-async function run() {
-  if (!globalThis.WebTransport || !globalThis.VideoDecoder) {
-    throw new Error("This browser has no WebTransport or WebCodecs. Try a recent Chrome, Edge or Firefox.");
-  }
-  const token = location.hash.slice(1);
-  if (!token) throw new Error("Open the full link that skylight printed, including the part after #.");
+export const leave = () => leaving?.abort(new Left());
+
+// Shows the stream until `leave` is called. Fails when the host does not want to go on, or cannot be reached at first.
+// Nothing is left in #message once there is a picture.
+export async function stream(secret, isForFullScreen) {
+  willFill = isForFullScreen;
+  leaving = new AbortController();
+  message.textContent = "Connecting…";
   let wasIn = false;
   for (;;) {
     let isIn = false;
     try {
-      const transport = await connect();
+      const { signal } = leaving;
+      const connecting = connect();
+      connecting.then((transport) => signal.aborted && transport.close(), () => {});
+      const left = new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+      const transport = await Promise.race([connecting, left]);
       message.textContent = "Waiting for the picture…";
-      await watch(transport, [token, `${wasIn ? "return" : "open"} ${visit}`], () => (wasIn = isIn = true));
+      await watch(transport, [secret, `${wasIn ? "return" : "open"} ${visit}`], () => (wasIn = isIn = true));
     } catch (error) {
+      if (leaving.signal.aborted) return;
       if (!wasIn || error instanceof Refused) throw error;
       console.warn(error.message);
     }
     message.textContent = "The connection was lost. Connecting again…";
     if (!isIn) await pause();
+    if (leaving.signal.aborted) return;
   }
 }
-
-run().catch((error) => {
-  console.error(error);
-  message.textContent = `${error.message} Reload the page to try again.`;
-});

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run skylight for a while and write down every second how this computer's network is doing and who connects, for when
-# something only goes wrong outside of the tests. The link's token is not written down.
+# something only goes wrong outside of the tests.
 # usage: record.sh [SECONDS] [skylight's arguments after serve]
 cd "$(dirname "$0")/.." || exit 1
 seconds=${1:-90}; shift
@@ -12,7 +12,7 @@ exec 3>"$log"
 router=$(ip route show default | awk '{ print $3; exit }')
 [[ $(ss -Htuln "sport = :$port") ]] && { echo "port $port is already in use" >&2; exit 1; }
 timeout -s TERM -k 5 "$seconds" stdbuf -oL ./target/release/skylight serve "$@" \
-  > >(tee >(sed -u 's/#.*/#.../; s/^/skylight: /' >&3)) 2> >(tee >(sed -u 's/^/skylight: /' >&3) >&2) &
+  > >(tee >(sed -u '/pairing code/d; s/^/skylight: /' >&3)) 2> >(tee >(sed -u 's/^/skylight: /' >&3) >&2) &
 skylight=$!
 trap 'kill $skylight 2>/dev/null' INT TERM
 connections() {

@@ -7,6 +7,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PAIRED } from "./drive.mjs";
 
 if (!process.env.XDG_RUNTIME_DIR.startsWith("/tmp/sky-")) throw new Error("run this with hidden.sh, or it types into your desktop");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -44,6 +45,8 @@ async function brave(name, flags, url) {
     return result.result.value;
   };
   await call("Runtime.enable");
+  await call("Page.enable");
+  await call("Page.addScriptToEvaluateOnNewDocument", { source: PAIRED });
   await call("Page.navigate", { url });
   const allow = () => call("Browser.grantPermissions", { permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
   return {
@@ -72,6 +75,7 @@ async function firefox(port, url) {
   await send("session.new", { capabilities: { alwaysMatch: { acceptInsecureCerts: true } } });
   await send("session.subscribe", { events: ["log.entryAdded"] });
   const { context } = (await send("browsingContext.getTree", {})).contexts[0];
+  await send("script.addPreloadScript", { functionDeclaration: `() => { ${PAIRED} }` });
   await send("browsingContext.navigate", { context, url, wait: "complete" });
   const special = { ShiftLeft: "\uE008", ControlLeft: "\uE009", AltLeft: "\uE00A", AltRight: "\uE052", ArrowLeft: "\uE012", Enter: "\uE006", Tab: "\uE004",
     F5: "\uE035", Delete: "\uE017", Escape: "\uE00C", NumpadAdd: "\uE025" };
@@ -136,7 +140,7 @@ try {
     for (const out of [host.stdout, host.stderr]) out.on("data", (d) => (said += d));
     setTimeout(() => reject(new Error("skylight printed no link: " + said)), 8000).unref();
     host.once("exit", () => reject(new Error("skylight ended: " + said)));
-    const look = setInterval(() => { const m = said.match(/open (\S+)/); if (m) { clearInterval(look); resolve(m[1]); } }, 50);
+    const look = setInterval(() => { const m = said.match(/open (\S+)/); if (m) { clearInterval(look); resolve(m[1] + "#stream"); } }, 50);
   });
   const viewer = process.env.FIREFOX_PORT ? await firefox(process.env.FIREFOX_PORT, link) : await brave("viewer", ["--headless=new", "--window-size=1000,800"], link);
   await wait(2500);

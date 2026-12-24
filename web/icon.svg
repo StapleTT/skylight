@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Evening light on a soft shape. -->
+  <defs>
+    <linearGradient id="far" x1=".8" y1="0" x2=".3" y2="1"><stop stop-color="#7ba2ff"/><stop offset="1" stop-color="#ff8ec0"/></linearGradient>
+    <linearGradient id="near" x1=".7" y1="0" x2=".3" y2="1"><stop stop-color="#ff85b5"/><stop offset=".7" stop-color="#ffb070"/></linearGradient>
+    <clipPath id="shape"><rect x="1" y="1" width="30" height="30" rx="11"/></clipPath>
+  </defs>
+  <g clip-path="url(#shape)"><path fill="url(#far)" d="M0 0h32v32H0z"/><circle cx="12" cy="25" r="14" fill="url(#near)"/></g>
+</svg>

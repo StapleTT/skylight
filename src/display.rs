@@ -222,7 +222,11 @@ fn is_alone(screens: &[Screen]) -> bool {
 /// Whether somebody may be using the computer itself: its own screens are on, and it is not locked.
 pub async fn is_used() -> Result<bool> {
     let is_watched = screens().await?.iter().any(|s| s.name == NAME && s.is_on);
-    Ok(!is_watched && hyprctl(&["locked"]).await?.trim() != "true")
+    Ok(!is_watched && !is_locked().await?)
+}
+
+pub async fn is_locked() -> Result<bool> {
+    Ok(hyprctl(&["locked"]).await?.trim() == "true")
 }
 
 async fn settle(done: impl Fn(&[Screen]) -> bool) -> Result<()> {

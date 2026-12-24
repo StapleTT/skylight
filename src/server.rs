@@ -1,6 +1,7 @@
 //! Serves the page over HTTPS and the stream over WebTransport, on the same port number.
 //!
-//! The browser opens one bidirectional stream for text lines. It first sends the token. Then comes `open ID`, with a random
+//! The browser opens one bidirectional stream for text lines. It first sends the secret it got when it was
+//! paired, see `devices`. Then comes `open ID`, with a random
 //! name that it makes up, or `return ID` when it connects again by itself. The host only lets it return if nobody else has
 //! opened the stream or used the computer since. The third line is `screen WIDTH HEIGHT SCALE`,
 //! the size of its window in real pixels and how many of them a CSS pixel has on each side. It says the latter again after
@@ -23,6 +24,8 @@
 use crate::capture::now;
 use crate::clipboard;
 use crate::cursor::Cursors;
+use crate::dashboard;
+use crate::devices::{self, Devices, write_private};
 use crate::display::{self, Mode, Request};
 use crate::input::Input;
 use crate::pipeline::{self, Command, Frame, Limits, Viewer};
@@ -30,10 +33,8 @@ use crate::rate::{self, Rate};
 use crate::sound::Sound;
 use crate::speakers;
 use anyhow::{Context, Result, ensure};
-use axum::{Router, http::header, response::Html, routing::get};
 use std::net::{IpAddr, SocketAddr};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc::Sender};
 use std::time::{Duration, SystemTime};
@@ -57,7 +58,7 @@ const GONE: Duration = Duration::from_secs(10);
 const SOUND_AGE: Duration = Duration::from_millis(300);
 /// Between two looks of the cursor, as an animated one changes with every refresh of the screen.
 const CURSOR_PAUSE: Duration = Duration::from_millis(30);
-/// Longest line of a browser that has not shown the token yet.
+/// Longest line of a browser that has not shown its secret yet.
 const MAX_LINE: u64 = 256;
 
 /// What is known about the way to a browser, and what follows from it for the encoder.
@@ -76,11 +77,17 @@ impl Network {
     }
 }
 
-struct Host {
+pub struct Host {
+    /// Of this computer.
+    pub name: String,
+    pub devices: Devices,
+    /// Of the stream's certificate.
+    pub fingerprint: Mutex<[u8; 32]>,
     output: String,
-    token: String,
     commands: Sender<Command>,
     viewers: watch::Sender<usize>,
+    /// The id of each viewer's device. The last one has the stream.
+    watching: Mutex<Vec<String>>,
     /// The name of the browser that opened the stream last.
     latest: Mutex<String>,
     /// Takes sizes for the virtual screen, if this is one.
@@ -90,15 +97,29 @@ struct Host {
 }
 
 impl Host {
-    /// Whether to let a browser in that has the right token. The error is for its viewer.
+    /// The id of the device that shows the stream.
+    pub fn watching(&self) -> Option<String> {
+        self.watching.lock().unwrap().last().cloned()
+    }
+
+    pub fn is_virtual(&self) -> bool {
+        self.screen.is_some()
+    }
+
+    /// Whether to let a browser in that is paired. The error is for its viewer.
     async fn admit(&self, visit: &str) -> Result<()> {
         if let Some(id) = visit.strip_prefix("open ") {
             *self.latest.lock().unwrap() = id.to_owned();
             return Ok(());
         }
         let id = visit.strip_prefix("return ").context("sent no visit")?;
+        {
+            // It is empty after a new start of skylight.
+            let mut latest = self.latest.lock().unwrap();
+            ensure!(latest.is_empty() || *latest == id, "it was opened in another browser");
+            *latest = id.to_owned();
+        }
         // Such as a laptop that wakes up later.
-        ensure!(*self.latest.lock().unwrap() == id, "it was opened in another browser");
         ensure!(self.screen.is_none() || !display::is_used().await?, "somebody is using the computer now");
         Ok(())
     }
@@ -114,18 +135,24 @@ impl Host {
 }
 
 /// Counts a viewer for as long as it exists.
-struct Counted<'a>(&'a watch::Sender<usize>);
+struct Counted<'a>(&'a Host, String);
 
 impl<'a> Counted<'a> {
-    fn new(viewers: &'a watch::Sender<usize>) -> Self {
-        viewers.send_modify(|count| *count += 1);
-        Self(viewers)
+    fn new(host: &'a Host, device: String) -> Self {
+        host.watching.lock().unwrap().push(device.clone());
+        host.viewers.send_modify(|count| *count += 1);
+        Self(host, device)
     }
 }
 
 impl Drop for Counted<'_> {
     fn drop(&mut self) {
-        self.0.send_modify(|count| *count -= 1);
+        let mut watching = self.0.watching.lock().unwrap();
+        if let Some(at) = watching.iter().position(|id| *id == self.1) {
+            watching.remove(at);
+        }
+        drop(watching);
+        self.0.viewers.send_modify(|count| *count -= 1);
     }
 }
 
@@ -135,13 +162,18 @@ pub fn run(output: &str, address: SocketAddr) -> Result<()> {
     if !is_virtual {
         pipeline::check(&output)?;
     }
+    let folder = devices::folder()?;
+    let identity = stream_identity()?;
     let (commands, receiver) = std::sync::mpsc::channel();
     let (screen, requests) = mpsc::unbounded_channel();
     let host = Arc::new(Host {
+        name: std::fs::read_to_string("/proc/sys/kernel/hostname")?.trim().to_owned(),
+        devices: Devices::load(&folder)?,
+        fingerprint: Mutex::new(fingerprint(&identity)),
         output: output.clone(),
-        token: random_token()?,
         commands,
         viewers: watch::Sender::new(0),
+        watching: Mutex::default(),
         latest: Mutex::default(),
         screen: is_virtual.then_some(screen),
         scale: Arc::new(AtomicU32::new(4)),
@@ -151,24 +183,22 @@ pub fn run(output: &str, address: SocketAddr) -> Result<()> {
         if is_virtual {
             tokio::spawn(display::run(host.viewers.subscribe(), requests));
         }
-        serve(host, address).await
+        serve(host, address, identity, page_identity(&folder)?).await
     })
 }
 
-async fn serve(host: Arc<Host>, address: SocketAddr) -> Result<()> {
-    let identity = stream_identity()?;
-    let hash = Arc::new(Mutex::new(fingerprint(&identity)));
+async fn serve(host: Arc<Host>, address: SocketAddr, identity: Identity, page_identity: Identity) -> Result<()> {
     let endpoint = Arc::new(Endpoint::server(stream_config(address, identity)).context("stream port")?);
 
     // Replace the stream's certificate well before it runs out. Open connections are not affected.
-    let (renewed, renewing) = (hash.clone(), endpoint.clone());
+    let (renewed, renewing) = (host.clone(), endpoint.clone());
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(DAY * (STREAM_CERTIFICATE_DAYS / 2)).await;
             let result = stream_identity().and_then(|identity| {
                 let hash = fingerprint(&identity);
                 renewing.reload_config(stream_config(address, identity), false)?;
-                *renewed.lock().unwrap() = hash;
+                *renewed.fingerprint.lock().unwrap() = hash;
                 Ok(())
             });
             if let Err(error) = result {
@@ -179,35 +209,30 @@ async fn serve(host: Arc<Host>, address: SocketAddr) -> Result<()> {
 
     tokio::spawn(speakers::silence_while_watched(host.viewers.subscribe()));
 
-    let script = |text: &'static str| get(move || async move { ([(header::CONTENT_TYPE, "text/javascript")], text) });
-    let page = Router::new()
-        .route("/", get(|| async { Html(include_str!("../web/index.html")) }))
-        .route("/stream.js", script(include_str!("../web/stream.js")))
-        .route("/input.js", script(include_str!("../web/input.js")))
-        .route("/clipboard.js", script(include_str!("../web/clipboard.js")))
-        .route("/sound.js", script(include_str!("../web/sound.js")))
-        .route("/speaker.js", script(include_str!("../web/speaker.js")))
-        .route("/fingerprint", get(move || async move { format!("{:?}", hash.lock().unwrap()) }));
-    let identity = page_identity()?;
     let tls = axum_server::tls_rustls::RustlsConfig::from_der(
-        identity.certificate_chain().as_slice().iter().map(|c| c.der().to_vec()).collect(),
-        identity.private_key().secret_der().to_vec(),
+        page_identity.certificate_chain().as_slice().iter().map(|c| c.der().to_vec()).collect(),
+        page_identity.private_key().secret_der().to_vec(),
     )
     .await?;
     let listener = std::net::TcpListener::bind(address).context("page port")?;
     listener.set_nonblocking(true)?;
-    let mut addresses = vec![address];
+    let mut addresses = vec![address.to_string()];
     if address.ip().is_unspecified() {
         let answer = crate::helper(&["ip", "-4", "-br", "address"]).output().await;
         let own = answer.map(|a| connected(&String::from_utf8_lossy(&a.stdout))).unwrap_or_default();
         if !own.is_empty() {
-            addresses = own.into_iter().map(|ip| SocketAddr::new(ip, address.port())).collect();
+            addresses = own.into_iter().map(|ip| SocketAddr::new(ip, address.port()).to_string()).collect();
+        }
+        // The name stays the same when the address changes. Avahi tells it to the network.
+        if Path::new("/run/avahi-daemon/socket").exists() {
+            addresses.insert(0, format!("{}.local:{}", host.name.to_lowercase(), address.port()));
         }
     }
     for (i, address) in addresses.iter().enumerate() {
-        println!("{} https://{address}/#{}", if i == 0 { "open" } else { "  or" }, host.token);
+        println!("{} https://{address}/", if i == 0 { "open" } else { "  or" });
     }
-    let page = axum_server::from_tcp_rustls(listener, tls)?.serve(page.into_make_service());
+    let page =
+        axum_server::from_tcp_rustls(listener, tls)?.serve(dashboard::routes(host.clone()).into_make_service_with_connect_info::<SocketAddr>());
 
     let accept = async {
         loop {
@@ -248,23 +273,23 @@ async fn watch_screen(host: Arc<Host>, session: IncomingSession) -> Result<()> {
         let connection = request.accept().await?;
         let (reply, lines) = connection.accept_bi().await?;
         let mut lines = BufReader::new(lines);
-        let token = read_line(&mut lines, MAX_LINE).await?;
+        let secret = read_line(&mut lines, MAX_LINE).await?;
         let visit = read_line(&mut lines, MAX_LINE).await?;
         let window = read_line(&mut lines, MAX_LINE).await?;
-        Ok((connection, reply, lines, token, visit, window))
+        Ok((connection, reply, lines, secret, visit, window))
     };
-    let (connection, mut reply, mut lines, token, visit, window) =
+    let (connection, mut reply, mut lines, secret, visit, window) =
         tokio::time::timeout(Duration::from_secs(10), hello).await.context("said nothing")??;
-    if !same(token.as_bytes(), host.token.as_bytes()) {
-        say_goodbye(&connection, &mut reply, "this link is no longer valid, use the newest one").await;
-        anyhow::bail!("sent a wrong token");
-    }
+    let Some(device) = host.devices.find(&secret) else {
+        say_goodbye(&connection, &mut reply, "this device is not paired").await;
+        anyhow::bail!("is not paired");
+    };
     let window = window_size(window.strip_prefix("screen ").context("did not tell its size")?)?;
     if let Err(error) = host.admit(&visit).await {
         say_goodbye(&connection, &mut reply, &format!("{error:#}")).await;
         return Err(error.context("was not let in"));
     }
-    let _counted = Counted::new(&host.viewers);
+    let _counted = Counted::new(&host, device.id.clone());
     let prepare = async {
         host.fit(window).await?;
         Input::new(&host.output)
@@ -276,7 +301,10 @@ async fn watch_screen(host: Arc<Host>, session: IncomingSession) -> Result<()> {
             return Err(error);
         }
     };
-    eprintln!("{}: watching", connection.remote_address());
+    eprintln!("{}: {} is watching", connection.remote_address(), device.name);
+    if let Err(error) = host.devices.touch(&device.id) {
+        eprintln!("{error:#}");
+    }
 
     let (sender, frames) = mpsc::unbounded_channel();
     let limits = Arc::new(Limits {
@@ -296,10 +324,13 @@ async fn watch_screen(host: Arc<Host>, session: IncomingSession) -> Result<()> {
         result = send_sound(&connection) => result,
         never = without("clipboard", clipboard::follow(&copy)) => never,
         never = without("cursor shapes", send_cursors(&host, &connection)) => never,
+        () = host.devices.removed(&device.id) => Ok(Ended::Removed),
         _ = connection.closed() => Ok(Ended::Left),
     };
     if let Ok(Ended::TakenOver) = result {
         say_goodbye(&connection, &mut reply, "it was opened in another browser").await;
+    } else if let Ok(Ended::Removed) = result {
+        say_goodbye(&connection, &mut reply, "this device is not paired any more").await;
     } else if let Err(error) = &result {
         say_goodbye(&connection, &mut reply, &format!("{error:#}")).await;
     }
@@ -311,6 +342,8 @@ async fn watch_screen(host: Arc<Host>, session: IncomingSession) -> Result<()> {
 enum Ended {
     Left,
     TakenOver,
+    /// The device was removed from the list.
+    Removed,
 }
 
 /// Tell the browser why its stream ends. The reason in a QUIC close does not reach scripts.
@@ -559,17 +592,6 @@ async fn read_line(lines: &mut BufReader<RecvStream>, longest: u64) -> Result<St
     Ok(line.trim_end_matches('\n').to_owned())
 }
 
-/// Compare without revealing through timing how much of the token was right.
-fn same(a: &[u8], b: &[u8]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).fold(0, |diff, (x, y)| diff | (x ^ y)) == 0
-}
-
-fn random_token() -> Result<String> {
-    let mut bytes = [0u8; 16];
-    std::io::Read::read_exact(&mut std::fs::File::open("/dev/urandom")?, &mut bytes)?;
-    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
-}
-
 fn stream_config(address: SocketAddr, identity: Identity) -> ServerConfig {
     let mut transport = quinn::TransportConfig::default();
     // The default, Cubic, slows down for every lost packet: with 80 ms round trips and 0.5% loss that left 2 fps.
@@ -603,14 +625,7 @@ fn fingerprint(identity: &Identity) -> [u8; 32] {
 }
 
 /// Certificate for the page, kept on disk so that a browser has to be told only once to trust it.
-fn page_identity() -> Result<Identity> {
-    let base = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
-    let base = match base {
-        Some(path) => path,
-        None => PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?).join(".local/share"),
-    };
-    let folder = base.join("skylight");
-    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&folder)?;
+fn page_identity(folder: &Path) -> Result<Identity> {
     let path = folder.join("page-certificate.der");
     let key_path = folder.join("page-key.der");
     if let (Ok(certificate), Ok(key)) = (std::fs::read(&path), std::fs::read(&key_path)) {
@@ -622,13 +637,8 @@ fn page_identity() -> Result<Identity> {
     // Safari refuses certificates that are valid for longer than 825 days.
     // ponytail: not renewed; delete the files when it runs out.
     let identity = self_signed(800)?;
-    let write = |path, bytes| {
-        let mut options = std::fs::OpenOptions::new();
-        let mut file = options.write(true).create(true).truncate(true).mode(0o600).open(path)?;
-        std::io::Write::write_all(&mut file, bytes)
-    };
-    write(&path, identity.certificate_chain().as_slice()[0].der())?;
-    write(&key_path, identity.private_key().secret_der())?;
+    write_private(&path, identity.certificate_chain().as_slice()[0].der())?;
+    write_private(&key_path, identity.private_key().secret_der())?;
     Ok(identity)
 }
 

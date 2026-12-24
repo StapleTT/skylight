@@ -2,28 +2,242 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
 <title>skylight</title>
+<link rel="icon" href="/icon.svg">
+<link rel="preload" href="/readex-pro.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  html, body { height: 100%; margin: 0; background: #000; color: #ddd; font: 14px system-ui, sans-serif; }
-  #stage { height: 100%; outline: none; touch-action: none; }
+  @font-face { font-family: "Readex Pro"; src: url("/readex-pro.woff2") format("woff2"); font-weight: 160 700; font-display: swap; }
+  :root {
+    color-scheme: dark;
+    --text: oklch(0.95 0.012 330);
+    --quiet: oklch(0.77 0.025 325);
+    --surface: oklch(0.205 0.016 320);
+    --raised: oklch(0.285 0.024 320);
+    --higher: oklch(0.34 0.03 320);
+    --ink: oklch(0.17 0.035 330); /* on the light */
+    --blue: oklch(0.7 0.14 266);
+    --pink: oklch(0.77 0.14 356);
+    --orange: oklch(0.82 0.12 62);
+    --danger: oklch(0.8 0.12 20);
+    --move: cubic-bezier(0.2, 0, 0, 1);
+    --settle: cubic-bezier(0.16, 1, 0.3, 1);
+    accent-color: var(--pink);
+    caret-color: var(--pink);
+    scrollbar-color: var(--higher) #000;
+  }
+  * { box-sizing: border-box; }
+  ::selection { background: var(--pink); color: #000; }
+  html, body { height: 100%; }
+  html { background: #000; }
+  body { position: relative; margin: 0; color: var(--text); font: 400 1rem/1.55 "Readex Pro", system-ui, sans-serif; }
+  [hidden] { display: none !important; }
+  h1, h2, p, ul { margin: 0; }
+  :focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+
+  /* The light: a single surface that dashboard.js puts behind the panel in use. It moves on to the next one, and grows into the stream. */
+  #light { position: absolute; z-index: -1; overflow: hidden; border-radius: 2.75rem; background: linear-gradient(215deg in oklab, var(--blue), var(--pink) 62%, var(--orange)); transition: background-color 0.6s; }
+  #light.moving { transition: left 0.65s var(--move), top 0.65s var(--move), width 0.65s var(--move), height 0.65s var(--move), border-radius 0.65s var(--move); }
+  #light i { position: absolute; border-radius: 50%; aspect-ratio: 1; animation: turn 46s linear infinite; }
+  #light i:nth-child(1) { width: 95%; left: 34%; top: -42%; background: linear-gradient(200deg in oklab, var(--blue), transparent 78%); transform-origin: 42% 56%; }
+  #light i:nth-child(2) { width: 88%; left: -30%; top: 22%; background: linear-gradient(25deg in oklab, var(--orange), transparent 80%); transform-origin: 57% 45%; animation-duration: 34s; animation-direction: reverse; }
+  #light i:nth-child(3) { width: 62%; left: 38%; top: 38%; background: linear-gradient(150deg in oklab, oklch(0.86 0.1 20), transparent 72%); transform-origin: 40% 62%; animation-duration: 27s; }
+  @keyframes turn { to { rotate: 1turn; } }
+  #light::after { content: ""; position: absolute; inset: 0; background: var(--surface); opacity: 0; transition: opacity 0.7s; }
+  .asleep #light::after { opacity: 0.9; }
+  .asleep #light i, #light.resting i { animation-play-state: paused; }
+  #light.resting { visibility: hidden; }
+  body.open { overflow: hidden; } /* the stream takes the size of the whole page, without a scrollbar */
+  body.open #light { border-radius: 0; }
+
+  main { width: min(72rem, 100% - 3rem); min-height: 100%; margin: 0 auto; padding: 1.75rem 0 2.5rem; transition: opacity 0.25s, display 0.25s allow-discrete; }
+  main[hidden] { opacity: 0; }
+  .brand { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 1.75rem; padding-left: 0.5rem; font-size: 1.25rem; font-weight: 500; }
+  .brand img { width: 2.25rem; height: 2.25rem; }
+  section { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 2.25rem; }
+  .panel { display: flex; flex-direction: column; min-height: min(46rem, 100vh - 8.75rem); padding: clamp(1.75rem, 4vw, 3.25rem); color: var(--ink); transition: color 0.5s; animation: arrive 0.4s; }
+  .asleep .panel { color: var(--text); }
+  .panel::selection, .panel ::selection { background: var(--ink); color: var(--orange); }
+  .panel :focus-visible { outline-color: currentColor; }
+  @keyframes arrive { from { opacity: 0; } }
+  h1 { font-size: clamp(2.75rem, 7vw, 5.5rem); line-height: 1.02; font-weight: 600; letter-spacing: -0.035em; text-wrap: balance; overflow-wrap: anywhere; }
+  h2 { font-size: 1.375rem; line-height: 1.3; font-weight: 500; }
+  .lead { margin-top: 1rem; max-width: 30rem; font-size: 1.1875rem; text-wrap: pretty; }
+  .note { margin-top: 1.25rem; font-size: 0.875rem; max-width: 30rem; text-wrap: pretty; }
+  .problem { align-self: start; margin-top: 1.25rem; padding: 0.7rem 1.2rem; border-radius: 1.25rem; background: var(--raised); color: var(--danger); font-weight: 500; animation: arrive 0.3s; }
+  .panel .problem { background: var(--ink); }
+  .problem:empty { display: none; }
+
+  /* Buttons are round and get squarer under the finger. */
+  button, input { font: inherit; color: inherit; }
+  button { padding: 0.6rem 1.25rem; border: 0; border-radius: 1.6rem; background: var(--raised); color: var(--text); font-weight: 500; cursor: pointer; transition: background-color 0.2s, color 0.2s, border-radius 0.35s var(--settle), scale 0.35s var(--settle); }
+  button:hover:enabled { background: var(--higher); }
+  button:active:enabled { border-radius: 0.7rem; scale: 0.97; transition-duration: 0.2s, 0.2s, 0.1s, 0.1s; }
+  button:disabled { cursor: default; opacity: 0.55; }
+  .primary { padding: 1rem 1.9rem; border-radius: 2rem; background: var(--ink); }
+  .primary:hover:enabled { background: oklch(0.26 0.05 330); }
+  .panel button:not(.primary) { background: oklch(1 0 0 / 0.3); color: var(--ink); }
+  .panel button:not(.primary):hover:enabled { background: oklch(1 0 0 / 0.45); }
+  .asleep .primary { background: var(--higher); }
+  .danger { background: var(--danger); color: var(--ink); }
+  .danger:hover:enabled { background: oklch(0.86 0.09 20); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.5rem; }
+  #home .buttons { align-items: center; margin-top: auto; padding-top: 1.5rem; }
+  #start { display: flex; align-items: center; gap: 0.9rem; min-width: 16.5rem; padding: 1.35rem 2.4rem 1.35rem 2rem; border-radius: 2.4rem; font-size: 1.3125rem; }
+  #start:active:enabled { border-radius: 1.1rem; }
+  #start svg { width: 1.5rem; fill: var(--orange); transition: fill 0.3s; }
+  .asleep #start svg { fill: currentColor; }
+  #start.working { opacity: 1; }
+  #start.working svg { display: none; }
+  #start.working::before { content: ""; width: 1.5rem; height: 1.5rem; background: linear-gradient(45deg in oklab, var(--orange), var(--pink)); animation: work 2.4s var(--move) infinite; }
+  @keyframes work { 0% { border-radius: 50%; } 25% { border-radius: 30%; rotate: 90deg; } 50% { border-radius: 50% 50% 50% 15%; rotate: 180deg; } 75% { border-radius: 30%; rotate: 270deg; } to { border-radius: 50%; rotate: 360deg; } }
+  #cancel { padding: 1.35rem 1.6rem; border-radius: 2.4rem; }
+
+  /* Pairing: the words on one side, what to fill in on the other. */
+  #pairing { grid-template-columns: 1fr; }
+  #pairing .panel { display: grid; grid-template-columns: 1.15fr 1fr; align-content: center; align-items: center; gap: 1rem 3.5rem; }
+  #pairing .problem { justify-self: start; grid-column: 2; margin-top: 0; }
+  label { display: block; margin: 0 0 0.6rem 0.4rem; font-weight: 500; }
+  input { width: 100%; padding: 1rem 1.3rem; border: 0; border-radius: 1.4rem; background: oklch(1 0 0 / 0.38); transition: background-color 0.2s; }
+  input:hover, input:focus { background: oklch(1 0 0 / 0.52); }
+  .digits { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.45rem; max-width: 26rem; }
+  .digits b { display: grid; place-items: center; aspect-ratio: 0.82; border-radius: 1.2rem; background: oklch(1 0 0 / 0.38); font-size: 1.75rem; font-weight: 600; transition: background-color 0.2s, border-radius 0.4s var(--settle); }
+  .digits b:not(:empty) { border-radius: 2.5rem; background: var(--ink); color: var(--orange); animation: pop 0.4s var(--settle); }
+  .digits b:nth-of-type(2):not(:empty), .digits b:nth-of-type(3):not(:empty) { color: oklch(0.85 0.1 25); }
+  .digits b:nth-of-type(4):not(:empty) { color: var(--pink); }
+  .digits b:nth-of-type(5):not(:empty), .digits b:nth-of-type(6):not(:empty) { color: oklch(0.8 0.11 290); }
+  @keyframes pop { from { scale: 0.75; } }
+  .digits:focus-within b.next { box-shadow: inset 0 0 0 3px var(--ink); }
+  .digits.wrong { animation: refuse 0.4s; }
+  @keyframes refuse { 25% { translate: -7px; } 50% { translate: 6px; } 75% { translate: -3px; } }
+  #code { position: absolute; inset: 0; z-index: 1; height: 100%; padding: 0; background: none; color: transparent; caret-color: transparent; outline: none; cursor: text; } /* the digits are shown underneath */
+  #code::selection { background: none; color: transparent; }
+
+  /* The devices, as one group: round outside, less so in between. */
+  #others { padding-top: 0.75rem; }
+  #devices { list-style: none; display: grid; gap: 3px; padding: 0; margin-top: 1rem; }
+  #devices li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.6rem 0.95rem; padding: 0.9rem 0.9rem 0.9rem 1rem; border-radius: 0.6rem; background: var(--surface); }
+  #devices li:first-child { border-top-left-radius: 1.9rem; border-top-right-radius: 1.9rem; }
+  #devices li:last-child { border-bottom-left-radius: 1.9rem; border-bottom-right-radius: 1.9rem; }
+  #devices li::before { content: ""; width: 1.4rem; height: 1.4rem; padding: 0.7rem; box-sizing: content-box; border-radius: 50%; background: var(--sign) center / 1.4rem no-repeat, var(--raised); }
+  #devices li { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dccfdb' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='5' width='15' height='10.5' rx='2.5'/%3E%3Cpath d='M2.5 19h19'/%3E%3C/svg%3E"); }
+  #devices li.phone { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dccfdb' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6.5' y='2.5' width='11' height='19' rx='3'/%3E%3Cpath d='M11 18h2'/%3E%3C/svg%3E"); }
+  #devices li.watching::before { background: var(--sign) center / 1.4rem no-repeat, linear-gradient(215deg in oklab, oklch(0.5 0.17 266), oklch(0.55 0.18 356) 60%, oklch(0.62 0.15 50)); }
+  #devices .name { font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+  #devices .when { color: var(--quiet); font-size: 0.875rem; }
+  #devices .buttons { grid-column: 2 / -1; margin: 0; }
+  #others .note { padding: 0 0.5rem; color: var(--quiet); }
+  #others .note strong { color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
+
+  /* The stream. It is hardly there until its first picture is: with none of it, browsers would not draw that. */
+  #player { position: fixed; inset: 0; background: #000; font-size: 0.875rem; }
+  #player.arriving { opacity: 0.001; }
+  #player[inert] { pointer-events: none; }
+  #stage { height: 100%; outline: none; touch-action: none; overflow: hidden; }
   #stage:not(:focus) { outline: 2px solid #fff8; outline-offset: -2px; } /* keys do not go to the host */
-  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
-  #message { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 2em; background: #000a; }
-  #message:empty { display: none; }
-  #panel { position: fixed; top: 8px; right: 8px; display: grid; gap: 6px; justify-items: end; pointer-events: none; }
+  [inert] #stage { outline: none; }
+  #stage canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+  #notice { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.5rem; padding: 2rem; background: #000b; text-align: center; font-size: 1.375rem; font-weight: 500; }
+  #notice:has(#message:empty) { display: none; }
+  #message { max-width: 34rem; text-wrap: balance; }
+  #notice .buttons { margin: 0; justify-content: center; font-size: 1rem; }
+  #notice button { background: var(--higher); }
+  #notice button:hover { background: oklch(0.4 0.035 320); }
+  #panel { position: fixed; top: 12px; right: 12px; display: grid; gap: 6px; justify-items: end; pointer-events: none; }
+  #panel button { padding: 5px 15px; background: oklch(0.2 0.016 320 / 0.88); font-size: 0.875rem; pointer-events: auto; }
+  #panel button:hover { background: var(--higher); }
   :fullscreen #fullscreen { display: none; }
-  button { font: inherit; color: inherit; background: #000b; border: 1px solid #fff4; border-radius: 6px; padding: 4px 10px; pointer-events: auto; }
-  #stats { margin: 0; padding: 6px 10px; background: #000b; border-radius: 6px; font: 12px ui-monospace, monospace; white-space: pre; }
+  #stats { margin: 0; padding: 8px 14px; background: #000b; border-radius: 14px; font: 12px ui-monospace, monospace; white-space: pre; }
   #stats:empty { display: none; }
+
+  @media (max-width: 860px) {
+    #light { border-radius: 2.25rem; }
+    main { width: calc(100% - 1.5rem); padding-top: 1rem; }
+    .brand { margin-bottom: 1rem; }
+    section, #pairing .panel { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
+    #pairing .problem { grid-column: 1; }
+    .panel { min-height: 26rem; }
+    #others { padding: 0; }
+    #others h2 { padding-left: 0.5rem; }
+    #devices li { column-gap: 0.75rem; padding: 0.8rem; }
+    #devices button { padding: 0.5rem 1rem; }
+  }
+  @media (max-width: 30rem) { #start, #cancel, form .primary { width: 100%; justify-content: center; } }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
 </style>
-<div id="stage" tabindex="0" role="application" aria-label="Host screen. Control Alt Shift Q stops sending keys to it.">
-  <canvas id="screen"></canvas>
+
+<div id="light" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<main id="dashboard">
+  <div class="brand"><img src="/icon.svg" alt="">skylight</div>
+
+  <section id="loading"><div class="panel"><p class="lead" role="status">Asking the computer…</p></div></section>
+
+  <section id="pairing" hidden>
+    <div class="panel">
+      <div>
+        <h1>Pair this device</h1>
+        <p class="lead">Do this once, with the computer in front of you. After that, this device can always see its screen, hear its sound and use its mouse and keyboard.</p>
+      </div>
+      <form id="ask">
+        <label for="name">Name of this device</label>
+        <input id="name" maxlength="40" autocomplete="off" required>
+        <div class="buttons"><button class="primary">Show a code on the computer</button></div>
+      </form>
+      <form id="enter" hidden>
+        <label for="code">Code on the computer's screen</label>
+        <div class="digits">
+          <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required aria-describedby="code-note">
+          <b aria-hidden="true"></b><b aria-hidden="true"></b><b aria-hidden="true"></b><b aria-hidden="true"></b><b aria-hidden="true"></b><b aria-hidden="true"></b>
+        </div>
+        <p class="note" id="code-note">It is in a notification, and in the terminal where skylight runs. It works for three minutes.</p>
+        <div class="buttons">
+          <button class="primary">Pair</button>
+          <button type="button" id="again">Show the code again</button>
+        </div>
+      </form>
+      <p class="problem" id="pairing-problem" role="alert"></p>
+    </div>
+  </section>
+
+  <section id="home" hidden>
+    <div class="panel">
+      <h1 id="host"></h1>
+      <p class="lead" id="state" role="status"></p>
+      <p class="problem" id="stream-problem" role="alert"></p>
+      <div class="buttons">
+        <button class="primary" id="start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.6c0-1.7 1.800-2.700 3.200-1.900l9.900 6.200c1.400.9 1.400 3.100 0 4l-9.900 6.300C8.800 21 7 20 7 18.300z"/></svg><span id="start-text">Start streaming</span></button>
+        <button id="cancel" hidden>Cancel</button>
+      </div>
+      <p class="note" id="virtual">The computer's own screens are off while you watch. Ten seconds after you leave, it locks and they come back on.</p>
+    </div>
+    <div id="others">
+      <h2>Paired devices</h2>
+      <ul id="devices"></ul>
+      <p class="problem" id="home-problem" role="alert"></p>
+      <p class="note">To add another one, open <strong id="address"></strong> on it.</p>
+    </div>
+  </section>
+</main>
+
+<div id="player" hidden inert>
+  <div id="stage" tabindex="0" role="application" aria-label="Host screen. Control Alt Shift Q stops sending keys to it.">
+    <canvas id="screen"></canvas>
+  </div>
+  <div id="notice">
+    <div id="message" role="status"></div>
+    <div class="buttons" id="ended" hidden>
+      <button id="retry">Try again</button>
+      <button id="back">Back to the dashboard</button>
+    </div>
+  </div>
+  <div id="panel">
+    <button id="stop">Stop</button>
+    <button id="fullscreen" title="Ctrl+Alt+Shift+F">Full screen</button>
+    <button id="sound" hidden>Turn on sound</button>
+    <pre id="stats" aria-hidden="true"></pre>
+  </div>
 </div>
-<div id="message" role="status">Connecting…</div>
-<div id="panel">
-  <button id="fullscreen" title="Ctrl+Alt+Shift+F">Full screen</button>
-  <button id="sound" hidden>Turn on sound</button>
-  <pre id="stats" aria-hidden="true"></pre>
-</div>
-<script type="module" src="/stream.js"></script>
+<script type="module" src="/dashboard.js"></script>
 </html>
