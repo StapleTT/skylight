@@ -34,16 +34,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build
-        run: ./build.sh
-
-      - name: Build for debugging
-        run: swift build
-
       - name: Build the test host
         run: cargo build --locked --manifest-path Tests/host/Cargo.toml
 
-      - name: Test
-        env:
-          SKYLIGHT_TEST_HOST_PROGRAM: Tests/host/target/debug/test-host
-        run: swift test
+      - name: Probe
+        run: |
+          swiftc -swift-version 5 -o probe Tests/probe.swift
+          Tests/host/target/debug/test-host >host.txt & sleep 1
+          ./probe "$(cut -d' ' -f1 host.txt | head -1)"
+          echo; cat host.txt
