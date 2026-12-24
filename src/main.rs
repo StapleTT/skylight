@@ -2,6 +2,7 @@
 mod capture;
 mod clipboard;
 mod cursor;
+mod display;
 mod encoder;
 mod gpu;
 mod input;
@@ -14,18 +15,6 @@ mod source;
 mod speakers;
 mod theme;
 
-/// A program that ends together with skylight, even after a crash. Dropping it ends it as well.
-fn helper(arguments: &[&str]) -> tokio::process::Command {
-    let mut command = tokio::process::Command::new("setpriv");
-    command
-        .args(["--pdeathsig", "TERM"])
-        .args(arguments)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .kill_on_drop(true);
-    command
-}
 mod vkenc;
 
 use anyhow::{Context, Result, bail};
@@ -53,7 +42,7 @@ fn main() -> Result<()> {
     }
     let [mode, output, encoder, quality, frames, fps, mbps, out] = args.as_slice() else {
         bail!(
-            "usage: skylight serve OUTPUT [ADDRESS:PORT]\n       skylight selftest auto|nvenc|vulkan [WIDTH HEIGHT]\n       skylight bench OUTPUT auto|nvenc|vulkan QUALITY FRAMES FPS MBPS OUT_PREFIX"
+            "usage: skylight serve OUTPUT|virtual [ADDRESS:PORT]\n       skylight selftest auto|nvenc|vulkan [WIDTH HEIGHT]\n       skylight bench OUTPUT auto|nvenc|vulkan QUALITY FRAMES FPS MBPS OUT_PREFIX"
         );
     };
     if mode != "bench" {
@@ -112,6 +101,19 @@ fn main() -> Result<()> {
         writeln!(csv, "{number},{at}")?;
     }
     Ok(())
+}
+
+/// A program that ends together with skylight, even after a crash. Dropping it ends it as well.
+fn helper(arguments: &[&str]) -> tokio::process::Command {
+    let mut command = tokio::process::Command::new("setpriv");
+    command
+        .args(["--pdeathsig", "TERM"])
+        .args(arguments)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true);
+    command
 }
 
 /// Encode a few blank frames without a compositor, to tell driver problems from capture problems.

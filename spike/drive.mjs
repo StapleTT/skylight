@@ -57,6 +57,7 @@ async function brave() {
       return result.value;
     },
     screenshot: async () => (await call("Page.captureScreenshot")).data,
+    resize: (width, height, scale) => call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: scale, mobile: false }),
   };
 }
 
@@ -78,6 +79,7 @@ async function firefox(port) {
       return answer.result.value && JSON.parse(answer.result.value);
     },
     screenshot: async () => (await call("browsingContext.captureScreenshot", { context })).data,
+    resize: (width, height, devicePixelRatio) => call("browsingContext.setViewport", { context, viewport: { width, height }, devicePixelRatio }),
   };
 }
 

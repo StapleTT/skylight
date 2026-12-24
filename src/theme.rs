@@ -1,13 +1,139 @@
-//! Finds out which image of the cursor theme is on the screen.
+//! The images of the cursor theme.
 //!
-//! Only needed because Hyprland (0.57 at least) tells that the cursor changed, but delivers its image empty:
-//! https://github.com/hyprwm/Hyprland/discussions/15896. Delete this together with its use in cursor.rs when that is fixed.
+//! `find` recognizes which one is on the screen. That is only needed because Hyprland (0.57 at least) tells that the cursor
+//! changed, but delivers its image empty: https://github.com/hyprwm/Hyprland/discussions/15896.
+//!
+//! On a virtual screen, Hyprland always draws the cursor into the picture. `hide` gives it a theme of invisible images there,
+//! each with a width of its own that tells which one it stands for.
 use crate::cursor::Cursor;
+use crate::display::{evaluate, hyprctl};
+use anyhow::{Context, Result};
 use std::env::{split_paths, var, var_os};
 use std::path::{Path, PathBuf};
 
 /// Mean difference of a color, from 0 to 255, up to which an image counts as recognized.
 const TOLERANCE: u32 = 6;
+
+const HIDDEN: &str = "skylight-hidden";
+const HIDDEN_WIDTH: u32 = 33;
+/// No real cursor of these widths has it.
+const HIDDEN_HEIGHT: u32 = 7;
+/// Kind of an image in an Xcursor file.
+const IMAGE: u32 = 0xfffd0002;
+
+/// The cursors of CSS and Wayland, each with older names that themes may have instead.
+const SHAPES: &[&str] = &[
+    "default left_ptr",
+    "pointer hand2 pointing_hand",
+    "text xterm ibeam",
+    "wait watch",
+    "progress left_ptr_watch",
+    "vertical-text",
+    "crosshair cross",
+    "cell plus",
+    "help question_arrow whats_this",
+    "context-menu",
+    "copy dnd-copy",
+    "alias dnd-link",
+    "move fleur dnd-move",
+    "all-scroll",
+    "no-drop dnd-none",
+    "not-allowed crossed_circle forbidden",
+    "grab openhand hand1",
+    "grabbing closedhand",
+    "e-resize right_side",
+    "w-resize left_side",
+    "n-resize top_side",
+    "s-resize bottom_side",
+    "ne-resize top_right_corner",
+    "nw-resize top_left_corner",
+    "se-resize bottom_right_corner",
+    "sw-resize bottom_left_corner",
+    "ew-resize sb_h_double_arrow",
+    "ns-resize sb_v_double_arrow",
+    "nesw-resize fd_double_arrow",
+    "nwse-resize bd_double_arrow",
+    "col-resize split_h",
+    "row-resize split_v",
+    "zoom-in",
+    "zoom-out",
+];
+
+/// Which of the shapes an image of this size in the invisible theme stands for.
+pub fn hidden_shape(size: (u32, u32)) -> Option<usize> {
+    let shape = size.0.checked_sub(HIDDEN_WIDTH)? as usize;
+    (size.1 == HIDDEN_HEIGHT && shape < SHAPES.len()).then_some(shape)
+}
+
+/// Make Hyprland's own cursors invisible. Returns the name and size of the theme to go back to.
+pub async fn hide() -> Result<(String, String)> {
+    let folder = roots().into_iter().next().context("no folder for cursor themes")?.join(HIDDEN);
+    std::fs::create_dir_all(folder.join("cursors"))?;
+    std::fs::write(folder.join("index.theme"), format!("[Icon Theme]\nName={HIDDEN}\nHidden=true\n"))?;
+    for (width, names) in (HIDDEN_WIDTH..).zip(SHAPES) {
+        for name in names.split(' ') {
+            std::fs::write(folder.join("cursors").join(name), invisible(width))?;
+        }
+    }
+    // Hyprland would hand the theme on to GTK apps.
+    evaluate("hl.config({ cursor = { sync_gsettings_theme = false } })").await?;
+    hyprctl(&["setcursor", HIDDEN, "24"]).await?;
+    let set = |name: &str| var(name).ok().filter(|v| !v.is_empty());
+    let theme = set("HYPRCURSOR_THEME").or_else(|| set("XCURSOR_THEME")).unwrap_or("default".into());
+    Ok((theme, nominal_size().to_string()))
+}
+
+/// An Xcursor file with one image.
+fn invisible(width: u32) -> Vec<u8> {
+    let words = [16, 0x10000, 1, IMAGE, 24, 28, 36, IMAGE, 24, 1, width, HIDDEN_HEIGHT, 0, 0, 0];
+    let mut file = b"Xcur".to_vec();
+    file.extend(words.iter().flat_map(|w: &u32| w.to_le_bytes()));
+    file.resize(file.len() + (width * HIDDEN_HEIGHT * 4) as usize, 0);
+    file
+}
+
+fn nominal_size() -> u32 {
+    var("XCURSOR_SIZE").ok().and_then(|s| s.parse().ok()).unwrap_or(24)
+}
+
+/// One of the shapes as the user's own theme has it, for a screen with this scale.
+// ponytail: only the first image of an animated cursor
+pub fn shape(shape: usize, scale: f64) -> Option<Cursor> {
+    let size = (nominal_size() as f64 * scale) as i64;
+    let folders = folders();
+    let files = folders
+        .iter()
+        .flat_map(|f| SHAPES[shape].split(' ').map(move |name| f.join("cursors").join(name)));
+    files.filter_map(|path| std::fs::read(path).ok()).find_map(|file| {
+        let images = read(&file, |_, _| true);
+        images
+            .into_iter()
+            .min_by_key(|(nominal, _)| (*nominal as i64 - size).abs())
+            .map(|(_, cursor)| cursor)
+    })
+}
+
+fn roots() -> Vec<PathBuf> {
+    let home = PathBuf::from(var_os("HOME").unwrap_or_default());
+    match var_os("XCURSOR_PATH") {
+        Some(path) => split_paths(&path).collect(),
+        None => vec![home.join(".local/share/icons"), home.join(".icons"), "/usr/share/icons".into()],
+    }
+}
+
+/// Where the theme that the environment names may be, followed by those it is based on.
+fn folders() -> Vec<PathBuf> {
+    let mut folders: Vec<PathBuf> = vec![];
+    let mut name = var("XCURSOR_THEME").unwrap_or("default".into());
+    for _ in 0..5 {
+        let these: Vec<_> = roots().iter().map(|r| r.join(&name)).collect();
+        let next = these.iter().find_map(|f| parent(f));
+        folders.extend(these);
+        let Some(next) = next else { break };
+        name = next;
+    }
+    folders
+}
 
 /// A part of the screen, as RGB.
 pub struct Area {
@@ -28,29 +154,18 @@ impl Theme {
     /// All images of this width in the theme that the environment names.
     // ponytail: only Xcursor themes; one in Hyprland's own format is not recognized and the viewer sees an arrow
     pub fn load(width: u32) -> Self {
-        let home = PathBuf::from(var_os("HOME").unwrap_or_default());
-        let roots = match var_os("XCURSOR_PATH") {
-            Some(path) => split_paths(&path).collect(),
-            None => vec![home.join(".local/share/icons"), home.join(".icons"), "/usr/share/icons".into()],
-        };
         let mut images = vec![];
-        let mut name = var("XCURSOR_THEME").unwrap_or("default".into());
-        for _ in 0..5 {
-            let mut inherits = None;
-            for folder in roots.iter().map(|r| r.join(&name)) {
-                for file in std::fs::read_dir(folder.join("cursors")).into_iter().flatten().flatten() {
-                    let file = std::fs::read(file.path()).unwrap_or_default();
-                    for image in read(&file, width) {
-                        if !images.contains(&image) {
-                            images.push(image);
-                        }
+        for folder in folders() {
+            for file in std::fs::read_dir(folder.join("cursors")).into_iter().flatten().flatten() {
+                let file = std::fs::read(file.path()).unwrap_or_default();
+                for (_, image) in read(&file, |w, _| w == width) {
+                    if !images.contains(&image) {
+                        images.push(image);
                     }
                 }
-                inherits = inherits.or_else(|| parent(&folder));
             }
-            match inherits {
-                Some(parent) if images.is_empty() => name = parent,
-                _ => break,
+            if !images.is_empty() {
+                break;
             }
         }
         Self(images)
@@ -121,29 +236,30 @@ fn parent(folder: &Path) -> Option<String> {
     Some(names.split([',', ';']).next()?.trim().to_owned())
 }
 
-/// The images of a width in an Xcursor file: a header, a table of contents, and chunks with an image each.
-fn read(file: &[u8], width: u32) -> Vec<Cursor> {
+/// The images in an Xcursor file whose width and height are accepted, with their nominal sizes. It has a header, a table of
+/// contents, and chunks with an image each.
+fn read(file: &[u8], accept: impl Fn(u32, u32) -> bool) -> Vec<(u32, Cursor)> {
     let number = |at: usize| Some(u32::from_le_bytes(*file.get(at..)?.first_chunk()?));
     let image = |entry: usize| {
-        const IMAGE: u32 = 0xfffd0002;
         if number(entry)? != IMAGE {
             return None;
         }
         let at = number(entry + 8)? as usize;
         let (w, h) = (number(at + 16)?, number(at + 20)?);
         let hotspot = (number(at + 24)? as i32, number(at + 28)? as i32);
-        if w != width || h > 1024 {
+        if w == 0 || w > 1024 || h > 1024 || !accept(w, h) {
             return None;
         }
-        Some(Cursor::new(file.get(at + 36..)?.get(..(w * h * 4) as usize)?, w as usize, hotspot))
+        let cursor = Cursor::new(file.get(at + 36..)?.get(..(w * h * 4) as usize)?, w as usize, hotspot);
+        Some((number(entry + 4)?, cursor))
     };
-    if !file.starts_with(b"Xcur") || width == 0 || width > 1024 {
+    if !file.starts_with(b"Xcur") {
         return vec![];
     }
     let (start, count) = (number(4).unwrap_or(0) as usize, number(12).unwrap_or(0) as usize);
     (0..count.min(1000))
         .filter_map(|i| image(start + 12 * i))
-        .filter(|c| c.width > 0)
+        .filter(|(_, c)| c.width > 0)
         .collect()
 }
 
@@ -204,15 +320,34 @@ mod tests {
         let mut file = b"Xcur".to_vec();
         file.extend(words(&[16, 0x10000, 1, 0xfffd0002, 24, 28]));
         file.extend(words(&[36, 0xfffd0002, 24, 1, 2, 1, 1, 0, 0, 0xffff0000, 0]));
-        let cursors = read(&file, 2);
+        let cursors = read(&file, |w, h| (w, h) == (2, 1));
         assert_eq!(cursors.len(), 1);
+        assert_eq!(cursors[0].0, 24);
+        let cursors = [cursors[0].1.clone()];
         assert_eq!(
             (cursors[0].width, cursors[0].height, &cursors[0].pixels[..]),
             (1, 1, &[255, 0, 0, 255][..])
         );
-        assert!(read(&file, 3).is_empty());
+        assert!(read(&file, |w, _| w == 3).is_empty());
         for length in 0..file.len() {
-            read(&file[..length], 2); // must not panic
+            read(&file[..length], |_, _| true); // must not panic
         }
+    }
+
+    #[test]
+    fn tells_invisible_cursors_apart() {
+        let widths = std::cell::RefCell::new(vec![]);
+        for (width, _) in (HIDDEN_WIDTH..).zip(SHAPES) {
+            let seen = |w, h| {
+                widths.borrow_mut().push((w, h));
+                true
+            };
+            assert!(read(&invisible(width), seen).is_empty(), "there is nothing to see");
+        }
+        let shapes: Vec<_> = widths.take().into_iter().map(hidden_shape).collect();
+        assert_eq!(shapes, (0..SHAPES.len()).map(Some).collect::<Vec<_>>());
+        assert_eq!(hidden_shape((32, 7)), None);
+        assert_eq!(hidden_shape((33, 33)), None);
+        assert_eq!(hidden_shape((33 + SHAPES.len() as u32, 7)), None);
     }
 }

@@ -3,10 +3,11 @@ use crate::capture::{Capture, now};
 use crate::encoder::{Encoder, Settings};
 use crate::gpu::Gpu;
 use crate::rate;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError};
+use std::time::Duration;
 use tokio::sync::mpsc::UnboundedSender;
 
 const FPS: u32 = 60;
@@ -19,6 +20,8 @@ const STILL: u64 = 50_000_000;
 const POLL: u64 = 20_000_000;
 /// The same while a picture waits for a busy viewer.
 const BUSY_POLL: u64 = 2_000_000;
+/// How long a screen may be gone before the viewer is told so. It is while it changes its size.
+const PATIENCE: u64 = 5_000_000_000;
 
 pub enum Command {
     /// Send frames here from now on, starting with a key frame. Replaces the previous viewer.
@@ -28,7 +31,8 @@ pub enum Command {
 }
 
 pub struct Viewer {
-    pub frames: UnboundedSender<Frame>,
+    /// Ends with the error if the screen cannot be captured any more.
+    pub frames: UnboundedSender<Result<Frame>>,
     pub limits: Arc<Limits>,
 }
 
@@ -51,47 +55,75 @@ pub struct Frame {
     pub data: Vec<u8>,
 }
 
-/// Serve viewers until the command sender is gone. `started` gets the picture size once capturing works.
-// ponytail: a changed screen size ends this with an error; rebuild capture and encoder when virtual displays need it.
-pub fn run(output: &str, commands: Receiver<Command>, started: impl FnOnce((u32, u32))) -> Result<()> {
+/// Serve viewers until the command sender is gone.
+pub fn run(output: &str, commands: Receiver<Command>) {
+    let mut viewer: Option<Viewer> = None;
+    let mut worked = now();
+    loop {
+        while viewer.as_ref().is_none_or(|v| v.frames.is_closed()) {
+            match commands.recv() {
+                Ok(Command::Watch(new)) => viewer = Some(new),
+                Ok(Command::KeyFrame) => {}
+                Err(_) => return,
+            }
+            worked = now();
+        }
+        // All of this is made anew when the screen changes, and gone while nobody watches.
+        if let Err(error) = stream(output, &commands, &mut viewer, &mut worked) {
+            if now() < worked + PATIENCE {
+                std::thread::sleep(Duration::from_millis(50));
+            } else if let Some(viewer) = viewer.take() {
+                let _ = viewer.frames.send(Err(error.context("the screen cannot be captured")));
+            }
+        }
+    }
+}
+
+/// Find out early whether capturing and encoding work.
+pub fn check(output: &str) -> Result<()> {
     let gpu = Gpu::new()?;
-    let mut capture = Capture::new(&gpu, output)?;
+    let (capture, _) = open(&gpu, output, rate::START)?;
+    let (width, height) = capture.size;
+    eprintln!("{output}: {width}x{height}");
+    Ok(())
+}
+
+fn open(gpu: &Gpu, output: &str, bitrate: u64) -> Result<(Capture, Encoder)> {
+    let capture = Capture::new(gpu, output)?;
     let settings = Settings {
         format: capture.format,
         size: capture.size,
         fps: FPS,
-        bitrate: rate::START,
+        bitrate,
         quality: 0,
     };
-    let mut encoder = Encoder::new("auto", &gpu, &capture.images, &settings)?;
-    eprintln!("encoder: {}", encoder.name());
-    started(capture.size);
+    let encoder = Encoder::new("auto", gpu, &capture.images, &settings).context("encoder")?;
+    Ok((capture, encoder))
+}
 
-    let mut viewer: Option<Viewer> = None;
-    let mut bitrate = settings.bitrate;
-    let mut key = false;
+/// Returns when the viewer has left. `worked` is when the last picture was captured.
+fn stream(output: &str, commands: &Receiver<Command>, viewer: &mut Option<Viewer>, worked: &mut u64) -> Result<()> {
+    let mut bitrate = viewer.as_ref().map_or(rate::START, |v| v.limits.bitrate.load(Ordering::Relaxed));
+    let gpu = Gpu::new()?;
+    let (mut capture, mut encoder) = open(&gpu, output, bitrate)?;
+    let mut key = true;
     let mut paid = 0u64; // time up to which the frame rate is used up
     let mut fresh = false; // whether `last` is still to be sent
     let mut last = None; // image and time of the newest picture
     let mut repeats = 0;
     let mut sent = 0;
     loop {
-        // Without a viewer this waits here, and nothing is captured.
         loop {
-            let command = if viewer.as_ref().is_some_and(|v| !v.frames.is_closed()) {
-                match commands.try_recv() {
-                    Ok(command) => command,
-                    Err(TryRecvError::Empty) => break,
-                    Err(TryRecvError::Disconnected) => return Ok(()),
-                }
-            } else {
-                let Ok(command) = commands.recv() else { return Ok(()) };
-                command
-            };
-            if let Command::Watch(sender) = command {
-                viewer = Some(sender);
+            match commands.try_recv() {
+                Ok(Command::Watch(new)) => *viewer = Some(new),
+                Ok(Command::KeyFrame) => {}
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => return Ok(()),
             }
             key = true;
+        }
+        if viewer.as_ref().is_none_or(|v| v.frames.is_closed()) {
+            return Ok(());
         }
 
         // Pictures may come faster than the stream's rate. Take them all, and send the newest once the rate allows.
@@ -106,6 +138,7 @@ pub fn run(output: &str, commands: Receiver<Command>, started: impl FnOnce((u32,
         if let Some(frame) = capture.next(deadline)? {
             last = Some((frame.index, frame.presented));
             fresh = true;
+            *worked = now();
         }
         let Some((index, presented)) = last else { continue };
         let time = now();
@@ -146,8 +179,8 @@ pub fn run(output: &str, commands: Receiver<Command>, started: impl FnOnce((u32,
             data,
         };
         key = false;
-        if let Some(v) = &viewer {
-            let _ = v.frames.send(frame); // a viewer who left is noticed above
+        if let Some(v) = viewer {
+            let _ = v.frames.send(Ok(frame)); // a viewer who left is noticed above
         }
     }
 }

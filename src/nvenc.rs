@@ -49,14 +49,14 @@ impl Nvenc {
                 .size(pitch as u64 * size.1 as u64 * 3 / 2)
                 .usage(vk::BufferUsageFlags::TRANSFER_DST)
                 .push_next(&mut external);
-            let buffer = d.create_buffer(&info, None)?;
+            let buffer = gpu.buffer(&info)?;
             let needs = d.get_buffer_memory_requirements(buffer);
             let mut export = vk::ExportMemoryAllocateInfo::default().handle_types(opaque);
             let info = vk::MemoryAllocateInfo::default()
                 .allocation_size(needs.size)
                 .memory_type_index(gpu.memory_type(needs.memory_type_bits, vk::MemoryPropertyFlags::DEVICE_LOCAL)?)
                 .push_next(&mut export);
-            let memory = d.allocate_memory(&info, None)?;
+            let memory = gpu.allocate(&info)?;
             d.bind_buffer_memory(buffer, memory, 0)?;
             let fd = gpu
                 .external_memory
@@ -73,8 +73,6 @@ impl Nvenc {
                 quality as c_int,
             ));
             if session.0.is_null() {
-                d.destroy_buffer(buffer, None);
-                d.free_memory(memory, None);
                 bail!("it did not open");
             }
             Ok(Self {

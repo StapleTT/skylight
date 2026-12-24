@@ -7,6 +7,8 @@ let screen = document.getElementById("screen"); // replaced once the way to draw
 const message = document.getElementById("message");
 const statsBox = document.getElementById("stats");
 
+const stage = document.getElementById("stage");
+
 const HEADER = 28;
 const now = () => performance.now() * 1000; // microseconds
 
@@ -96,6 +98,37 @@ function webglPainter(canvas) {
   };
 }
 
+// A picture that nearly fills the window is shown pixel by pixel, because stretching it a little would blur it. Others fill
+// the window as far as their shape allows, see object-fit.
+function place() {
+  const spare = [stage.clientWidth * devicePixelRatio - screen.width, stage.clientHeight * devicePixelRatio - screen.height];
+  const exact = spare.every((pixels) => pixels > -1 && pixels < 32);
+  const css = (pixels) => (exact ? `${pixels / devicePixelRatio}px` : "");
+  Object.assign(screen.style, { width: css(screen.width), height: css(screen.height), marginLeft: css(spare[0] >> 1), marginTop: css(spare[1] >> 1) });
+  showCursor();
+}
+
+// Tells the host the size of the window in real pixels, so that a virtual screen fits it.
+function followWindow(say) {
+  let told = "";
+  let timer;
+  const tell = () => {
+    const [width, height] = [stage.clientWidth, stage.clientHeight].map((size) => Math.round(size * devicePixelRatio));
+    const size = `screen ${width} ${height} ${devicePixelRatio}`;
+    if (size === told || !width || !height) return;
+    told = size;
+    say(size);
+  };
+  const changed = () => {
+    place();
+    clearTimeout(timer);
+    timer = setTimeout(tell, 300); // it changes many times while a window is dragged
+  };
+  addEventListener("resize", changed);
+  tell();
+  return () => removeEventListener("resize", changed);
+}
+
 class Player {
   reported = now() - 5e6; // when statistics last went to the host
   newest = null; // decoded but not drawn yet
@@ -124,8 +157,11 @@ class Player {
 
   decode(frame) {
     if (frame.key) {
-      const codec = codecOf(frame.data);
-      if (codec && (codec !== this.codec || this.decoder.state === "closed")) this.configure(codec);
+      // Not every decoder follows a change of the picture's size by itself.
+      const parameters = parametersOf(frame.data);
+      const codec = parameters && "avc1." + parameters.slice(2, 8);
+      if (codec && (parameters !== this.parameters || this.decoder.state === "closed")) this.configure(codec);
+      this.parameters = parameters ?? this.parameters;
     }
     if (this.decoder?.state !== "configured") return;
     this.decoding.set(frame.sequence, frame);
@@ -134,7 +170,6 @@ class Player {
 
   configure(codec) {
     if (this.decoder && this.decoder.state !== "closed") this.decoder.close();
-    this.codec = codec;
     this.decoding.clear();
     this.decoder = new VideoDecoder({
       output: (picture) => this.decoded(picture),
@@ -168,6 +203,7 @@ class Player {
     if (screen.width !== picture.displayWidth || screen.height !== picture.displayHeight) {
       screen.width = picture.displayWidth;
       screen.height = picture.displayHeight;
+      place();
     }
     const before = now();
     this.painter.paint(picture);
@@ -191,11 +227,12 @@ class Player {
   }
 }
 
-// WebCodecs name of an H.264 stream, such as avc1.640034, from its SPS.
-function codecOf(data) {
+// The SPS of an H.264 stream as hexadecimal digits. The 2nd to 4th byte are in its WebCodecs name, such as avc1.640034.
+function parametersOf(data) {
   for (let i = 0; i + 6 < data.length; i++) {
     if (data[i] === 0 && data[i + 1] === 0 && data[i + 2] === 1 && (data[i + 3] & 31) === 7) {
-      return "avc1." + [...data.subarray(i + 4, i + 7)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      const end = data.findIndex((_, at) => at > i + 6 && data[at] === 0 && data[at + 1] === 0 && data[at + 2] <= 1);
+      return [...data.subarray(i + 3, end)].map((b) => b.toString(16).padStart(2, "0")).join("");
     }
   }
 }
@@ -232,7 +269,7 @@ async function receiveFrame(stream, player, sound) {
   const received = now();
   if (bytes.length <= HEADER) return;
   const header = new DataView(bytes.buffer);
-  if (header.getUint32(4, true) & 8) return showCursor(header);
+  if (header.getUint32(4, true) & 8) return receiveCursor(header);
   const isSound = (header.getUint32(4, true) & 4) !== 0;
   (isSound ? sound : player).add({
     sequence: header.getUint32(0, true),
@@ -247,19 +284,34 @@ async function receiveFrame(stream, player, sound) {
 }
 
 // The browser draws the host's cursor itself, so it moves without any delay.
-// ponytail: a pixel of it is a CSS pixel, so it looks too large from a host with a scaled screen
 let lastCursor = -1;
-function showCursor(message) {
+let cursor = null; // address of its image, or its CSS keyword
+let cursorPoints = "";
+function receiveCursor(message) {
   const sequence = message.getUint32(0, true);
   if (sequence < lastCursor) return;
   lastCursor = sequence;
   const [width, height, x, y] = [0, 2, 4, 6].map((at) => message.getUint16(HEADER + at, true));
-  const stage = document.getElementById("stage");
-  if (!width) return void (stage.style.cursor = height ? "" : "none");
+  if (!width) {
+    cursor = height ? "" : "none";
+    return showCursor();
+  }
   const canvas = document.createElement("canvas");
   Object.assign(canvas, { width, height });
   canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(message.buffer, HEADER + 8, width * height * 4), width, height), 0, 0);
-  stage.style.cursor = `url(${canvas.toDataURL()}) ${x} ${y}, auto`;
+  cursor = canvas.toDataURL();
+  cursorPoints = [x, y];
+  showCursor();
+}
+
+// Its pixels are as large as those of the picture.
+function showCursor() {
+  if (!cursor?.startsWith("data:")) return void (stage.style.cursor = cursor ?? "");
+  const box = screen.getBoundingClientRect();
+  const density = +Math.max(screen.width / box.width, screen.height / box.height).toFixed(3) || 1;
+  const [x, y] = cursorPoints.map((at) => Math.round(at / density));
+  stage.style.cursor = `url(${cursor}) ${x} ${y}, auto`; // for a browser that does not know the next one
+  if (density !== 1) stage.style.cursor = `image-set(url(${cursor}) ${density}x) ${x} ${y}, auto`;
 }
 
 function showStats(player, sound, clock) {
@@ -298,6 +350,8 @@ async function run() {
   const writer = control.writable.getWriter();
   const say = (line) => writer.write(new TextEncoder().encode(line + "\n")).catch(() => {});
   say(token);
+  const stopFollowing = followWindow(say);
+  message.textContent = "Waiting for the picture…";
 
   const clock = new Clock();
   const player = new Player(say, clock);
@@ -307,10 +361,10 @@ async function run() {
   const timers = [setInterval(ping, 1000), setInterval(() => showStats(player, sound, clock), 500)];
 
   const clipboard = (hooks.clipboard = new Clipboard(say));
-  const stopInput = sendInput(document.getElementById("stage"), () => screen, say, clipboard);
+  const stopInput = sendInput(stage, () => screen, say, clipboard);
   document.getElementById("fullscreen").onclick = async () => {
     await toggleFullscreen();
-    document.getElementById("stage").focus();
+    stage.focus();
   };
 
   let reason = "";
@@ -326,7 +380,6 @@ async function run() {
         if (kind === "pong") clock.add(Number(rest[0]), Number(rest[1]));
         else if (kind === "clipboard") clipboard.fromHost(rest.length ? line.slice(kind.length + 1) : null);
         else if (kind === "bye") reason = rest.join(" ");
-        else if (kind === "size") message.textContent = "Waiting for the picture…";
       }
     }
   };
@@ -341,8 +394,10 @@ async function run() {
   } finally {
     timers.forEach(clearInterval);
     stopInput();
+    stopFollowing();
     clipboard.stop.abort();
-    document.getElementById("stage").style.cursor = "";
+    cursor = null;
+    showCursor();
     statsBox.textContent = "";
   }
 }

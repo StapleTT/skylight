@@ -1,9 +1,13 @@
 //! Vulkan device, DMA-BUF images for the compositor to draw into, and RGB to NV12 conversion.
 use anyhow::{Context, Result, anyhow, bail};
 use ash::{khr, vk};
+use std::cell::RefCell;
 use std::ffi::CStr;
 use std::os::fd::{FromRawFd, OwnedFd};
 
+type Destroy = Box<dyn FnOnce(&ash::Device)>;
+
+/// Everything made with it lives until it is dropped, so that must come last.
 pub struct Gpu {
     entry: ash::Entry,
     pub instance: ash::Instance,
@@ -18,6 +22,20 @@ pub struct Gpu {
     pub external_memory: khr::external_memory_fd::Device,
     pub drm_modifier: ash::ext::image_drm_format_modifier::Device,
     memory: vk::PhysicalDeviceMemoryProperties,
+    made: RefCell<Vec<Destroy>>,
+}
+
+impl Drop for Gpu {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = self.device.device_wait_idle();
+            for destroy in self.made.take().into_iter().rev() {
+                destroy(&self.device);
+            }
+            self.device.destroy_device(None);
+            self.instance.destroy_instance(None);
+        }
+    }
 }
 
 impl Gpu {
@@ -99,6 +117,7 @@ impl Gpu {
                 external_memory: khr::external_memory_fd::Device::new(&instance, &device),
                 drm_modifier: ash::ext::image_drm_format_modifier::Device::new(&instance, &device),
                 memory: instance.get_physical_device_memory_properties(physical),
+                made: RefCell::default(),
                 device,
                 instance,
                 entry,
@@ -108,6 +127,35 @@ impl Gpu {
 
     pub fn entry(&self) -> &ash::Entry {
         &self.entry
+    }
+
+    /// Destroy something along with the device. Things go in the opposite order.
+    pub fn keep(&self, destroy: impl FnOnce(&ash::Device) + 'static) {
+        self.made.borrow_mut().push(Box::new(destroy));
+    }
+
+    pub fn allocate(&self, info: &vk::MemoryAllocateInfo) -> Result<vk::DeviceMemory> {
+        let memory = unsafe { self.device.allocate_memory(info, None)? };
+        self.keep(move |d| unsafe { d.free_memory(memory, None) });
+        Ok(memory)
+    }
+
+    pub fn image(&self, info: &vk::ImageCreateInfo) -> Result<vk::Image> {
+        let image = unsafe { self.device.create_image(info, None)? };
+        self.keep(move |d| unsafe { d.destroy_image(image, None) });
+        Ok(image)
+    }
+
+    pub fn image_view(&self, info: &vk::ImageViewCreateInfo) -> Result<vk::ImageView> {
+        let view = unsafe { self.device.create_image_view(info, None)? };
+        self.keep(move |d| unsafe { d.destroy_image_view(view, None) });
+        Ok(view)
+    }
+
+    pub fn buffer(&self, info: &vk::BufferCreateInfo) -> Result<vk::Buffer> {
+        let buffer = unsafe { self.device.create_buffer(info, None)? };
+        self.keep(move |d| unsafe { d.destroy_buffer(buffer, None) });
+        Ok(buffer)
     }
 
     pub fn memory_type(&self, bits: u32, want: vk::MemoryPropertyFlags) -> Result<u32> {
@@ -129,7 +177,7 @@ impl Gpu {
             if export.is_some() {
                 info = info.push_next(&mut exported);
             }
-            let memory = self.device.allocate_memory(&info, None)?;
+            let memory = self.allocate(&info)?;
             self.device.bind_image_memory(image, memory, 0)?;
             Ok(memory)
         }
@@ -143,7 +191,7 @@ impl Gpu {
             .format(format)
             .subresource_range(layers(aspect))
             .push_next(&mut usage);
-        Ok(unsafe { self.device.create_image_view(&info, None)? })
+        self.image_view(&info)
     }
 
     pub fn command_buffer(&self, family: u32) -> Result<vk::CommandBuffer> {
@@ -154,6 +202,7 @@ impl Gpu {
                     .flags(vk::CommandPoolCreateFlags::RESET_COMMAND_BUFFER),
                 None,
             )?;
+            self.keep(move |d| d.destroy_command_pool(pool, None));
             let info = vk::CommandBufferAllocateInfo::default().command_pool(pool).command_buffer_count(1);
             Ok(self.device.allocate_command_buffers(&info)?[0])
         }
@@ -209,7 +258,7 @@ impl ScreenImage {
             let dma_buf = vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT;
             let mut external = vk::ExternalMemoryImageCreateInfo::default().handle_types(dma_buf);
             let mut modifiers = vk::ImageDrmFormatModifierListCreateInfoEXT::default().drm_format_modifiers(&usable);
-            let image = gpu.device.create_image(
+            let image = gpu.image(
                 &vk::ImageCreateInfo::default()
                     .image_type(vk::ImageType::TYPE_2D)
                     .format(format)
@@ -225,7 +274,6 @@ impl ScreenImage {
                     .usage(vk::ImageUsageFlags::SAMPLED)
                     .push_next(&mut external)
                     .push_next(&mut modifiers),
-                None,
             )?;
             let memory = gpu.bind_image(image, Some(dma_buf))?;
             let fd = gpu
@@ -309,7 +357,7 @@ impl Converter {
                     .queue_family_indices(&families)
                     .push_next(&mut profile_list);
             }
-            let nv12 = d.create_image(&info.usage(usage), None).context("NV12 image")?;
+            let nv12 = gpu.image(&info.usage(usage)).context("NV12 image")?;
             gpu.bind_image(nv12, None)?;
             let luma = gpu.view(nv12, vk::Format::R8_UNORM, vk::ImageAspectFlags::PLANE_0, vk::ImageUsageFlags::STORAGE)?;
             let chroma = gpu.view(nv12, vk::Format::R8G8_UNORM, vk::ImageAspectFlags::PLANE_1, vk::ImageUsageFlags::STORAGE)?;
@@ -327,10 +375,13 @@ impl Converter {
                 binding(2, vk::DescriptorType::STORAGE_IMAGE),
             ];
             let set_layout = d.create_descriptor_set_layout(&vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings), None)?;
+            gpu.keep(move |d| d.destroy_descriptor_set_layout(set_layout, None));
             let set_layouts = vec![set_layout; screens.len()];
             let layout = d.create_pipeline_layout(&vk::PipelineLayoutCreateInfo::default().set_layouts(&set_layouts[..1]), None)?;
+            gpu.keep(move |d| d.destroy_pipeline_layout(layout, None));
             let code = ash::util::read_spv(&mut std::io::Cursor::new(include_bytes!(concat!(env!("OUT_DIR"), "/nv12.spv"))))?;
             let module = d.create_shader_module(&vk::ShaderModuleCreateInfo::default().code(&code), None)?;
+            gpu.keep(move |d| d.destroy_shader_module(module, None));
             let stage = vk::PipelineShaderStageCreateInfo::default()
                 .stage(vk::ShaderStageFlags::COMPUTE)
                 .module(module)
@@ -342,6 +393,7 @@ impl Converter {
                     None,
                 )
                 .map_err(|(_, e)| e)?[0];
+            gpu.keep(move |d| d.destroy_pipeline(pipeline, None));
 
             let n = screens.len() as u32;
             let sizes = [
@@ -355,8 +407,10 @@ impl Converter {
                 },
             ];
             let pool = d.create_descriptor_pool(&vk::DescriptorPoolCreateInfo::default().max_sets(n).pool_sizes(&sizes), None)?;
+            gpu.keep(move |d| d.destroy_descriptor_pool(pool, None));
             let sets = d.allocate_descriptor_sets(&vk::DescriptorSetAllocateInfo::default().descriptor_pool(pool).set_layouts(&set_layouts))?;
             let sampler = d.create_sampler(&vk::SamplerCreateInfo::default(), None)?;
+            gpu.keep(move |d| d.destroy_sampler(sampler, None));
             for (screen, &set) in screens.iter().zip(&sets) {
                 let view = gpu.view(screen.image, format, vk::ImageAspectFlags::COLOR, vk::ImageUsageFlags::SAMPLED)?;
                 let info = |view, layout| {
@@ -385,9 +439,11 @@ impl Converter {
                 );
             }
             let mut timeline = vk::SemaphoreTypeCreateInfo::default().semaphore_type(vk::SemaphoreType::TIMELINE);
+            let done = d.create_semaphore(&vk::SemaphoreCreateInfo::default().push_next(&mut timeline), None)?;
+            gpu.keep(move |d| d.destroy_semaphore(done, None));
             Ok(Self {
                 nv12,
-                done: d.create_semaphore(&vk::SemaphoreCreateInfo::default().push_next(&mut timeline), None)?,
+                done,
                 pipeline,
                 layout,
                 sets: screens.iter().map(|s| s.image).zip(sets).collect(),

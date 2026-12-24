@@ -1,5 +1,5 @@
 //! The host's cursor images. The picture comes without a cursor, and the viewer's own computer draws it, so it moves at once.
-use crate::theme::{Area, Found, Theme};
+use crate::theme::{self, Area, Found, Theme};
 use anyhow::{Context, Result, bail};
 use rustix::fs::{MemfdFlags, ftruncate, memfd_create};
 use std::env::var_os;
@@ -9,6 +9,8 @@ use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::fs::FileExt;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 use tokio::io::unix::AsyncFd;
 use tokio::time::Instant;
@@ -168,11 +170,13 @@ pub struct Cursors {
     theme: Option<(u32, Theme)>,
     tries: u32,
     look_at: Option<Instant>,
+    /// Of the screen, in quarters.
+    scale: Arc<AtomicU32>,
 }
 
 impl Cursors {
     /// There must be a pointer already, for example the virtual one of input.rs.
-    pub fn new(output: &str) -> Result<Self> {
+    pub fn new(output: &str, scale: Arc<AtomicU32>) -> Result<Self> {
         let connection = Connection::connect_to_env()?;
         let (globals, mut queue) = registry_queue_init::<State>(&connection)?;
         let qh = queue.handle();
@@ -214,6 +218,7 @@ impl Cursors {
             theme: None,
             tries: 0,
             look_at: Some(Instant::now()),
+            scale,
         })
     }
 
@@ -234,7 +239,7 @@ impl Cursors {
                     if cursor.width > 0 {
                         self.screencopy = None; // this compositor does deliver the image
                     }
-                    if self.screencopy.is_none() && self.is_new(&cursor) {
+                    if self.screencopy.is_none() && self.hidden_shape().is_none() && self.is_new(&cursor) {
                         return Ok(cursor);
                     }
                 } else {
@@ -247,8 +252,16 @@ impl Cursors {
             if std::mem::take(&mut self.state.changed) {
                 self.tries = 0;
                 self.look_at = Some(Instant::now());
+                if let Some(shape) = self.hidden_shape() {
+                    let scale = self.scale.load(Ordering::Relaxed) as f64 / 4.0;
+                    let cursor = theme::shape(shape, scale).unwrap_or_else(Cursor::unknown);
+                    if self.is_new(&cursor) {
+                        return Ok(cursor);
+                    }
+                }
             }
             if let Some(cursor) = self.look()?
+                && self.hidden_shape().is_none()
                 && self.is_new(&cursor)
             {
                 return Ok(cursor);
@@ -270,6 +283,10 @@ impl Cursors {
         }
     }
 
+    fn hidden_shape(&self) -> Option<usize> {
+        theme::hidden_shape(self.state.size)
+    }
+
     fn is_new(&mut self, cursor: &Cursor) -> bool {
         let new = self.last.as_ref() != Some(cursor);
         self.last = Some(cursor.clone());
@@ -278,7 +295,8 @@ impl Cursors {
 
     /// Recognize the cursor by what it does to the screen, a step at a time.
     fn look(&mut self) -> Result<Option<Cursor>> {
-        let Some(screencopy) = &self.screencopy else {
+        let hidden = self.hidden_shape().is_some() && self.copies.is_empty();
+        let Some(screencopy) = self.screencopy.as_ref().filter(|_| !hidden) else {
             self.look_at = None;
             return Ok(None);
         };
@@ -473,7 +491,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "needs a screen and somebody who looks"]
     async fn watch_the_real_cursor() {
-        let mut cursors = Cursors::new(&std::env::var("OUTPUT").unwrap()).unwrap();
+        let mut cursors = Cursors::new(&std::env::var("OUTPUT").unwrap(), Arc::new(AtomicU32::new(4))).unwrap();
         let end = Instant::now() + Duration::from_secs(10);
         while let Ok(cursor) = tokio::time::timeout_at(end, cursors.next()).await {
             let Cursor { width, height, hotspot, .. } = cursor.unwrap();

@@ -5,8 +5,9 @@ Streams a Hyprland desktop to a browser tab. A from-scratch rewrite in Rust; exp
     cargo build --release
     target/release/skylight serve DP-3                  # this computer only
     target/release/skylight serve DP-3 0.0.0.0:48100    # the whole network
+    target/release/skylight serve virtual 0.0.0.0:48100 # with a screen of its own, see below
 
-It prints a link. The part after `#` is a random token, new on every start: **whoever has the link can see the screen,
+It prints a link, or one for each of the computer's addresses with `0.0.0.0`. The part after `#` is a random token, new on every start: **whoever has the link can see the screen,
 hear the sound and use the mouse and keyboard**, until skylight is stopped. The
 browser warns once about the page's self-signed certificate. The stream uses TCP for the page and UDP for the picture, on
 the same port number.
@@ -15,6 +16,27 @@ Needs Hyprland, `shaderc` (glslc) and `ffnvcodec-headers`. It encodes with NVENC
 work. The browser needs WebTransport and WebCodecs.
 
 While somebody watches a changing picture, skylight prints what the browser measured every 10 seconds.
+
+## Virtual screen
+
+`serve virtual` makes a screen with exactly the size and scale of the viewer's window, so nothing is scaled and text is sharp.
+It follows the window when that changes, in about 0.7 seconds. While somebody watches, **the computer's own screens are off**
+and their windows are on the virtual one, so nobody in the room sees them.
+
+Ten seconds after the last viewer has left, **the computer is locked**, and then everything goes back: the screens, their
+windows and the cursor theme. That also happens when skylight is stopped or crashes. Whoever connects again has to unlock it.
+
+- It locks with `loginctl lock-session`, which hypridle and others listen to. If that does nothing for 3 seconds, it starts
+  hyprlock. If the computer still is not locked then, the screens come back anyway and skylight says so.
+- Screens that were asleep go back to sleep.
+- A viewer who vanishes without a word is noticed after 10 seconds, so then it takes 20.
+- The way back is `hyprctl reload`, which also undoes other settings that were only made with `hyprctl`.
+- Sizes are rounded down by a few pixels where the scale needs it, and scales to quarters. H.264 allows up to 4096 pixels.
+- It needs Hyprland with a configuration in Lua.
+
+`src/display.rs` does this. Hyprland draws its cursor into the picture of such a screen, so it gets a theme of invisible
+cursors meanwhile (`skylight-hidden`, in the first folder of `XCURSOR_PATH` or `~/.local/share/icons`). Each has a width of
+its own, which tells the shape. Cursors that apps draw themselves stay in the picture, and then the browser shows none.
 
 ## Mouse and keyboard
 
@@ -25,6 +47,7 @@ They go to the host while the page has the focus; a thin border around the pictu
 - Otherwise **right Alt is the Super key**, unless the viewer's layout uses it to type.
 - Ctrl+Alt+Shift+F toggles full screen, and Ctrl+Alt+Shift+Q stops sending keys until the next click.
 - Everything held is released when the page loses the focus, or the host hears nothing from it for a second.
+- If the host has no keyboard, `xkbcli` (libxkbcommon) makes the keymap from Hyprland's settings.
 
 From a key press to a picture with the app's answer: 16 ms in Brave on the same computer, 28 ms in Firefox on a laptop on
 Wi-Fi (median; 1280x720).
@@ -37,7 +60,7 @@ Hyprland should deliver these images, but up to 0.57.2 at least they are
 [always empty](https://github.com/hyprwm/Hyprland/discussions/15896). Until that is fixed, `src/theme.rs` finds the image: when
 the cursor changes, it copies the screen around the pointer with and without the cursor, and looks up what explains the
 difference in the theme that `XCURSOR_THEME` names. A cursor that is not in there appears as an arrow. When Hyprland delivers
-images, they are used. On virtual screens Hyprland draws the cursor into the picture, and the browser then shows no other.
+images, they are used.
 
 ## Clipboard
 
@@ -134,13 +157,12 @@ Lessons:
 - At this size a very busy picture has at least 170 kB per frame. On a slow link such pictures come at a lower frame rate,
   since the stream does not scale down: about 15 per second at 20 Mbps, 5 at 6 Mbps.
 - The frame rate limit counts size, so an incompressible picture gets about 45 fps even at the full 50 Mbps.
-- The screen of the computer still shows everything to whoever sits in front of it.
-- A changed screen size ends the program with an error.
+- Without a virtual screen, the computer's own screen shows everything to whoever sits in front of it.
 - No fallback for networks that block UDP, or browsers without WebTransport.
 - On a link that is constantly full, sound has short dropouts. Microphones are not passed on.
 - Not tried yet: Safari, a busy picture on real Wi-Fi, and renewing the stream certificate after 6 days.
 - No pairing. No relative mouse movement, which most 3D games need.
-- On a scaled screen the cursor looks too large, and one in Hyprland's own theme format (hyprcursor) is always an arrow.
+- A cursor theme in Hyprland's own format (hyprcursor) is not read, so the viewer sees an arrow.
 - The keymap is read when a viewer connects; switching the layout later counts from the next connection on.
 
 ## Checking it
@@ -149,6 +171,9 @@ Lessons:
     spike/network.sh "delay 40ms loss 0.5%" spike/stream.sh 6  # the same over a simulated network
     ADDRESS=192.168.1.10 PORT=48100 CHECK=0 spike/firefox.sh me@laptop spike/stream.sh 8   # Firefox on a Windows computer
     spike/hidden.sh spike/input.mjs                            # mouse, keyboard and clipboard, in a second Hyprland
+    spike/hidden.sh spike/screen.mjs follow                    # the virtual screen: sizes and cursors
+    spike/hidden.sh spike/screen.mjs restore                   # the same: leaving, crashes and locking
+    spike/record.sh 90                                         # a real run, recording network, screens and connections
     OUTPUT=DP-3 cargo test -- --ignored --nocapture            # names the cursor of the real screen for 10 seconds
     STILL=1 CHECKER=sound.mjs spike/stream.sh 10               # sound, on an audio server without speakers
     STILL=1 CHECKER=speakers.mjs spike/stream.sh 65            # muting the speakers of the computer

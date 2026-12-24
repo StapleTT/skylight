@@ -24,21 +24,23 @@ wpctl set-mute "$id" 0
 pub async fn silence_while_watched(mut viewers: watch::Receiver<usize>) {
     while viewers.wait_for(|count| *count > 0).await.is_ok() {
         let mut muted = Vec::new();
-        let left = async {
-            loop {
-                let _ = viewers.wait_for(|count| *count == 0).await;
-                if tokio::time::timeout(LINGER, viewers.wait_for(|count| *count > 0)).await.is_err() {
-                    return;
-                }
-            }
-        };
         tokio::select! {
-            () = left => {}
+            () = unwatched(&mut viewers, LINGER) => {}
             () = mute_outputs(&mut muted) => {}
         }
         for mut helper in muted {
             drop(helper.stdin.take());
             let _ = helper.wait().await;
+        }
+    }
+}
+
+/// Wait until there has been no viewer for some time.
+pub async fn unwatched(viewers: &mut watch::Receiver<usize>, time: Duration) {
+    loop {
+        let _ = viewers.wait_for(|count| *count == 0).await;
+        if tokio::time::timeout(time, viewers.wait_for(|count| *count > 0)).await.is_err() {
+            return;
         }
     }
 }

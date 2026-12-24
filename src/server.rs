@@ -1,7 +1,8 @@
 //! Serves the page over HTTPS and the stream over WebTransport, on the same port number.
 //!
-//! The browser opens one bidirectional stream for text lines. It first sends the token, and the host answers
-//! `size WIDTH HEIGHT`. After that the browser may send `ping X`, answered with `pong X MICROSECONDS`, `key` to ask for a
+//! The browser opens one bidirectional stream for text lines. It first sends the token, and then `screen WIDTH HEIGHT SCALE`,
+//! the size of its window in real pixels and how many of them a CSS pixel has on each side. It says the latter again after
+//! every change, and a virtual screen follows it. After that the browser may send `ping X`, answered with `pong X MICROSECONDS`, `key` to ask for a
 //! key frame after its decoder failed, `decoded SEQUENCE` for every frame it has decoded, so that the host sends no more than it can take, and
 //! `stats TEXT` with measurements for the host to print. Mouse and keyboard are `move X Y` from 0 to 65535 across the
 //! screen, `button CODE 1|0`, `scroll RIGHT DOWN` in notches of a wheel, `press CODE 1|0` for keys, all with the codes of
@@ -20,6 +21,7 @@
 use crate::capture::now;
 use crate::clipboard;
 use crate::cursor::Cursors;
+use crate::display::{self, Mode, Request};
 use crate::input::Input;
 use crate::pipeline::{self, Command, Frame, Limits, Viewer};
 use crate::rate::{self, Rate};
@@ -27,14 +29,14 @@ use crate::sound::Sound;
 use crate::speakers;
 use anyhow::{Context, Result, ensure};
 use axum::{Router, http::header, response::Html, routing::get};
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, mpsc::Sender};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, mpsc::Sender};
 use std::time::{Duration, SystemTime};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 use wtransport::endpoint::IncomingSession;
 use wtransport::quinn;
 use wtransport::tls::{Certificate, CertificateChain, PrivateKey};
@@ -75,9 +77,23 @@ impl Network {
 struct Host {
     output: String,
     token: String,
-    size: OnceLock<(u32, u32)>,
     commands: Sender<Command>,
     viewers: watch::Sender<usize>,
+    /// Takes sizes for the virtual screen, if this is one.
+    screen: Option<mpsc::UnboundedSender<Request>>,
+    /// Of the virtual screen, in quarters.
+    scale: Arc<AtomicU32>,
+}
+
+impl Host {
+    /// Fit a virtual screen to the viewer's window.
+    async fn fit(&self, mode: Mode) -> Result<()> {
+        let Some(screen) = &self.screen else { return Ok(()) };
+        self.scale.store(mode.quarters, Ordering::Relaxed);
+        let (done, result) = oneshot::channel();
+        screen.send(Request { mode, done })?;
+        result.await.context("the virtual screen was closed")?
+    }
 }
 
 /// Counts a viewer for as long as it exists.
@@ -97,31 +113,28 @@ impl Drop for Counted<'_> {
 }
 
 pub fn run(output: &str, address: SocketAddr) -> Result<()> {
+    let is_virtual = output == "virtual";
+    let output = if is_virtual { display::NAME } else { output }.to_owned();
+    if !is_virtual {
+        pipeline::check(&output)?;
+    }
     let (commands, receiver) = std::sync::mpsc::channel();
+    let (screen, requests) = mpsc::unbounded_channel();
     let host = Arc::new(Host {
-        output: output.to_owned(),
+        output: output.clone(),
         token: random_token()?,
-        size: OnceLock::new(),
         commands,
         viewers: watch::Sender::new(0),
+        screen: is_virtual.then_some(screen),
+        scale: Arc::new(AtomicU32::new(4)),
     });
-    let (started, wait_started) = std::sync::mpsc::channel();
-    let output = output.to_owned();
-    std::thread::spawn(move || {
-        let result = pipeline::run(&output, receiver, |size| started.send(size).unwrap());
-        // Everything the encoder holds is released by now, so exiting cannot hang.
-        if let Err(error) = result {
-            eprintln!("Error: {error:#}");
-            std::process::exit(1);
+    std::thread::spawn(move || pipeline::run(&output, receiver));
+    tokio::runtime::Runtime::new()?.block_on(async {
+        if is_virtual {
+            tokio::spawn(display::run(host.viewers.subscribe(), requests));
         }
-    });
-    // The thread ends the process if it cannot start.
-    let Ok(size) = wait_started.recv() else {
-        std::thread::park();
-        unreachable!()
-    };
-    host.size.set(size).unwrap();
-    tokio::runtime::Runtime::new()?.block_on(serve(host, address))
+        serve(host, address).await
+    })
 }
 
 async fn serve(host: Arc<Host>, address: SocketAddr) -> Result<()> {
@@ -165,7 +178,17 @@ async fn serve(host: Arc<Host>, address: SocketAddr) -> Result<()> {
     .await?;
     let listener = std::net::TcpListener::bind(address).context("page port")?;
     listener.set_nonblocking(true)?;
-    println!("open https://{address}/#{}", host.token);
+    let mut addresses = vec![address];
+    if address.ip().is_unspecified() {
+        let answer = crate::helper(&["ip", "-4", "-br", "address"]).output().await;
+        let own = answer.map(|a| connected(&String::from_utf8_lossy(&a.stdout))).unwrap_or_default();
+        if !own.is_empty() {
+            addresses = own.into_iter().map(|ip| SocketAddr::new(ip, address.port())).collect();
+        }
+    }
+    for (i, address) in addresses.iter().enumerate() {
+        println!("{} https://{address}/#{}", if i == 0 { "open" } else { "  or" }, host.token);
+    }
     let page = axum_server::from_tcp_rustls(listener, tls)?.serve(page.into_make_service());
 
     let accept = async {
@@ -186,6 +209,16 @@ async fn serve(host: Arc<Host>, address: SocketAddr) -> Result<()> {
     }
 }
 
+/// This computer's addresses in the answer of `ip -br address`, without unused networks and tunnels.
+fn connected(answer: &str) -> Vec<IpAddr> {
+    let address = |line: &str| {
+        let mut words = line.split_whitespace();
+        (words.nth(1)? == "UP").then_some(())?;
+        words.next()?.split('/').next()?.parse().ok()
+    };
+    answer.lines().filter_map(address).collect()
+}
+
 /// Handle one browser from its first packet until it leaves.
 async fn watch_screen(host: Arc<Host>, session: IncomingSession) -> Result<()> {
     let hello = async {
@@ -198,17 +231,27 @@ async fn watch_screen(host: Arc<Host>, session: IncomingSession) -> Result<()> {
         let (reply, lines) = connection.accept_bi().await?;
         let mut lines = BufReader::new(lines);
         let token = read_line(&mut lines, MAX_LINE).await?;
-        Ok((connection, reply, lines, token))
+        let window = read_line(&mut lines, MAX_LINE).await?;
+        Ok((connection, reply, lines, token, window))
     };
-    let (connection, mut reply, mut lines, token) = tokio::time::timeout(Duration::from_secs(10), hello).await.context("said nothing")??;
+    let (connection, mut reply, mut lines, token, window) = tokio::time::timeout(Duration::from_secs(10), hello).await.context("said nothing")??;
     if !same(token.as_bytes(), host.token.as_bytes()) {
         say_goodbye(&connection, &mut reply, "this link is no longer valid, use the newest one").await;
         anyhow::bail!("sent a wrong token");
     }
+    let window = window_size(window.strip_prefix("screen ").context("did not tell its size")?)?;
     let _counted = Counted::new(&host.viewers);
-    let mut input = Input::new(&host.output)?;
-    let (w, h) = host.size.get().unwrap();
-    reply.write_all(format!("size {w} {h}\n").as_bytes()).await?;
+    let prepare = async {
+        host.fit(window).await?;
+        Input::new(&host.output)
+    };
+    let mut input = match prepare.await {
+        Ok(input) => input,
+        Err(error) => {
+            say_goodbye(&connection, &mut reply, &format!("{error:#}")).await;
+            return Err(error);
+        }
+    };
     eprintln!("{}: watching", connection.remote_address());
 
     let (sender, frames) = mpsc::unbounded_channel();
@@ -228,11 +271,13 @@ async fn watch_screen(host: Arc<Host>, session: IncomingSession) -> Result<()> {
         result = send_frames(&host, &connection, frames, &network) => result,
         result = send_sound(&connection) => result,
         never = without("clipboard", clipboard::follow(&copy)) => never,
-        never = without("cursor shapes", send_cursors(&host.output, &connection)) => never,
+        never = without("cursor shapes", send_cursors(&host, &connection)) => never,
         _ = connection.closed() => Ok(Ended::Left),
     };
     if let Ok(Ended::TakenOver) = result {
         say_goodbye(&connection, &mut reply, "it was opened in another browser").await;
+    } else if let Err(error) = &result {
+        say_goodbye(&connection, &mut reply, &format!("{error:#}")).await;
     }
     connection.close(VarInt::from_u32(0), b"");
     eprintln!("{}: left", connection.remote_address());
@@ -247,7 +292,7 @@ enum Ended {
 /// Tell the browser why its stream ends. The reason in a QUIC close does not reach scripts.
 async fn say_goodbye(connection: &Connection, reply: &mut SendStream, reason: &str) {
     let say = async {
-        reply.write_all(format!("bye {reason}\n").as_bytes()).await?;
+        reply.write_all(format!("bye {}\n", reason.replace('\n', " ")).as_bytes()).await?;
         reply.finish().await // returns once the browser has it
     };
     let _ = tokio::time::timeout(Duration::from_secs(1), say).await;
@@ -255,7 +300,7 @@ async fn say_goodbye(connection: &Connection, reply: &mut SendStream, reason: &s
 }
 
 async fn answer(
-    host: &Host,
+    host: &Arc<Host>,
     network: &Network,
     input: &mut Input,
     lines: &mut BufReader<RecvStream>,
@@ -303,6 +348,14 @@ async fn answer(
                 }
                 pasted = Some(text); // it comes back as something copied here
             }
+            Some(("screen", size)) => {
+                let (host, size) = (host.clone(), window_size(size)?);
+                tokio::spawn(async move {
+                    if let Err(error) = host.fit(size).await {
+                        eprintln!("cannot change the size: {error:#}");
+                    }
+                });
+            }
             None if line == "hold" => {}
             None if line == "release" => input.release_all()?,
             Some(("ping", echo)) => reply.write_all(format!("pong {echo} {}\n", now() / 1000).as_bytes()).await?,
@@ -332,8 +385,8 @@ async fn without(what: &str, part: impl Future<Output = Result<()>>) -> Result<E
     std::future::pending().await
 }
 
-async fn send_cursors(output: &str, connection: &Connection) -> Result<()> {
-    let mut cursors = Cursors::new(output)?;
+async fn send_cursors(host: &Host, connection: &Connection) -> Result<()> {
+    let mut cursors = Cursors::new(&host.output, host.scale.clone())?;
     for sequence in 0u32.. {
         let cursor = cursors.next().await?;
         let mut stream = connection.open_uni().await?.await?;
@@ -397,12 +450,18 @@ async fn send_sound(connection: &Connection) -> Result<Ended> {
     }
 }
 
-async fn send_frames(host: &Host, connection: &Connection, mut frames: mpsc::UnboundedReceiver<Frame>, network: &Arc<Network>) -> Result<Ended> {
+async fn send_frames(
+    host: &Host,
+    connection: &Connection,
+    mut frames: mpsc::UnboundedReceiver<Result<Frame>>,
+    network: &Arc<Network>,
+) -> Result<Ended> {
     let (abandon, _) = watch::channel(());
     let mut stuck = false;
     let mut sequence = 0u32;
     // Ends when another browser takes over.
     while let Some(frame) = frames.recv().await {
+        let frame = frame?;
         // Each frame needs those before it, so one can only be skipped along with all up to the next key frame.
         if stuck && !frame.key {
             continue;
@@ -451,6 +510,13 @@ async fn send_frames(host: &Host, connection: &Connection, mut frames: mpsc::Unb
         sequence = sequence.wrapping_add(1);
     }
     Ok(Ended::TakenOver)
+}
+
+/// Width, height and scale.
+fn window_size(text: &str) -> Result<Mode> {
+    let (width, rest) = text.split_once(' ').context("sent no window size")?;
+    let (height, scale) = pair(rest)?;
+    Mode::fitting(width.parse()?, height, scale)
 }
 
 /// Two numbers with a space between them.
@@ -544,6 +610,14 @@ fn page_identity() -> Result<Identity> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn finds_its_addresses() {
+        let answer = "lo UNKNOWN 127.0.0.1/8\neno1 UP 192.168.1.10/24 metric 100\nwlan0 UP 10.0.0.7/24 \n\
+                      docker0 DOWN 172.17.0.1/16\ntun0 UNKNOWN 198.18.0.1/24\neth1 UP\n";
+        let addresses: Vec<_> = super::connected(answer).iter().map(|a| a.to_string()).collect();
+        assert_eq!(addresses, ["192.168.1.10", "10.0.0.7"]);
+    }
+
     #[test]
     fn takes_only_two_numbers() {
         assert_eq!(super::pair::<u32>("30 1").unwrap(), (30, 1));

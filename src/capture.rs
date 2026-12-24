@@ -169,6 +169,9 @@ impl Capture {
             if self.state.stopped {
                 bail!("the compositor ended the capture");
             }
+            if self.state.size != self.size {
+                bail!("the screen has another size now");
+            }
             self.queue.flush()?;
             let Some(guard) = self.queue.prepare_read() else { continue };
             let left = deadline.saturating_sub(now());

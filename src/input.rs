@@ -2,8 +2,12 @@
 //!
 //! Keys are physical keys, numbered as in linux/input-event-codes.h. The host's own keymap gives them their meaning.
 use anyhow::{Context, Result, ensure};
+use rustix::fs::{MemfdFlags, memfd_create};
 use std::collections::BTreeSet;
+use std::fs::File;
+use std::io::Write;
 use std::os::fd::{AsFd, OwnedFd};
+use std::process::Command;
 use wayland_client::backend::WaylandError;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_keyboard, wl_output, wl_pointer, wl_registry, wl_seat};
@@ -56,6 +60,32 @@ fn time() -> u32 {
     (crate::capture::now() / 1_000_000) as u32
 }
 
+/// The keymap from Hyprland's settings, for a computer without a keyboard. Only a keyboard would bring its own.
+fn configured_keymap() -> Result<(OwnedFd, u32)> {
+    let mut compile = Command::new("xkbcli");
+    compile.arg("compile-keymap");
+    for part in ["rules", "model", "layout", "variant", "options"] {
+        let answer = Command::new("hyprctl").args(["getoption", &format!("input:kb_{part}")]).output()?;
+        let answer = String::from_utf8_lossy(&answer.stdout).into_owned();
+        if let Some(value) = setting(&answer) {
+            compile.args([format!("--{part}"), value.to_owned()]);
+        }
+    }
+    let output = compile.output().context("cannot start xkbcli")?;
+    ensure!(output.status.success(), "xkbcli: {}", String::from_utf8_lossy(&output.stderr).trim());
+    let mut keymap = output.stdout;
+    keymap.push(0);
+    let file = memfd_create("skylight-keymap", MemfdFlags::CLOEXEC)?;
+    File::from(file.try_clone()?).write_all(&keymap)?;
+    Ok((file, keymap.len() as u32))
+}
+
+/// The text in an answer of `hyprctl getoption`, if there is one.
+fn setting(answer: &str) -> Option<&str> {
+    let value = answer.lines().find_map(|l| l.trim_start().strip_prefix("str: "))?.trim();
+    (!value.is_empty() && value != "[[EMPTY]]").then_some(value)
+}
+
 impl Input {
     /// Positions will be relative to this output.
     // ponytail: takes the keymap once; a layout that is switched later counts from the next viewer on
@@ -83,7 +113,10 @@ impl Input {
             .with_context(|| format!("no output {output}"))?;
         let pointer = pointers.create_virtual_pointer_with_output(Some(&seat), Some(output), &qh, ());
         let keyboard = keyboards.create_virtual_keyboard(&seat, &qh, ());
-        let (keymap, size) = state.keymap.as_ref().context("the compositor has no keymap")?;
+        if state.keymap.is_none() {
+            state.keymap = Some(configured_keymap().context("no keyboard is connected, and its layout is not known")?);
+        }
+        let (keymap, size) = state.keymap.as_ref().unwrap();
         keyboard.keymap(wl_keyboard::KeymapFormat::XkbV1 as u32, keymap.as_fd(), *size);
         queue.roundtrip(&mut state)?;
         Ok(Self {
@@ -213,3 +246,14 @@ delegate_noop!(State: ZwlrVirtualPointerManagerV1);
 delegate_noop!(State: ZwlrVirtualPointerV1);
 delegate_noop!(State: ZwpVirtualKeyboardManagerV1);
 delegate_noop!(State: ZwpVirtualKeyboardV1);
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn reads_a_setting() {
+        assert_eq!(super::setting("str: us,de\nset: true\n"), Some("us,de"));
+        assert_eq!(super::setting("str: \nset: false\n"), None);
+        assert_eq!(super::setting("str: [[EMPTY]]\nset: false\n"), None);
+        assert_eq!(super::setting("no such option"), None);
+    }
+}

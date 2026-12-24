@@ -1,41 +1,45 @@
 #!/usr/bin/env bash
-# Run a command inside a second Hyprland, so that test input cannot reach the real desktop. It is a window on a temporary
-# virtual screen that never gets the focus, and it has no access to input devices or the login session.
+# Run a command inside a second Hyprland, so that test input cannot reach the real desktop. It is a window of
+# a Mutter without a screen, so the real desktop does not notice, and it has no access to input devices or the login session.
+# Needs mutter and bubblewrap.
 # usage: hidden.sh COMMAND...
 set -euo pipefail
-nest=SKYNEST$$
 dir=$(mktemp -d /tmp/sky-XXXX) # short, because the path of a socket has little room
 cat >"$dir/hyprland.lua" <<'LUA'
 hl.monitor({ output = "", mode = "1280x720@60", position = "auto", scale = 1 })
 hl.config({ animations = { enabled = false }, misc = { disable_hyprland_logo = true, disable_splash_rendering = true } })
 LUA
+export XCURSOR_PATH="$dir/icons:$HOME/.local/share/icons:$HOME/.icons:/usr/share/icons" # the first is for writing
 devices=()
 for device in /dev/dri/renderD* /dev/nvidia*; do [[ -e $device ]] && devices+=(--dev-bind "$device" "$device"); done
 cat >"$dir/start.sh" <<END
-echo \$\$ >"$dir/pid"
 exec env -u DISPLAY -u DBUS_SESSION_BUS_ADDRESS -u HYPRLAND_INSTANCE_SIGNATURE -u XDG_SESSION_ID \
   WAYLAND_DISPLAY=/run/parent XDG_RUNTIME_DIR="$dir" HOME="$dir" HYPRLAND_NO_SD_NOTIFY=1 HYPRLAND_NO_SD_VARS=1 \
-  XCURSOR_PATH="$HOME/.local/share/icons:$HOME/.icons:/usr/share/icons" \
-  bwrap --ro-bind / / --dev /dev ${devices[*]} --proc /proc --tmpfs /run --ro-bind "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" /run/parent \
+  XCURSOR_PATH="$XCURSOR_PATH" \
+  bwrap --ro-bind / / --dev /dev ${devices[*]} --proc /proc --tmpfs /run --ro-bind "$dir/parent/parent" /run/parent \
   --tmpfs /tmp --bind "$dir" "$dir" --unshare-pid --die-with-parent Hyprland -c "$dir/hyprland.lua" >"$dir/log" 2>&1
 END
-before=$(hyprctl -j monitors | python3 -c 'import json,sys; print(next(m["name"] for m in json.load(sys.stdin) if m["focused"]))')
 finish() {
   set +e
   trap '' INT TERM
-  [[ -s $dir/pid ]] && kill "$(<"$dir/pid")" 2>/dev/null || true
-  sleep 0.3
-  env XDG_RUNTIME_DIR="$parent_dir" HYPRLAND_INSTANCE_SIGNATURE="$parent" hyprctl output remove "$nest" >/dev/null
+  kill $hyprland $parent 2>/dev/null
+  for _ in {1..20}; do kill -0 $parent 2>/dev/null || break; sleep 0.1; done
+  kill -KILL $hyprland $parent 2>/dev/null
+  wait $hyprland $parent 2>/dev/null
+  for environment in /proc/[0-9]*/environ; do # whatever the command left behind in here
+    process=${environment//[^0-9]/}
+    [[ $process != "$$" ]] && grep -qzxF "XDG_RUNTIME_DIR=$dir" "$environment" 2>/dev/null && kill -KILL "$process" 2>/dev/null
+  done
   [[ ${KEEP:-} ]] && echo "kept $dir" || rm -rf "$dir"
 }
-parent=$HYPRLAND_INSTANCE_SIGNATURE parent_dir=$XDG_RUNTIME_DIR
+mkdir -m 700 "$dir/parent"
+env -i PATH="$PATH" HOME="$dir" XDG_RUNTIME_DIR="$dir/parent" GSETTINGS_BACKEND=memory GIO_USE_VFS=local GVFS_DISABLE_FUSE=1 \
+  bwrap --dev-bind / / --proc /proc --unshare-pid --die-with-parent dbus-run-session -- mutter --headless --wayland --no-x11 --virtual-monitor 1280x720 --wayland-display parent >"$dir/parent.log" 2>&1 &
+parent=$! hyprland=
 trap finish EXIT
-hyprctl eval "hl.monitor({ output = \"$nest\", mode = \"1280x720@60\", position = \"40000x0\", scale = 1 })" >/dev/null
-hyprctl output create headless "$nest" >/dev/null
-sleep 0.5
-now=$(hyprctl -j monitors | python3 -c 'import json,sys; print(next(m["name"] for m in json.load(sys.stdin) if m["focused"]))')
-[[ $now == "$before" ]] || hyprctl eval "hl.dispatch(hl.dsp.focus({ monitor = \"$before\" }))" >/dev/null
-hyprctl eval "hl.exec_cmd(\"bash $dir/start.sh\", { monitor = \"$nest\", no_initial_focus = true })" >/dev/null
+for _ in {1..80}; do [[ -S $dir/parent/parent ]] && break; sleep 0.1; done
+bash "$dir/start.sh" &
+hyprland=$!
 for _ in {1..80}; do
   signature=$(command ls "$dir/hypr" 2>/dev/null | head -1) || true
   display=$(cd "$dir" && command ls | grep -E '^wayland-[0-9]+$' | head -1) || true
@@ -43,6 +47,16 @@ for _ in {1..80}; do
   sleep 0.1
 done
 [[ $signature && $display ]] || { tail -20 "$dir/log" >&2; exit 1; }
+# Whatever locks the session must not reach the real one. LOCKER is what locks this one instead.
+mkdir "$dir/bin"
+cat >"$dir/bin/loginctl" <<'END'
+#!/bin/sh
+exec >/dev/null 2>&1
+[ "$1" = lock-session ] && [ "${LOCKER:-}" ] && setsid $LOCKER &
+END
+chmod +x "$dir/bin/loginctl"
+export PATH="$dir/bin:$PATH" DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent
+unset XDG_SESSION_ID
 export XDG_RUNTIME_DIR=$dir HYPRLAND_INSTANCE_SIGNATURE=$signature WAYLAND_DISPLAY=$display
 unset DISPLAY
 sleep 0.5

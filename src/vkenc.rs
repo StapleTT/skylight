@@ -111,6 +111,8 @@ impl VulkanEncoder {
             (queue.fp().create_video_session_khr)(d.handle(), &info, ptr::null(), &mut session)
                 .result()
                 .context("video session")?;
+            let destroy = queue.fp().destroy_video_session_khr;
+            gpu.keep(move |d| destroy(d.handle(), session, ptr::null()));
             let mut count = 0;
             (queue.fp().get_video_session_memory_requirements_khr)(d.handle(), session, &mut count, ptr::null_mut()).result()?;
             let mut needs = vec![vk::VideoSessionMemoryRequirementsKHR::default(); count as usize];
@@ -118,11 +120,10 @@ impl VulkanEncoder {
             let mut binds = vec![];
             for need in &needs {
                 let r = need.memory_requirements;
-                let memory = d.allocate_memory(
+                let memory = gpu.allocate(
                     &vk::MemoryAllocateInfo::default()
                         .allocation_size(r.size)
                         .memory_type_index(gpu.memory_type(r.memory_type_bits, vk::MemoryPropertyFlags::empty())?),
-                    None,
                 )?;
                 binds.push(
                     vk::BindVideoSessionMemoryInfoKHR::default()
@@ -134,10 +135,12 @@ impl VulkanEncoder {
             (queue.fp().bind_video_session_memory_khr)(d.handle(), session, binds.len() as u32, binds.as_ptr()).result()?;
 
             let (parameters, headers) = parameters(d, &queue, &encode, session, size, coded, fps, quality)?;
+            let destroy = queue.fp().destroy_video_session_parameters_khr;
+            gpu.keep(move |d| destroy(d.handle(), parameters, ptr::null()));
 
             // Reference pictures: one image with two layers.
             let mut profiles = vk::VideoProfileListInfoKHR::default().profiles(std::slice::from_ref(&profile));
-            let dpb = d.create_image(
+            let dpb = gpu.image(
                 &vk::ImageCreateInfo::default()
                     .image_type(vk::ImageType::TYPE_2D)
                     .format(vk::Format::G8_B8R8_2PLANE_420_UNORM)
@@ -147,33 +150,30 @@ impl VulkanEncoder {
                     .samples(vk::SampleCountFlags::TYPE_1)
                     .usage(vk::ImageUsageFlags::VIDEO_ENCODE_DPB_KHR)
                     .push_next(&mut profiles),
-                None,
             )?;
             gpu.bind_image(dpb, None)?;
-            let dpb_view = d.create_image_view(
+            let dpb_view = gpu.image_view(
                 &vk::ImageViewCreateInfo::default()
                     .image(dpb)
                     .view_type(vk::ImageViewType::TYPE_2D_ARRAY)
                     .format(vk::Format::G8_B8R8_2PLANE_420_UNORM)
                     .subresource_range(layers(vk::ImageAspectFlags::COLOR).layer_count(2)),
-                None,
             )?;
 
             let capacity = (4u64 << 20).next_multiple_of(align);
             let mut profiles = vk::VideoProfileListInfoKHR::default().profiles(std::slice::from_ref(&profile));
-            let bitstream = d.create_buffer(
+            let bitstream = gpu.buffer(
                 &vk::BufferCreateInfo::default()
                     .size(capacity)
                     .usage(vk::BufferUsageFlags::VIDEO_ENCODE_DST_KHR)
                     .push_next(&mut profiles),
-                None,
             )?;
             let r = d.get_buffer_memory_requirements(bitstream);
             use vk::MemoryPropertyFlags as M;
             let host = gpu
                 .memory_type(r.memory_type_bits, M::HOST_VISIBLE | M::HOST_COHERENT | M::HOST_CACHED)
                 .or_else(|_| gpu.memory_type(r.memory_type_bits, M::HOST_VISIBLE | M::HOST_COHERENT))?;
-            let memory = d.allocate_memory(&vk::MemoryAllocateInfo::default().allocation_size(r.size).memory_type_index(host), None)?;
+            let memory = gpu.allocate(&vk::MemoryAllocateInfo::default().allocation_size(r.size).memory_type_index(host))?;
             d.bind_buffer_memory(bitstream, memory, 0)?;
             let mapped = d.map_memory(memory, 0, vk::WHOLE_SIZE, vk::MemoryMapFlags::empty())? as *const u8;
 
@@ -186,6 +186,9 @@ impl VulkanEncoder {
             feedback.p_next = (&raw const profile).cast();
             query_info.p_next = (&raw const feedback).cast();
             let query = d.create_query_pool(&query_info, None)?;
+            gpu.keep(move |d| d.destroy_query_pool(query, None));
+            let fence = d.create_fence(&vk::FenceCreateInfo::default(), None)?;
+            gpu.keep(move |d| d.destroy_fence(fence, None));
 
             Ok(Self {
                 converter,
@@ -202,7 +205,7 @@ impl VulkanEncoder {
                 query,
                 cmd: gpu.command_buffer(encode_family)?,
                 encode_queue,
-                fence: d.create_fence(&vk::FenceCreateInfo::default(), None)?,
+                fence,
                 coded: extent,
                 capacity,
                 fps,
