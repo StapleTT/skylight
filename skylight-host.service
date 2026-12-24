@@ -1,0 +1,17 @@
+# Starts skylight at login. install.sh puts it in place.
+[Unit]
+Description=skylight, this desktop in a browser
+After=graphical-session.target
+PartOf=graphical-session.target
+# Keep trying, such as while the port is still in use.
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=%h/.local/lib/skylight/bin/skylight serve virtual 0.0.0.0:48100
+Restart=on-failure
+RestartSec=5
+# Only skylight itself. What it leaves behind locks the computer and brings its screens and speakers back.
+KillMode=process
+
+[Install]
+WantedBy=graphical-session.target

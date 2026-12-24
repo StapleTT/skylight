@@ -15,6 +15,18 @@ work. The browser needs WebTransport and WebCodecs.
 
 While somebody watches a changing picture, skylight prints what the browser measured every 10 seconds.
 
+## Start at login
+
+    ./install.sh                                # build, start now and at every login; again to update
+    journalctl --user -u skylight-host -f       # what it prints
+    systemctl --user disable --now skylight-host
+
+It installs a copy to `~/.local/lib/skylight`, so building does not change the one in use, and runs `serve virtual 0.0.0.0:48100` as
+the systemd user service `skylight-host`. It needs a Hyprland that starts `graphical-session.target`, as `start-hyprland` does. After a
+crash it starts again within 5 seconds. Stopping or updating it while somebody watches locks the computer, as when they leave.
+
+It starts when somebody logs in: before that, such as after a restart of the computer, nothing can be reached.
+
 ## Pairing
 
 A new device has to be paired once. Its browser asks for that by itself: the computer shows a code of six digits, in a
@@ -207,6 +219,7 @@ Lessons:
     spike/hidden.sh spike/screen.mjs drop                      # connecting again: short interruptions, another browser
     spike/hidden.sh spike/screen.mjs away                      # the same: a viewer that sleeps for longer
     spike/hidden.sh spike/pairing.mjs                          # pairing, the dashboard, and getting around them
+    spike/hidden.sh spike/service.mjs                          # the service, and what happens when it is stopped or crashes
     spike/record.sh 90                                         # a real run, recording network, screens and connections
     OUTPUT=DP-3 cargo test -- --ignored --nocapture            # names the cursor of the real screen for 10 seconds
     STILL=1 CHECKER=sound.mjs spike/stream.sh 10               # sound, on an audio server without speakers

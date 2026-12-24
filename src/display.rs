@@ -50,7 +50,8 @@ wait_locked() {
 }
 # First, so that nobody sees anything on the other screens.
 if ! locked; then
-  loginctl lock-session $XDG_SESSION_ID
+  # A service is in no session itself.
+  loginctl lock-session "${XDG_SESSION_ID:-$(loginctl show-user "$(id -u)" -p Display --value)}"
   if ! wait_locked; then
     setsid hyprlock >/dev/null 2>&1 &
     wait_locked || echo "the computer could not be locked, so its screens show everything" >&2
