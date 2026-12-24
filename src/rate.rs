@@ -3,6 +3,9 @@
 //! A full link shows as a queue: every frame has to wait for the ones before it. The shortest wait of the recent frames is
 //! what counts, because a lost packet delays only its own frame, however often that happens. How long a frame itself takes
 //! says little: on a slow link, a large one takes long without any queue.
+//!
+//! Wireless links also pause for a moment now and then. That leaves a queue too, but one that then empties at full speed, so
+//! the bitrate only goes down when frames kept coming slowly.
 use std::collections::{BTreeMap, VecDeque};
 
 pub const START: u64 = 20_000_000;
@@ -20,6 +23,8 @@ const RECENT: u64 = 150 * MS;
 const FEWEST: usize = 4;
 /// Time over which speed is measured.
 const SPAN: u64 = 300 * MS;
+/// Silence that means more than a pause.
+const SILENT: u64 = 200 * MS;
 /// Queueing delay at which emptying the queue would take too long, so that starting over is better.
 const HOPELESS: u64 = 400 * MS;
 /// A new start has to wait for the same queue, so the next one only comes after this long.
@@ -44,6 +49,8 @@ struct Arrival {
     at: u64,
     /// How long the frame had to wait for those before it.
     waited: u64,
+    /// How long it took after that.
+    took: u64,
     bytes: u64,
 }
 
@@ -55,6 +62,8 @@ pub struct Rate {
     sent: VecDeque<(u64, u64)>,
     /// Shortest round trip in each recent second.
     round_trips: VecDeque<(u64, u64)>,
+    /// What to go back to quickly after a pause.
+    normal: u64,
     /// Speed of the link when it was last full, and when that was.
     ceiling: Option<(u64, u64)>,
     /// After lowering, the queue needs time to empty before it says anything new.
@@ -64,6 +73,8 @@ pub struct Rate {
     raised: u64,
     /// Until then, the queue given up last may still be in the way.
     restarting: u64,
+    /// Nothing gets through, so more frames would only have to wait until then.
+    held_back: u64,
     /// Sequence of the frame to be sent next.
     next: u32,
     /// All frames before this one are decoded or given up.
@@ -84,11 +95,13 @@ impl Rate {
             arrivals: VecDeque::new(),
             sent: VecDeque::new(),
             round_trips: VecDeque::new(),
+            normal: START,
             ceiling: None,
             settled: 0,
             queue: 0,
             raised: 0,
             restarting: 0,
+            held_back: 0,
             next: 0,
             decoded: 0,
             held: 0,
@@ -100,6 +113,11 @@ impl Rate {
     /// Bitrate to encode at now, in bits per second.
     pub fn target(&self) -> u64 {
         self.target
+    }
+
+    /// How long frames had to wait when the bitrate was last lowered, in nanoseconds.
+    pub fn queue(&self) -> u64 {
+        self.queue
     }
 
     /// Whether the browser is so far behind that everything on its way should be given up.
@@ -132,11 +150,15 @@ impl Rate {
         self.next = sequence + 1;
 
         // On a link that suddenly became slow, it takes long until enough frames have arrived to tell. A lost packet takes
-        // another round trip, so only later than that is a frame overdue, and only several at once mean a queue.
-        if let Some(&(at, _)) = self.on_the_way.values().nth(FEWEST - 1)
-            && now - at > 2 * self.base() + 2 * FULL
-            && now >= self.settled.max(self.restarting)
-        {
+        // another round trip, and a wireless link may pause, so only later than that is a frame overdue, and only several at
+        // once mean a queue.
+        let Some(&(at, _)) = self.on_the_way.values().nth(FEWEST - 1) else {
+            return;
+        };
+        if now - at > 2 * self.base() + 2 * FULL {
+            self.held_back = now + self.base() + PAUSE;
+        }
+        if now - at > 2 * self.base() + SILENT && now >= self.settled.max(self.restarting) {
             // The link was busy ever since that frame was sent. It may also just have paused, so this is no ceiling.
             let bytes: u64 = self.arrivals.iter().filter(|a| a.at > at).map(|a| a.bytes).sum();
             self.lower(now, now - at - self.base(), bytes * 8 * 1000 / ((now - at) / MS), 4);
@@ -145,8 +167,15 @@ impl Rate {
 
     pub fn arrived(&mut self, now: u64, sequence: u32) {
         let Some((at, bytes)) = self.on_the_way.remove(&sequence) else { return };
+        self.held_back = 0;
         let waited = self.arrivals.back().map_or(0, |a| a.at.saturating_sub(at + self.base()));
-        self.arrivals.push_back(Arrival { at: now, waited, bytes });
+        let took = now.saturating_sub(at + self.base() + waited);
+        self.arrivals.push_back(Arrival {
+            at: now,
+            waited,
+            took,
+            bytes,
+        });
         while self.arrivals.len() > FEWEST && self.arrivals[0].at + SPAN < now {
             self.arrivals.pop_front();
         }
@@ -167,14 +196,25 @@ impl Rate {
             self.queue = queue;
             self.settled = now + SPAN / 3;
         } else if queue > FULL {
-            // With a queue the link is busy all the time, so what arrives is what it can carry.
-            let bytes: u64 = self.arrivals.iter().skip(1).map(|a| a.bytes).sum();
-            let speed = bytes * 8 * 1000 / ((now - self.arrivals[0].at) / MS).max(1);
-            self.ceiling = Some((speed, now));
-            self.lower(now, queue, speed, 2);
+            let speed = self.speed();
+            if speed * 8 / 10 < self.target {
+                self.lower(now, queue, speed, 2);
+            }
         } else if queue < FREE && now >= self.raised + RAISE_EVERY {
             self.raise(now);
         }
+    }
+
+    /// How fast the link was lately, from the frames that kept it busy: others are too small to tell. Without the one that took
+    /// longest, which may have met a pause. If none are left, there is no limit to be seen.
+    fn speed(&self) -> u64 {
+        let busy = self.arrivals.iter().filter(|a| a.waited > 0 || a.took > FULL).map(|a| (a.took, a.bytes));
+        let longest = busy.clone().max().unwrap_or_default();
+        let (time, bytes) = busy.fold((0, 0), |sum, a| (sum.0 + a.0, sum.1 + a.1));
+        if bytes == longest.1 {
+            return u64::MAX / 8;
+        }
+        (bytes - longest.1) * 8 * 1_000_000 / ((time - longest.0) / 1000).max(1)
     }
 
     /// The browser has decoded this frame.
@@ -189,8 +229,8 @@ impl Rate {
         self.pause_before = self.next + PAUSE_AFTER;
     }
 
-    /// Until when the browser has more frames than it can decode right now; 0 if it has not. Those that still wait for an
-    /// earlier one to arrive do not count.
+    /// Until when another frame would only have to wait; 0 if it would not. That is when nothing gets through, or when the
+    /// browser has more frames than it can decode right now. Those that still wait for an earlier one to arrive do not count.
     pub fn busy_until(&self) -> u64 {
         let complete = self.on_the_way.keys().next().map_or(self.next, |s| *s);
         if complete.saturating_sub(self.decoded) > self.held + UNDECODED {
@@ -198,7 +238,7 @@ impl Rate {
         } else if self.next == self.pause_before {
             self.sent.back().map_or(0, |s| s.0 + self.base()).max(self.decoded_at) + PAUSE
         } else {
-            0
+            self.held_back
         }
     }
 
@@ -210,11 +250,12 @@ impl Rate {
     /// Everything on its way was given up.
     pub fn abandoned(&mut self, now: u64) {
         self.on_the_way.clear();
-        self.arrivals.clear();
+        self.held_back = 0;
         self.decoded = self.next;
         self.restarting = now + PATIENCE;
         // Usually the bitrate was lowered already, and only the queue from before that is in the way.
         self.lower(now, HOPELESS, 0, 2);
+        self.arrivals.clear();
     }
 
     fn base(&self) -> u64 {
@@ -224,6 +265,13 @@ impl Rate {
     /// Go below the `speed` of the link, so that the queue empties. If the bitrate is below already, only time helps. The
     /// speed may be measured wrong, so one step divides the bitrate by `most` at most.
     fn lower(&mut self, now: u64, queue: u64, speed: u64, most: u64) {
+        let measured = self.speed();
+        if measured * 8 / 10 < self.target {
+            self.ceiling = Some((measured, now));
+            self.normal = START;
+        } else {
+            self.normal = self.normal.max(self.target);
+        }
         self.target = (speed * 8 / 10).clamp(self.target / most, self.target).max(MIN);
         self.settled = now + SPAN;
         self.queue = queue;
@@ -231,6 +279,13 @@ impl Rate {
     }
 
     fn raise(&mut self, now: u64) {
+        self.raised = now;
+        // Back to normal quickly, whatever the picture needs now: the next one may need more.
+        let normal = self.ceiling.map_or(self.normal, |(speed, _)| self.normal.min(speed * 85 / 100));
+        if self.target < normal {
+            self.target = (self.target * 3 / 2).min(normal);
+            return;
+        }
         // A picture that does not need the present bitrate says nothing about whether the link could carry more.
         let used = self.sent.iter().map(|s| s.1).sum::<u64>() * 8 * 1000 / (SPAN / MS);
         if used < self.target * 7 / 10 {
@@ -239,9 +294,11 @@ impl Rate {
         // Careful around the speed that was too much before. Well past it, the link has become faster.
         let near = self
             .ceiling
-            .is_some_and(|(speed, at)| at + CEILING_AGE > now && (speed * 85 / 100..speed * 110 / 100).contains(&self.target));
+            .is_some_and(|(speed, at)| at + CEILING_AGE > now && self.target < speed * 110 / 100);
         self.target = (self.target * if near { 101 } else { 108 } / 100).min(MAX);
-        self.raised = now;
+        if self.ceiling.is_some_and(|(speed, _)| self.target > speed * 110 / 100) {
+            self.ceiling = None;
+        }
     }
 }
 
@@ -283,15 +340,17 @@ mod tests {
         let mut result = vec![];
         let (mut targets, mut worst) = (0, 0);
         let mut started_over = false;
+        let mut sequence = 0;
         for number in 0..(seconds * 60) as u32 {
             // Starts late, because time zero is special to nobody and should stay that way.
             let now = 5_000 * MS + number as u64 * FRAME;
-            while let Some(((at, sequence), ())) = arriving.pop_first() {
+            while let Some(((at, arrived), ())) = arriving.pop_first() {
                 if at > now {
-                    arriving.insert((at, sequence), ());
+                    arriving.insert((at, arrived), ());
                     break;
                 }
-                rate.arrived(at, sequence);
+                rate.arrived(at, arrived);
+                rate.decoded(at, arrived);
             }
             if rate.hopeless(now) {
                 rate.abandoned(now);
@@ -306,12 +365,12 @@ mod tests {
                 (targets, worst) = (0, 0);
             }
             // As the pipeline does: a frame over its share of the bitrate makes the next one wait.
-            if now + FRAME < paid {
+            if now + FRAME < paid || now < rate.busy_until() {
                 continue;
             }
             let bytes = (rate.target().min(link.demand) / 8 / 60).max(link.least);
             paid = now.max(paid) + (bytes * 8 * 1_000_000_000 / (rate.target() * 11 / 10)).max(FRAME * 15 / 16);
-            rate.sent(now, number, bytes as usize, link.round_trip);
+            rate.sent(now, sequence, bytes as usize, link.round_trip);
             free_at = free_at.max(now);
             let mut left = bytes * 8 * 1000; // thousandths of a bit, so that a step of a microsecond counts
             while left > 0 {
@@ -320,8 +379,9 @@ mod tests {
                 left = left.saturating_sub(speed * step / 1_000_000);
                 free_at += step;
             }
-            let late = link.lossy.map_or(0, |(every, by)| if number % every == 0 { by } else { 0 });
-            arriving.insert((free_at + link.round_trip + late, number), ());
+            let late = link.lossy.map_or(0, |(every, by)| if sequence % every == 0 { by } else { 0 });
+            arriving.insert((free_at + link.round_trip + late, sequence), ());
+            sequence += 1;
             worst = worst.max(free_at - now);
         }
         result
@@ -434,6 +494,23 @@ mod tests {
     }
 
     #[test]
+    fn short_pauses_leave_no_low_bitrate() {
+        // Wireless networks pause for a moment now and then. Most pictures of a desktop need little.
+        let short: fn(f64) -> u64 = |second| if second % 3.0 < 0.08 { 1_000 } else { 200_000_000 };
+        let long: fn(f64) -> u64 = |second| if second % 3.0 < 0.2 { 1_000 } else { 200_000_000 };
+        for (demand, speed) in [500_000, 3_000_000, 12_000_000, MAX].into_iter().flat_map(|d| [(d, short), (d, long)]) {
+            let link = Link {
+                speed,
+                demand,
+                round_trip: 3 * MS,
+                ..Link::default()
+            };
+            let seconds = play(link, 30);
+            assert!(seconds.iter().all(|s| s.0 >= START * 8 / 10), "needs {demand}: {seconds:?}");
+        }
+    }
+
+    #[test]
     fn notices_a_slow_decoder() {
         let mut rate = Rate::new();
         for i in 0..4 {
@@ -506,12 +583,35 @@ mod tests {
     }
 
     #[test]
+    fn a_long_pause_is_soon_forgotten() {
+        let speed = |second| if (8.0..8.35).contains(&second) { 1_000 } else { 200_000_000 };
+        let seconds = play(Link { speed, ..Link::default() }, 14);
+        assert!(seconds[8].0 < MAX && seconds[10].0 == MAX, "{seconds:?}");
+    }
+
+    #[test]
+    fn comes_back_with_an_easy_picture() {
+        // Slow for a while, and then too little is sent to tell how fast it is again.
+        let link = Link {
+            speed: |second| if (2.0..4.0).contains(&second) { 1_000_000 } else { 200_000_000 },
+            demand: 2_000_000,
+            ..Link::default()
+        };
+        let seconds = play(link, 40);
+        assert!(seconds[3].0 < 5_000_000, "{seconds:?}");
+        assert!(seconds[39].0 > 10_000_000, "{seconds:?}");
+    }
+
+    #[test]
     fn lowers_when_nothing_arrives() {
         let mut rate = Rate::new();
         for i in 0..30 {
             rate.sent(5_000 * MS + i as u64 * FRAME, i, 40_000, 5 * MS);
         }
         assert!(rate.target() < START);
+        assert!(rate.busy_until() > 5_000 * MS + 29 * FRAME, "more would only have to wait");
+        rate.arrived(5_600 * MS, 0);
+        assert_eq!(rate.busy_until(), 0);
         // A picture that stood still is not a silent link.
         let mut rate = Rate::new();
         for i in 0..10 {

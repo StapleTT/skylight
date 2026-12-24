@@ -70,7 +70,15 @@ struct Network {
 impl Network {
     fn update<T>(&self, change: impl FnOnce(&mut Rate) -> T) -> T {
         let mut rate = self.rate.lock().unwrap();
+        let before = rate.target();
         let result = change(&mut rate);
+        if rate.target() < before {
+            let [before, after] = [before, rate.target()].map(|bits| bits as f64 / 1e6);
+            eprintln!(
+                "network too slow: pictures wait {} ms, {before:.1} to {after:.1} Mbps",
+                rate.queue() / 1_000_000
+            );
+        }
         self.limits.bitrate.store(rate.target(), Ordering::Relaxed);
         self.limits.busy_until.store(rate.busy_until(), Ordering::Relaxed);
         result

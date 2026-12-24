@@ -147,7 +147,9 @@ app's draw to the first screen refresh after the browser drew it, in ms. Network
 Of that, capture takes 0.7 ms, encoding 3.9 and decoding 3.7. Most of the rest is waiting for the browser's next screen
 refresh. No frame was torn or out of order.
 
-The bitrate follows the network, from 1 to 50 Mbps (`src/rate.rs`). Measured with a picture that takes all it can get
+The bitrate follows the network, from 1 to 50 Mbps (`src/rate.rs`). Wireless links pause for a moment now and then: that
+does not lower it, unless nothing gets through for 0.2 s, and then it is back within about a second. The host prints "network too slow"
+whenever it lowers the bitrate. The table is from before that. Measured with a picture that takes all it can get
 (`STEP=977 spike/links.sh`), while the simulated links have endless queues:
 
 | Link | Bitrate | Median delay | |
