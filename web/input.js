@@ -27,7 +27,7 @@ const hasSystemKeys = () => document.fullscreenElement && navigator.keyboard?.lo
 const nameOf = (event) => (event.code === "AltRight" && event.key === "Alt" && !hasSystemKeys() ? "MetaLeft" : event.code);
 
 // `stage` gets the events, and `picture` returns the element in it that shows the host's screen.
-// `clipboard` is told about pasted text.
+// `clipboard` is told about pasted text. Returns what ends it.
 export function sendInput(stage, picture, say, clipboard) {
   const keys = new Map(); // what each held key was sent as, by its own name
   const buttons = new Set();
@@ -87,49 +87,51 @@ export function sendInput(stage, picture, say, clipboard) {
     else say(`press ${key} ${+down}`);
   };
 
+  const attached = new AbortController();
+  const on = (type, act, options) => stage.addEventListener(type, act, { ...options, signal: attached.signal });
   // Pointer events only tell about the first button of several, so buttons come from the mouse events.
-  stage.addEventListener("pointermove", move);
-  stage.addEventListener("pointerdown", (event) => stage.setPointerCapture(event.pointerId)); // to follow a drag out of the window
-  stage.addEventListener("mousedown", (event) => {
+  on("pointermove", move);
+  on("pointerdown", (event) => stage.setPointerCapture(event.pointerId)); // to follow a drag out of the window
+  on("mousedown", (event) => {
     event.preventDefault();
     stage.focus();
     press(event, true);
   });
-  stage.addEventListener("mouseup", (event) => {
+  on("mouseup", (event) => {
     event.preventDefault(); // or the back button leaves the page
     press(event, false);
   });
-  stage.addEventListener("contextmenu", (event) => event.preventDefault());
-  stage.addEventListener("wheel", (event) => {
+  on("contextmenu", (event) => event.preventDefault());
+  on("wheel", (event) => {
     event.preventDefault();
     // A notch is 3 lines or about 100 pixels.
     const notch = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 3 : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? 1 : 100;
     const [right, down] = [event.deltaX, event.deltaY].map((d) => +Math.max(-100, Math.min(100, d / notch)).toFixed(3));
     say(`scroll ${right} ${down}`);
   }, { passive: false });
-  stage.addEventListener("keydown", (event) => type(event, true));
-  stage.addEventListener("keyup", (event) => type(event, false));
+  on("keydown", (event) => type(event, true));
+  on("keyup", (event) => type(event, false));
   const onPaste = (event) => {
     event.preventDefault();
     if (waiting !== null) clipboard.toHost(event.clipboardData.getData("text/plain"));
     finishPaste();
   };
-  document.addEventListener("paste", onPaste);
-  stage.addEventListener("blur", release);
-  addEventListener("blur", release);
-  document.addEventListener("visibilitychange", release);
+  document.addEventListener("paste", onPaste, attached);
+  on("blur", release);
+  addEventListener("blur", release, attached);
+  document.addEventListener("visibilitychange", release, attached);
 
   // Control+W is meant for the host, but not every browser lets a page have it.
   const stay = (event) => (keys.has("ControlLeft") || keys.has("ControlRight")) && event.preventDefault();
-  addEventListener("beforeunload", stay);
+  addEventListener("beforeunload", stay, attached);
 
   // The host lets go of everything when it hears nothing for a second.
   const timer = setInterval(() => (keys.size || buttons.size) && say("hold"), 300);
   stage.focus();
   return () => {
     clearInterval(timer);
-    removeEventListener("beforeunload", stay);
-    document.removeEventListener("paste", onPaste);
+    clearTimeout(waiting);
+    attached.abort();
   };
 }
 

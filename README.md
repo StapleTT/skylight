@@ -38,6 +38,15 @@ windows and the cursor theme. That also happens when skylight is stopped or cras
 cursors meanwhile (`skylight-hidden`, in the first folder of `XCURSOR_PATH` or `~/.local/share/icons`). Each has a width of
 its own, which tells the shape. Cursors that apps draw themselves stay in the picture, and then the browser shows none.
 
+## Lost connections
+
+When the host does not answer for 5 seconds, the page connects again by itself and keeps trying, for example after a
+laptop wakes up or changes its network. The link stays the same until skylight is started again. The page does not come back by itself, but
+says why and waits for a reload, when
+
+- the stream was opened in another browser since, or
+- with a virtual screen, somebody has unlocked the computer and is using it, as its screens would go dark.
+
 ## Mouse and keyboard
 
 They go to the host while the page has the focus; a thin border around the picture means it has not. Keys are physical keys, and the host's keymap gives them their meaning.
@@ -161,7 +170,7 @@ Lessons:
 - No fallback for networks that block UDP, or browsers without WebTransport.
 - On a link that is constantly full, sound has short dropouts. Microphones are not passed on.
 - Not tried yet: Safari, a busy picture on real Wi-Fi, and renewing the stream certificate after 6 days.
-- No pairing. No relative mouse movement, which most 3D games need.
+- No pairing, so every start of skylight needs its new link. No relative mouse movement, which most 3D games need.
 - A cursor theme in Hyprland's own format (hyprcursor) is not read, so the viewer sees an arrow.
 - The keymap is read when a viewer connects; switching the layout later counts from the next connection on.
 
@@ -173,9 +182,12 @@ Lessons:
     spike/hidden.sh spike/input.mjs                            # mouse, keyboard and clipboard, in a second Hyprland
     spike/hidden.sh spike/screen.mjs follow                    # the virtual screen: sizes and cursors
     spike/hidden.sh spike/screen.mjs restore                   # the same: leaving, crashes and locking
+    spike/hidden.sh spike/screen.mjs drop                      # connecting again: short interruptions, another browser
+    spike/hidden.sh spike/screen.mjs away                      # the same: a viewer that sleeps for longer
     spike/record.sh 90                                         # a real run, recording network, screens and connections
     OUTPUT=DP-3 cargo test -- --ignored --nocapture            # names the cursor of the real screen for 10 seconds
     STILL=1 CHECKER=sound.mjs spike/stream.sh 10               # sound, on an audio server without speakers
+    RECONNECT=1 STILL=1 CHECKER=sound.mjs spike/stream.sh 10   # sound after connecting again
     STILL=1 CHECKER=speakers.mjs spike/stream.sh 65            # muting the speakers of the computer
     STEP=977 spike/links.sh                                    # slow and changing links, second by second
     cargo test                                                 # the bitrate control on a calculated link

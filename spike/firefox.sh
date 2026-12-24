@@ -8,7 +8,7 @@ export FIREFOX_PORT=${FIREFOX_PORT:-48222}
 name=skylight-firefox-$$
 on_windows() { ssh -o BatchMode=yes "$host" "powershell -NoProfile -EncodedCommand $(iconv -t utf-16le <<<"\$ProgressPreference='SilentlyContinue'; $1" | base64 -w0)" 2>/dev/null; }
 # Starting Firefox installs an update that is waiting, also underneath one that is open: that one can then not load new sites.
-waiting=$(on_windows 'Get-Content C:\ProgramData\Mozilla*\updates\*\updates\0\update.status -ErrorAction SilentlyContinue') || { echo "cannot ask $host about Firefox updates" >&2; exit 1; }
+waiting=$(on_windows 'Get-Content C:\ProgramData\Mozilla*\updates\*\updates\0\update.status -ErrorAction SilentlyContinue; exit 0') || { echo "cannot ask $host about Firefox updates" >&2; exit 1; }
 [[ ! $waiting =~ ^(pending|applied) ]] || { echo "Firefox on $host has an update waiting; restart it there first" >&2; exit 1; }
 finish() {
   # Only what was started here: the name of the profile is in each command line, and the folder was made for it.

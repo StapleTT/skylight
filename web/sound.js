@@ -9,8 +9,7 @@ export class Sound {
   next = null; // sequence of the packet to decode next
   report = null; // what speaker.js said last
 
-  constructor(clock, button) {
-    this.clock = clock;
+  constructor(button) {
     this.button = button;
     if (!globalThis.AudioDecoder || !globalThis.AudioWorkletNode) return;
     this.context = new AudioContext({ sampleRate: RATE, latencyHint: "interactive" });
@@ -20,6 +19,14 @@ export class Sound {
     for (const type of ["pointerdown", "keydown"]) addEventListener(type, resume, true);
     button.onclick = () => document.getElementById("stage").focus(); // or keys would go to the button
     this.context.onstatechange = () => (button.hidden = this.context.state !== "suspended");
+  }
+
+  // For a new connection, whose packets are counted from the start again.
+  restart(clock) {
+    this.clock = clock;
+    this.next = null;
+    this.waiting.clear();
+    this.speaker?.port.postMessage({});
   }
 
   async start() {

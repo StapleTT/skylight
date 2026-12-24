@@ -49,6 +49,7 @@ async function brave() {
   await call("Page.enable");
   return {
     close,
+    pid: browser.pid,
     open: (url) => call("Page.navigate", { url }),
     before: (source) => call("Page.addScriptToEvaluateOnNewDocument", { source }),
     evaluate: async (expression) => {

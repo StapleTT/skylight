@@ -1,6 +1,8 @@
 //! Serves the page over HTTPS and the stream over WebTransport, on the same port number.
 //!
-//! The browser opens one bidirectional stream for text lines. It first sends the token, and then `screen WIDTH HEIGHT SCALE`,
+//! The browser opens one bidirectional stream for text lines. It first sends the token. Then comes `open ID`, with a random
+//! name that it makes up, or `return ID` when it connects again by itself. The host only lets it return if nobody else has
+//! opened the stream or used the computer since. The third line is `screen WIDTH HEIGHT SCALE`,
 //! the size of its window in real pixels and how many of them a CSS pixel has on each side. It says the latter again after
 //! every change, and a virtual screen follows it. After that the browser may send `ping X`, answered with `pong X MICROSECONDS`, `key` to ask for a
 //! key frame after its decoder failed, `decoded SEQUENCE` for every frame it has decoded, so that the host sends no more than it can take, and
@@ -79,6 +81,8 @@ struct Host {
     token: String,
     commands: Sender<Command>,
     viewers: watch::Sender<usize>,
+    /// The name of the browser that opened the stream last.
+    latest: Mutex<String>,
     /// Takes sizes for the virtual screen, if this is one.
     screen: Option<mpsc::UnboundedSender<Request>>,
     /// Of the virtual screen, in quarters.
@@ -86,6 +90,19 @@ struct Host {
 }
 
 impl Host {
+    /// Whether to let a browser in that has the right token. The error is for its viewer.
+    async fn admit(&self, visit: &str) -> Result<()> {
+        if let Some(id) = visit.strip_prefix("open ") {
+            *self.latest.lock().unwrap() = id.to_owned();
+            return Ok(());
+        }
+        let id = visit.strip_prefix("return ").context("sent no visit")?;
+        // Such as a laptop that wakes up later.
+        ensure!(*self.latest.lock().unwrap() == id, "it was opened in another browser");
+        ensure!(self.screen.is_none() || !display::is_used().await?, "somebody is using the computer now");
+        Ok(())
+    }
+
     /// Fit a virtual screen to the viewer's window.
     async fn fit(&self, mode: Mode) -> Result<()> {
         let Some(screen) = &self.screen else { return Ok(()) };
@@ -125,6 +142,7 @@ pub fn run(output: &str, address: SocketAddr) -> Result<()> {
         token: random_token()?,
         commands,
         viewers: watch::Sender::new(0),
+        latest: Mutex::default(),
         screen: is_virtual.then_some(screen),
         scale: Arc::new(AtomicU32::new(4)),
     });
@@ -231,15 +249,21 @@ async fn watch_screen(host: Arc<Host>, session: IncomingSession) -> Result<()> {
         let (reply, lines) = connection.accept_bi().await?;
         let mut lines = BufReader::new(lines);
         let token = read_line(&mut lines, MAX_LINE).await?;
+        let visit = read_line(&mut lines, MAX_LINE).await?;
         let window = read_line(&mut lines, MAX_LINE).await?;
-        Ok((connection, reply, lines, token, window))
+        Ok((connection, reply, lines, token, visit, window))
     };
-    let (connection, mut reply, mut lines, token, window) = tokio::time::timeout(Duration::from_secs(10), hello).await.context("said nothing")??;
+    let (connection, mut reply, mut lines, token, visit, window) =
+        tokio::time::timeout(Duration::from_secs(10), hello).await.context("said nothing")??;
     if !same(token.as_bytes(), host.token.as_bytes()) {
         say_goodbye(&connection, &mut reply, "this link is no longer valid, use the newest one").await;
         anyhow::bail!("sent a wrong token");
     }
     let window = window_size(window.strip_prefix("screen ").context("did not tell its size")?)?;
+    if let Err(error) = host.admit(&visit).await {
+        say_goodbye(&connection, &mut reply, &format!("{error:#}")).await;
+        return Err(error.context("was not let in"));
+    }
     let _counted = Counted::new(&host.viewers);
     let prepare = async {
         host.fit(window).await?;

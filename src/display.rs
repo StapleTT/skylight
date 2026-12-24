@@ -219,6 +219,12 @@ fn is_alone(screens: &[Screen]) -> bool {
     screens.iter().all(|s| s.name == NAME || !s.is_on)
 }
 
+/// Whether somebody may be using the computer itself: its own screens are on, and it is not locked.
+pub async fn is_used() -> Result<bool> {
+    let is_watched = screens().await?.iter().any(|s| s.name == NAME && s.is_on);
+    Ok(!is_watched && hyprctl(&["locked"]).await?.trim() != "true")
+}
+
 async fn settle(done: impl Fn(&[Screen]) -> bool) -> Result<()> {
     let end = Instant::now() + SETTLE;
     while !done(&screens().await?) {

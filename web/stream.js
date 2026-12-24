@@ -10,6 +10,11 @@ const statsBox = document.getElementById("stats");
 const stage = document.getElementById("stage");
 
 const HEADER = 28;
+// Without an answer for this long, the network or one of the computers was away. A new connection is quicker than finding out.
+const SILENCE = 5e6; // microseconds
+const STARTING = 20e6; // the same before the first answer, as the host may have to change its screens
+const ATTEMPT = 5000; // milliseconds to wait for a connection
+const PAUSE = 1000; // milliseconds between two attempts
 const now = () => performance.now() * 1000; // microseconds
 
 // For measurements from outside, see spike/browser.mjs.
@@ -132,12 +137,22 @@ function followWindow(say) {
 class Player {
   reported = now() - 5e6; // when statistics last went to the host
   newest = null; // decoded but not drawn yet
-  constructor(say, clock) {
+
+  // For a new connection, whose frames are counted from the start again.
+  start(say, clock) {
     this.say = say;
     this.clock = clock;
     this.waiting = new Map(); // frames that arrived before one they need
     this.next = null; // sequence of the frame to decode next; null until a key frame
     this.decoding = new Map(); // by sequence, which doubles as the decoder's timestamp
+    this.parameters = null;
+  }
+
+  // The last picture stays.
+  stop() {
+    if (this.decoder && this.decoder.state !== "closed") this.decoder.close();
+    this.newest?.picture.close();
+    this.newest = null;
   }
 
   add(frame) {
@@ -197,6 +212,7 @@ class Player {
   }
 
   draw(time) {
+    if (!this.newest) return;
     const { picture, frame } = this.newest;
     this.newest = null;
     this.painter ??= choosePainter(picture);
@@ -333,30 +349,67 @@ function showStats(player, sound, clock) {
   player.say("stats " + statsBox.textContent.replaceAll("\n", ", ").replace(/ +/g, " ").slice(0, 180) + `, ${player.format}, ${player.painter.name}`);
 }
 
-async function run() {
-  if (!globalThis.WebTransport || !globalThis.VideoDecoder) {
-    throw new Error("This browser has no WebTransport or WebCodecs. Try a recent Chrome, Edge or Firefox.");
+// The host ended the stream on purpose, so trying again by itself would be wrong.
+class Refused extends Error {}
+
+const visit = crypto.randomUUID(); // by which the host knows this page when it comes back
+const player = new Player();
+let sound;
+let fingerprint; // of the stream's certificate
+
+async function connect() {
+  try {
+    const answer = await fetch("/fingerprint", { cache: "no-store", signal: AbortSignal.timeout(ATTEMPT) });
+    fingerprint = new Uint8Array(await answer.json());
+  } catch (error) {
+    if (!fingerprint) throw error; // it rarely changes
   }
-  const token = location.hash.slice(1);
-  if (!token) throw new Error("Open the full link that skylight printed, including the part after #.");
-  const fingerprint = new Uint8Array(await (await fetch("/fingerprint")).json());
   const transport = new WebTransport(`https://${location.host}/stream`, {
     serverCertificateHashes: [{ algorithm: "sha-256", value: fingerprint }],
     congestionControl: "low-latency",
   });
-  await transport.ready;
+  transport.closed.catch(() => {});
+  let timer;
+  const late = new Promise((_, reject) => (timer = setTimeout(reject, ATTEMPT, new Error(`The host does not answer on UDP port ${location.port || 443}.`))));
+  try {
+    await Promise.race([transport.ready, late]);
+  } catch (error) {
+    transport.close();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+  return transport;
+}
 
+// Shows the stream until the connection ends, which is always an error. `accepted` is called once the host has let us in.
+async function watch(transport, hello, accepted) {
   const control = await transport.createBidirectionalStream();
   const writer = control.writable.getWriter();
   const say = (line) => writer.write(new TextEncoder().encode(line + "\n")).catch(() => {});
-  say(token);
+  hello.forEach(say);
   const stopFollowing = followWindow(say);
-  message.textContent = "Waiting for the picture…";
 
   const clock = new Clock();
-  const player = new Player(say, clock);
-  const sound = (hooks.sound = new Sound(clock, document.getElementById("sound")));
-  const ping = () => say(`ping ${now()}`);
+  player.start(say, clock);
+  lastCursor = -1;
+  sound ??= hooks.sound = new Sound(document.getElementById("sound"));
+  sound.restart(clock);
+
+  let end;
+  const ended = new Promise((resolve) => (end = resolve));
+  let asked = null; // when the first ping without an answer went out
+  let isSilent = false;
+  const ping = () => {
+    const silence = asked === null ? 0 : now() - asked;
+    if (silence > (clock.offset === null ? STARTING : SILENCE)) return end();
+    if (silence > 2e6 && clock.offset !== null) {
+      isSilent = true;
+      message.textContent = "The host does not answer…";
+    }
+    asked ??= now();
+    say(`ping ${now()}`);
+  };
   for (let i = 0; i < 5; i++) setTimeout(ping, i * 50);
   const timers = [setInterval(ping, 1000), setInterval(() => showStats(player, sound, clock), 500)];
 
@@ -377,28 +430,71 @@ async function run() {
       text = lines.pop();
       for (const line of lines) {
         const [kind, ...rest] = line.split(" ");
-        if (kind === "pong") clock.add(Number(rest[0]), Number(rest[1]));
-        else if (kind === "clipboard") clipboard.fromHost(rest.length ? line.slice(kind.length + 1) : null);
-        else if (kind === "bye") reason = rest.join(" ");
+        if (kind === "pong") {
+          clock.add(Number(rest[0]), Number(rest[1]));
+          asked = null;
+          if (isSilent) message.textContent = "";
+          isSilent = false;
+          accepted();
+        } else if (kind === "clipboard") clipboard.fromHost(rest.length ? line.slice(kind.length + 1) : null);
+        else if (kind === "bye") {
+          reason = rest.join(" ");
+          end();
+        }
       }
     }
   };
-  const watch = async () => {
+  const receive = async () => {
     for await (const stream of chunks(transport.incomingUnidirectionalStreams)) receiveFrame(stream, player, sound);
   };
   try {
     listen().catch(() => {});
-    watch().catch(() => {});
-    await transport.closed.catch(() => {});
-    throw new Error(reason ? `The host ended the stream: ${reason}.` : "The connection to the host was lost.");
+    receive().catch(() => {});
+    await Promise.race([transport.closed.catch(() => {}), ended]);
+    throw reason ? new Refused(`The host ended the stream: ${reason}.`) : new Error("The connection to the host was lost.");
   } finally {
     timers.forEach(clearInterval);
     stopInput();
     stopFollowing();
     clipboard.stop.abort();
+    player.stop();
+    transport.close();
     cursor = null;
     showCursor();
     statsBox.textContent = "";
+  }
+}
+
+// Waits a moment, or less when things may have changed: the network is back, or somebody looks at the page.
+function pause() {
+  return new Promise((resolve) => {
+    const done = new AbortController();
+    const go = () => (done.abort(), resolve());
+    setTimeout(go, PAUSE);
+    addEventListener("online", go, done);
+    document.addEventListener("visibilitychange", go, done);
+  });
+}
+
+async function run() {
+  if (!globalThis.WebTransport || !globalThis.VideoDecoder) {
+    throw new Error("This browser has no WebTransport or WebCodecs. Try a recent Chrome, Edge or Firefox.");
+  }
+  const token = location.hash.slice(1);
+  if (!token) throw new Error("Open the full link that skylight printed, including the part after #.");
+  let wasIn = false;
+  for (;;) {
+    let isIn = false;
+    try {
+      const transport = await connect();
+      message.textContent = "Waiting for the picture…";
+      await watch(transport, [token, `${wasIn ? "return" : "open"} ${visit}`], () => (wasIn = isIn = true));
+    } catch (error) {
+      if (!wasIn || error instanceof Refused) throw error;
+      console.warn(error.message);
+    }
+    message.textContent = "The connection was lost. Connecting again…";
+    if (!isIn) await pause();
   }
 }
 

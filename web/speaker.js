@@ -27,6 +27,13 @@ class Speaker extends AudioWorkletProcessor {
   constructor() {
     super();
     this.port.onmessage = ({ data: { channels, played } }) => {
+      if (!channels) {
+        // A new connection. The gap before it says nothing about the network.
+        this.position = this.written;
+        this.playing = false;
+        this.ranOut = -Infinity;
+        return;
+      }
       const length = channels[0].length;
       for (let c = 0; c < 2; c++) {
         const at = this.written % SIZE;

@@ -1,10 +1,14 @@
 #!/usr/bin/env node
-// The virtual screen: whether it follows the viewer's window, and whether the others come back whatever happens. In a second
-// Hyprland, whose two screens stand for the real ones.
+// The virtual screen: whether it follows the viewer's window, whether the others come back whatever happens, and whether the
+// viewer comes back after a lost connection. In a second Hyprland, whose two screens stand for the real ones.
 // usage: hidden.sh screen.mjs follow    # sizes and cursors
 //        hidden.sh screen.mjs restore   # leaving and crashes
-//        ADDRESS=192.168.1.10 hidden.sh firefox.sh me@laptop screen.mjs follow
+//        hidden.sh screen.mjs drop      # short interruptions, another browser, a new start of skylight
+//        hidden.sh screen.mjs away      # a viewer that sleeps for longer
+//        ADDRESS=192.168.1.10 hidden.sh firefox.sh me@laptop screen.mjs follow    # or drop
 import { spawn, execFileSync } from "node:child_process";
+import dgram from "node:dgram";
+import net from "node:net";
 import { appendFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,8 +18,9 @@ const folder = process.env.XDG_RUNTIME_DIR;
 if (!folder.startsWith("/tmp/sky-")) throw new Error("run this with hidden.sh, or it turns your screens off");
 const skylight = join(dirname(fileURLToPath(import.meta.url)), "../target/release/skylight");
 const part = process.argv[2];
-if (part !== "follow" && part !== "restore") throw new Error("which part? follow or restore");
-const port = part === "follow" ? 48124 : 48126;
+const port = { follow: 48124, restore: 48126, drop: 48128, away: 48130 }[part];
+if (!port) throw new Error("which part? follow, restore, drop or away");
+const address = process.env.ADDRESS ?? "127.0.0.1";
 const running = [];
 const hyprctl = (...args) => execFileSync("hyprctl", args, { timeout: 5000 }).toString();
 const json = (...args) => JSON.parse(hyprctl("-j", ...args));
@@ -44,7 +49,7 @@ const lockFile = join(dirname(fileURLToPath(import.meta.url)), "lock.qml");
 const LOCKER = `qs -p ${lockFile}`;
 
 async function serve(environment = { LOCKER }) {
-  const host = spawn(skylight, ["serve", "virtual", `${process.env.ADDRESS ?? "127.0.0.1"}:${port}`], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...environment } });
+  const host = spawn(skylight, ["serve", "virtual", `${part === "drop" || part === "away" ? "127.0.0.1" : address}:${port}`], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...environment } });
   running.push(host);
   host.said = "";
   for (const out of [host.stdout, host.stderr]) out.on("data", (d) => (host.said += d));
@@ -54,11 +59,46 @@ async function serve(environment = { LOCKER }) {
   return host;
 }
 
-let viewer;
+// Stands for the network between viewer and host. While it is cut, nothing arrives and nobody is told.
+function relay(from, to) {
+  let isCut = false;
+  const sockets = new Set();
+  const flow = (socket) => (isCut ? socket.pause() : socket.resume());
+  net.createServer((near) => {
+    const far = net.connect(to, "127.0.0.1");
+    for (const [one, other] of [[near, far], [far, near]]) {
+      sockets.add(one);
+      one.on("data", (d) => other.write(d)).on("close", () => (sockets.delete(one), other.destroy())).on("error", () => {});
+      flow(one);
+    }
+  }).listen(from, address);
+  const near = dgram.createSocket("udp4");
+  const ways = new Map();
+  near.on("message", (packet, { port, address }) => {
+    if (isCut) return;
+    let far = ways.get(port);
+    if (!far) {
+      ways.set(port, (far = dgram.createSocket("udp4")));
+      far.on("message", (answer) => isCut || near.send(answer, port, address)).on("error", () => {});
+    }
+    far.send(packet, to, "127.0.0.1");
+  }).bind(from, address);
+  return (cut) => { isCut = cut; sockets.forEach(flow); };
+}
+
+// Stops or continues a program with everything it started, which is what sleep does to it.
+function signalAll(pid, signal) {
+  const all = execFileSync("ps", ["-eo", "pid=,ppid="]).toString().trim().split("\n").map((l) => l.trim().split(/\s+/).map(Number));
+  const tree = [pid];
+  for (const parent of tree) tree.push(...all.filter(([, p]) => p === parent).map(([child]) => child));
+  for (const p of tree) process.kill(p, signal);
+}
+
+let viewer, second;
 try {
   hyprctl("output", "create", "headless", "REAL2");
   await wait(300);
-  const page = `<title>app</title><body style="margin:0;background:#fff">` +
+  const page = `<title>app</title><body style="margin:0;background:#fff" onkeydown="document.title += event.key">` +
     ["default", "pointer", "text", "ew-resize"].map((c, i) => `<div style="cursor:${c};position:absolute;top:0;bottom:0;left:${i * 25}%;width:25%"></div>`).join("");
   writeFileSync(join(folder, "app.html"), page);
   running.push(spawn("brave", ["--ozone-platform=wayland", "--start-fullscreen", "--no-first-run", "--simulate-outdated-no-au=Tue, 31 Dec 2099 23:59:59 GMT", `--user-data-dir=${folder}/app`, "file://" + join(folder, "app.html")], { stdio: "ignore" }));
@@ -73,7 +113,12 @@ try {
   const size = () => viewer.evaluate(`(() => { const s = document.getElementById("screen"), b = s.getBoundingClientRect(), k = devicePixelRatio;
     return s.width + "x" + s.height + (Math.abs(b.width * k - s.width) < 0.1 && Math.abs(b.height * k - s.height) < 0.1 ? "" : " stretched to " + b.width * k + "x" + b.height * k); })()`);
   await viewer.resize(1280, 800, 1.25);
-  await open(host.link);
+  let link = host.link, cut;
+  if (part === "drop" || part === "away") {
+    cut = relay(port + 1, port);
+    link = link.replace(/\/\/[^/]+/, `//${address}:${port + 1}`);
+  }
+  await open(link);
   await until("a picture as large as the window", 8000, async () => (await size()) === "1600x1000");
   check("only the virtual screen is on", layout(), "SKYLIGHT 1600x1000 1.25");
   check("the app moved there", windows(), "1 on SKYLIGHT");
@@ -113,6 +158,83 @@ try {
     hyprctl("reload");
     await wait(200);
     await until("back after the configuration was reloaded", 6000, async () => layout() === "SKYLIGHT 1600x1000 1.25" && (await size()) === "1600x1000");
+  } else if (part === "drop" || part === "away") {
+    const says = () => viewer.evaluate("document.getElementById('message').textContent");
+    const visits = () => host.said.split(": watching").length - 1;
+    const typed = () => json("clients")[0].title.match(/^app(\w*)/)?.[1];
+    const type = (key) => viewer.evaluate(`void ["keydown", "keyup"].forEach((type) => document.getElementById("stage").dispatchEvent(
+      new KeyboardEvent(type, { code: "Key${key.toUpperCase()}", key: "${key}", bubbles: true, cancelable: true })))`);
+    const returned = async (count) => visits() === count && (await says()) === "";
+    await type("a");
+    await until("keys arrive", 2000, () => typed() === "a");
+
+    if (part === "drop") {
+      let changed = false;
+      const watch = setInterval(() => { if (layout() !== "SKYLIGHT 1600x1000 1.25" || isLocked()) changed = true; }, 100);
+      cut(true);
+      await until("the page tells that something is wrong", 4000, async () => (await says()) === "The host does not answer…");
+      cut(false);
+      await until("it goes on after a short interruption", 3000, () => returned(1));
+      await type("b");
+      await until("keys arrive once", 2000, () => typed() === "ab");
+
+      cut(true);
+      await until("the page gives the connection up", 9000, async () => /Connecting again/.test(await says()));
+      await wait(3000);
+      cut(false);
+      await until("it comes back after a longer interruption", 8000, () => returned(2));
+      await type("c");
+      await wait(500);
+      check("keys still arrive once", typed(), "abc");
+      check("the screen stayed and nothing was locked", changed, false);
+      clearInterval(watch);
+
+      if (!process.env.FIREFOX_PORT) {
+        cut(true);
+        second = await startBrowser();
+        await second.resize(1280, 800, 1.25);
+        await second.open(host.link);
+        await until("another browser takes over", 8000, () => visits() === 3);
+        await until("the first gives up", 9000, async () => /Connecting again/.test(await says()));
+        cut(false);
+        await until("and is not let in again", 9000, async () => /another browser. Reload/.test(await says()));
+        check("the other one still watches", [visits(), await second.evaluate("document.getElementById('message').textContent")], [3, ""]);
+        await second.close();
+        second = null;
+        await viewer.open("about:blank");
+        await viewer.open(link);
+        await until("opening it again works", 8000, () => returned(4));
+      }
+      host.kill("SIGKILL");
+      await until("the page notices that skylight is gone", 9000, async () => /Connecting again/.test(await says()));
+      await until("the screens are back", 9000, () => layout() === before[0]);
+      host = await serve();
+      await until("the old link does not work for a new start", 9000, async () => /no longer valid.*Reload/.test(await says()));
+    } else {
+      const unlock = () => execFileSync("qs", ["-p", lockFile, "ipc", "call", "lock", "unlock"], { timeout: 5000 });
+      const isBack = () => layout() === before[0] && isLocked();
+      signalAll(viewer.pid, "SIGSTOP");
+      await until("the computer is locked while the viewer sleeps", 26000, isBack);
+      signalAll(viewer.pid, "SIGCONT");
+      await until("the viewer comes back when it wakes up", 12000, () => returned(2));
+      check("on the virtual screen, still locked", [layout(), isLocked()], ["SKYLIGHT 1600x1000 1.25", true]);
+      unlock();
+      await until("unlocked", 3000, () => !isLocked());
+      await type("b");
+      await until("keys arrive once", 2000, () => typed() === "ab");
+
+      cut(true);
+      await until("locked again after the connection was lost", 26000, isBack);
+      await wait(500);
+      unlock();
+      await until("somebody unlocks the computer itself", 3000, () => !isLocked());
+      cut(false);
+      await until("the viewer does not disturb them", 9000, async () => /somebody is using the computer now. Reload/.test(await says()));
+      check("the screens stay on", [layout(), isLocked()], [before[0], false]);
+      await viewer.open("about:blank");
+      await viewer.open(link);
+      await until("opening it again takes over", 8000, () => returned(3));
+    }
   } else {
     // The real screens must not come on before the computer is locked.
     let seen = false;
@@ -175,7 +297,9 @@ try {
   failed++;
   console.log("FAILED", error.stack);
 } finally {
+  if (viewer?.pid) signalAll(viewer.pid, "SIGCONT");
   await viewer?.close();
+  await second?.close();
   for (const p of running) p.kill("SIGKILL");
 }
 console.log(failed ? `${failed} failed` : "all passed");

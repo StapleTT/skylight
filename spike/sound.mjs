@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Listen to the page while tone.py plays on the host, and look for gaps, noise and delay.
+// RECONNECT=1 ends the first connection after a while, so that the page makes a new one.
 // TIMELINE=1 prints the state of the buffer all along.
 // usage: STILL=1 CHECKER=sound.mjs stream.sh SECONDS
 import { spawn } from "node:child_process";
@@ -12,10 +13,16 @@ const [link, seconds = "8"] = process.argv.slice(2);
 const tone = spawn("python3", ["-I", join(dirname(fileURLToPath(import.meta.url)), "tone.py")], { stdio: ["ignore", "pipe", "ignore"] });
 let bursts = "";
 tone.stdout.on("data", (d) => (bursts += d));
-const { open, evaluate, close } = await startBrowser();
+const { before, open, evaluate, close } = await startBrowser();
 try {
+  if (process.env.RECONNECT) await before("const Real = WebTransport; globalThis.made = []; globalThis.WebTransport = function (...a) { made.push(new Real(...a)); return made.at(-1); }");
   await open(link);
   await wait(4000);
+  if (process.env.RECONNECT) {
+    await evaluate("made[0].close()");
+    await wait(2000);
+    console.log("connections:", await evaluate("made.length"));
+  }
   const state = await evaluate(`(async () => {
     const { context, speaker } = skylight.sound;
     if (!speaker) return "no speaker";
