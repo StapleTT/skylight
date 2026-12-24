@@ -44,6 +44,11 @@ try {
   writeFileSync(join(units, `${name}.service.d/hidden.conf`), `[Service]\n${environment}Environment="LOCKER=qs -p ${lock}"\nUnsetEnvironment=DISPLAY XDG_SESSION_ID
 ExecStart=\nExecStart=${join(here, "../target/release/skylight")} serve virtual 127.0.0.1:${port}\n${process.env.EXTRA ?? ""}\n`);
   systemctl("daemon-reload");
+  // Hyprland's configuration may name the theme only for itself, and a service then does not have it in its environment.
+  execFileSync("hyprctl", ["eval", 'hl.env("XCURSOR_THEME", "Breeze_Light") hl.env("XCURSOR_SIZE", "32")']);
+  const themes = join(process.env.XDG_RUNTIME_DIR, "setcursor");
+  writeFileSync(join(process.env.XDG_RUNTIME_DIR, "bin/hyprctl"), `#!/bin/sh\n[ "$1" = setcursor ] && echo "$2 $3" >>${themes}\nexec /usr/bin/hyprctl "$@"\n`, { mode: 0o755 });
+  const themeIsBack = () => /skylight-hidden 24\nBreeze_Light 32\n$/.test(readFileSync(themes, "utf8"));
   const before = layout();
   viewer = await startBrowser();
   const isShown = async () => layout() === "SKYLIGHT" && (await viewer.evaluate("document.getElementById('screen').width > 1000 && document.getElementById('message').textContent === ''"));
@@ -59,6 +64,7 @@ ExecStart=\nExecStart=${join(here, "../target/release/skylight")} serve virtual 
   await watch();
   systemctl("stop", name);
   await until("locked and the screens are back after it was stopped", 9000, isBack);
+  await until("the cursor theme is back", 1000, themeIsBack);
   run("qs", "-p", lock, "ipc", "call", "lock", "unlock");
   await until("unlocked", 3000, () => !isLocked());
 
@@ -66,6 +72,7 @@ ExecStart=\nExecStart=${join(here, "../target/release/skylight")} serve virtual 
   const first = pid();
   process.kill(first, "SIGKILL");
   await until("locked and the screens are back after a crash", 5000, isBack);
+  await until("the cursor theme is back after a crash", 1000, themeIsBack);
   await until("it starts again by itself", 9000, () => pid() && pid() !== first);
   await until("the viewer is back as well", 15000, isShown);
 } catch (error) {

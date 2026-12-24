@@ -33,6 +33,7 @@ use crate::rate::Rate;
 use crate::settings::Store;
 use crate::sound::Sound;
 use crate::speakers;
+use crate::theme;
 use anyhow::{Context, Result, ensure};
 use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
@@ -465,6 +466,7 @@ async fn without(what: &str, part: impl Future<Output = Result<()>>) -> Result<E
 }
 
 async fn send_cursors(host: &Host, connection: &Connection) -> Result<()> {
+    theme::learn().await;
     let mut cursors = Cursors::new(&host.output, host.scale.clone())?;
     for sequence in 0u32.. {
         let cursor = cursors.next().await?;

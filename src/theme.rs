@@ -8,8 +8,10 @@
 use crate::cursor::Cursor;
 use crate::display::{evaluate, hyprctl};
 use anyhow::{Context, Result};
-use std::env::{split_paths, var, var_os};
+use std::env::{split_paths, var_os};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::Duration;
 
 /// Mean difference of a color, from 0 to 255, up to which an image counts as recognized.
 const TOLERANCE: u32 = 6;
@@ -65,8 +67,44 @@ pub fn hidden_shape(size: (u32, u32)) -> Option<usize> {
     (size.1 == HIDDEN_HEIGHT && shape < SHAPES.len()).then_some(shape)
 }
 
+/// What names the theme, as far as it is set.
+const VARIABLES: [&str; 4] = ["XCURSOR_THEME", "XCURSOR_SIZE", "XCURSOR_PATH", "HYPRCURSOR_THEME"];
+
+static FROM_HYPRLAND: Mutex<Option<[String; 4]>> = Mutex::new(None);
+
+/// Ask Hyprland which theme it uses. Its configuration may set the variables only for itself and for what it starts, and a
+/// service is neither.
+pub async fn learn() {
+    let names = VARIABLES.map(|name| format!("os.getenv('{name}') or ''")).join(", ");
+    // Only errors come back as text.
+    let run = crate::helper(&["hyprctl", "eval", &format!(r"error('=' .. table.concat({{ {names} }}, '\n'), 0)")]).output();
+    let Ok(Ok(output)) = tokio::time::timeout(Duration::from_secs(2), run).await else {
+        return;
+    };
+    if let Some(values) = parse(&String::from_utf8_lossy(&output.stdout)) {
+        *FROM_HYPRLAND.lock().unwrap() = Some(values);
+    }
+}
+
+fn parse(answer: &str) -> Option<[String; 4]> {
+    let values: Vec<String> = answer.trim_end_matches('\n').split_once('=')?.1.split('\n').map(Into::into).collect();
+    // Hyprland leaves out nothing, but empty ones at the end went with the line's end.
+    (values.len() <= VARIABLES.len()).then(|| std::array::from_fn(|i| values.get(i).cloned().unwrap_or_default()))
+}
+
+/// One of the variables, from skylight's own environment if Hyprland did not tell.
+fn var(name: &str) -> Option<String> {
+    let told = FROM_HYPRLAND.lock().unwrap().clone();
+    let value = match told {
+        Some(values) => VARIABLES.iter().position(|v| *v == name).map(|i| values[i].clone()),
+        None => std::env::var(name).ok(),
+    };
+    value.filter(|v| !v.is_empty())
+}
+
 /// Make Hyprland's own cursors invisible. Returns the name and size of the theme to go back to.
 pub async fn hide() -> Result<(String, String)> {
+    learn().await;
     let folder = roots().into_iter().next().context("no folder for cursor themes")?.join(HIDDEN);
     std::fs::create_dir_all(folder.join("cursors"))?;
     std::fs::write(folder.join("index.theme"), format!("[Icon Theme]\nName={HIDDEN}\nHidden=true\n"))?;
@@ -78,8 +116,7 @@ pub async fn hide() -> Result<(String, String)> {
     // Hyprland would hand the theme on to GTK apps.
     evaluate("hl.config({ cursor = { sync_gsettings_theme = false } })").await?;
     hyprctl(&["setcursor", HIDDEN, "24"]).await?;
-    let set = |name: &str| var(name).ok().filter(|v| !v.is_empty());
-    let theme = set("HYPRCURSOR_THEME").or_else(|| set("XCURSOR_THEME")).unwrap_or("default".into());
+    let theme = var("HYPRCURSOR_THEME").or_else(|| var("XCURSOR_THEME")).unwrap_or("default".into());
     Ok((theme, nominal_size().to_string()))
 }
 
@@ -93,7 +130,7 @@ fn invisible(width: u32) -> Vec<u8> {
 }
 
 fn nominal_size() -> u32 {
-    var("XCURSOR_SIZE").ok().and_then(|s| s.parse().ok()).unwrap_or(24)
+    var("XCURSOR_SIZE").and_then(|s| s.parse().ok()).unwrap_or(24)
 }
 
 /// One of the shapes as the user's own theme has it, for a screen with this scale.
@@ -122,7 +159,7 @@ fn css_name(names: &'static str) -> &'static str {
 
 fn roots() -> Vec<PathBuf> {
     let home = PathBuf::from(var_os("HOME").unwrap_or_default());
-    match var_os("XCURSOR_PATH") {
+    match var("XCURSOR_PATH") {
         Some(path) => split_paths(&path).collect(),
         None => vec![home.join(".local/share/icons"), home.join(".icons"), "/usr/share/icons".into()],
     }
@@ -305,6 +342,15 @@ mod tests {
             }
         }
         Area { width: under.width, pixels }
+    }
+
+    #[test]
+    fn reads_what_hyprland_uses() {
+        let read = |answer| parse(answer).map(|values| values.join("|"));
+        assert_eq!(read("error: =Tahoe\n24\n/a=b:/c\nHypr\n").as_deref(), Some("Tahoe|24|/a=b:/c|Hypr"));
+        assert_eq!(read("error: =Tahoe\n24\n\n\n").as_deref(), Some("Tahoe|24||"));
+        assert_eq!(read("error: =\n\n\n\n").as_deref(), Some("|||"));
+        assert_eq!(read("unknown request\n"), None);
     }
 
     #[test]
