@@ -52,6 +52,8 @@ pub struct Cursor {
     /// The pixel that points.
     pub hotspot: (u16, u16),
     pub pixels: Vec<u8>,
+    /// What CSS calls it, or empty. For viewers that show their own cursors instead of this image.
+    pub name: &'static str,
 }
 
 impl Cursor {
@@ -83,6 +85,7 @@ impl Cursor {
                     [plain(r), plain(g), plain(b), a]
                 })
                 .collect(),
+            name: "",
         }
     }
 }

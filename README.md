@@ -1,6 +1,7 @@
 # skylight
 
-Streams a Hyprland desktop to a browser tab. A from-scratch rewrite in Rust; experimental.
+Streams a Hyprland desktop to a browser tab, or to an app for [Windows](clients/windows/README.md) or [macOS](clients/macos/README.md).
+A from-scratch rewrite in Rust; experimental.
 
     cargo build --release
     target/release/skylight serve DP-3                  # this computer only
@@ -48,6 +49,13 @@ the picture. A virtual screen gets the size of the full screen from the start. B
 
 The coloured light on the page (`#light`) is plain CSS. `web/dashboard.js` puts it behind the panel in use, dims it while the computer
 does not answer, and lets it grow along with the first picture. It then rests, so that the stream has the GPU for itself. The font is Readex Pro, under the licence in `web/fonts/OFL.txt`.
+
+## Apps
+
+The apps in `clients` need no browser: they decode with the system's own means, get every key including the Windows key or Command-Tab,
+and show the system's own cursors. They pair with the same code and use the same stream (the comment at the top of `src/server.rs`
+describes it), so the host does not tell them apart. They find the computer in the network by the service `_skylight._tcp`, which
+`avahi-publish` announces while skylight listens on more than this computer.
 
 ## Settings
 
@@ -131,6 +139,8 @@ Hyprland should deliver these images, but up to 0.57.2 at least they are
 the cursor changes, it copies the screen around the pointer with and without the cursor, and looks up what explains the
 difference in the theme that `XCURSOR_THEME` names. A cursor that is not in there appears as an arrow. When Hyprland delivers
 images, they are used.
+
+Along with the image goes the name that CSS has for this cursor. The apps use only that.
 
 ## Clipboard
 

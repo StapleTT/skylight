@@ -1,9 +1,9 @@
 //! Serves the page over HTTPS and the stream over WebTransport, on the same port number.
 //!
-//! The browser opens one bidirectional stream for text lines. It first sends the secret it got when it was
+//! The apps in `clients` do the same as the browser here. It opens one bidirectional stream for text lines. It first sends the secret it got when it was
 //! paired, see `devices`. Then comes `open ID`, with a random
 //! name that it makes up, or `return ID` when it connects again by itself. The host only lets it return if nobody else has
-//! opened the stream or used the computer since. The third line is `screen WIDTH HEIGHT SCALE`,
+//! opened the stream or used the computer since. `limit MBPS` is the most that the picture may take. The fourth line is `screen WIDTH HEIGHT SCALE`,
 //! the size of its window in real pixels and how many of them a CSS pixel has on each side. It says the latter again after
 //! every change, and a virtual screen follows it. After that the browser may send `ping X`, answered with `pong X MICROSECONDS`, `key` to ask for a
 //! key frame after its decoder failed, `decoded SEQUENCE` for every frame it has decoded, so that the host sends no more than it can take, and
@@ -19,7 +19,7 @@
 //! encoder bitrate in kbps as u32), then Annex B. Sound comes the same way, with bit 2 of the flags set, sequences of its
 //! own. Each stream has 10 ms of Opus, after a copy of the packet before it and its length as u16, so that a lost packet need
 //! not be waited for. Silence is left out. Bit 3 is for a new look of the cursor: width, height and the position of the pixel
-//! that points as u16, then RGBA. Without a size there is none, and with
+//! that points as u16, then RGBA, then what CSS calls this cursor, if that is known. Without a size there is none, and with
 //! only a height it is not known.
 use crate::capture::now;
 use crate::clipboard;
@@ -36,6 +36,7 @@ use crate::speakers;
 use anyhow::{Context, Result, ensure};
 use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
+use std::process::Stdio;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc::Sender};
 use std::time::{Duration, SystemTime};
@@ -126,7 +127,7 @@ impl Host {
         {
             // It is empty after a new start of skylight.
             let mut latest = self.latest.lock().unwrap();
-            ensure!(latest.is_empty() || *latest == id, "it was opened in another browser");
+            ensure!(latest.is_empty() || *latest == id, "it was opened on another device");
             *latest = id.to_owned();
         }
         // Such as a laptop that wakes up later.
@@ -243,6 +244,9 @@ async fn serve(host: Arc<Host>, address: SocketAddr, identity: Identity, page_id
     for (i, address) in addresses.iter().enumerate() {
         println!("{} https://{address}/", if i == 0 { "open" } else { "  or" });
     }
+    // Skylight's own apps look for this. Without Avahi, the address has to be entered there.
+    let mut announcement = crate::helper(&["avahi-publish", "-s", &host.name, "_skylight._tcp", &address.port().to_string()]);
+    let _announced = (!address.ip().is_loopback()).then(|| announcement.stdout(Stdio::null()).stderr(Stdio::null()).spawn());
     let page =
         axum_server::from_tcp_rustls(listener, tls)?.serve(dashboard::routes(host.clone()).into_make_service_with_connect_info::<SocketAddr>());
 
@@ -346,7 +350,7 @@ async fn watch_screen(host: Arc<Host>, session: IncomingSession) -> Result<()> {
         _ = connection.closed() => Ok(Ended::Left),
     };
     if let Ok(Ended::TakenOver) = result {
-        say_goodbye(&connection, &mut reply, "it was opened in another browser").await;
+        say_goodbye(&connection, &mut reply, "it was opened on another device").await;
     } else if let Ok(Ended::Removed) = result {
         say_goodbye(&connection, &mut reply, "this device is not paired any more").await;
     } else if let Err(error) = &result {
@@ -473,6 +477,7 @@ async fn send_cursors(host: &Host, connection: &Connection) -> Result<()> {
             content.extend(number.to_le_bytes());
         }
         content.extend(cursor.pixels);
+        content.extend(cursor.name.as_bytes());
         stream.write_all(&content).await?;
         tokio::spawn(async move { stream.finish().await });
         tokio::time::sleep(CURSOR_PAUSE).await;
@@ -565,7 +570,7 @@ async fn send_frames(
         header[24..].copy_from_slice(&((frame.bitrate / 1000) as u32).to_le_bytes());
         network.update(|rate| rate.sent(now(), sequence, frame.data.len(), connection.rtt().as_nanos() as u64));
 
-        let (network, mut abandoned) = (network.clone(), abandon.subscribe());
+        let (network, commands, mut abandoned) = (network.clone(), host.commands.clone(), abandon.subscribe());
         tokio::spawn(async move {
             let send = async {
                 stream.write_all(&header).await?;
@@ -574,12 +579,15 @@ async fn send_frames(
             };
             let sent = tokio::select! {
                 result = send => result.is_ok(),
-                _ = abandoned.changed() => false,
+                _ = abandoned.changed() => {
+                    let _ = stream.reset(VarInt::from_u32(0));
+                    return;
+                }
             };
-            if sent {
-                network.update(|rate| rate.arrived(now(), sequence));
-            } else {
-                let _ = stream.reset(VarInt::from_u32(0));
+            network.update(|rate| rate.arrived(now(), sequence));
+            if !sent {
+                network.update(Rate::decoder_restarted);
+                let _ = commands.send(Command::KeyFrame); // the viewer refused it, and cannot decode the next ones without it
             }
         });
         sequence = sequence.wrapping_add(1);

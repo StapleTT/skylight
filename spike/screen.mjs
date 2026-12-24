@@ -197,7 +197,7 @@ try {
         await until("another browser takes over", 8000, () => visits() === 3);
         await until("the first gives up", 9000, async () => /Connecting again/.test(await says()));
         cut(false);
-        await until("and is not let in again", 9000, async () => /in another browser/.test(await says()));
+        await until("and is not let in again", 9000, async () => /on another device/.test(await says()));
         check("the other one still watches", [visits(), await second.evaluate("document.getElementById('message').textContent")], [3, ""]);
         await second.close();
         second = null;

@@ -161,7 +161,7 @@ async fn pair(State(host): State<Arc<Host>>, Json(new): Json<Candidate>) -> Resu
     let name = host.devices.find(&secret).map(|d| d.name).unwrap_or_default();
     eprintln!("paired: {name}");
     notify(&format!("{name} is paired"), "It can now see and control this computer.").await;
-    Ok(Json(json!({ "secret": secret })))
+    Ok(Json(json!({ "secret": secret, "name": host.name })))
 }
 
 async fn remove(State(host): State<Arc<Host>>, headers: HeaderMap, Path(id): Path<String>) -> Result<StatusCode, Problem> {

@@ -3,7 +3,7 @@ use crate::capture::{Capture, now};
 use crate::encoder::{Encoder, Settings};
 use crate::gpu::Gpu;
 use crate::rate;
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -22,6 +22,8 @@ const POLL: u64 = 20_000_000;
 const BUSY_POLL: u64 = 2_000_000;
 /// How long a screen may be gone before the viewer is told so. It is while it changes its size.
 const PATIENCE: u64 = 5_000_000_000;
+/// How long the first picture may take. The compositor owes it at once, even if nothing moves on the screen.
+const FIRST: u64 = 1_000_000_000;
 
 pub enum Command {
     /// Send frames here from now on, starting with a key frame. Replaces the previous viewer.
@@ -110,6 +112,7 @@ fn stream(output: &str, commands: &Receiver<Command>, viewer: &mut Option<Viewer
     let mut paid = 0u64; // time up to which the frame rate is used up
     let mut fresh = false; // whether `last` is still to be sent
     let mut last = None; // image and time of the newest picture
+    let opened = now();
     let mut repeats = 0;
     let mut sent = 0;
     loop {
@@ -140,7 +143,10 @@ fn stream(output: &str, commands: &Receiver<Command>, viewer: &mut Option<Viewer
             fresh = true;
             *worked = now();
         }
-        let Some((index, presented)) = last else { continue };
+        let Some((index, presented)) = last else {
+            ensure!(now() < opened + FIRST, "the compositor delivers no picture");
+            continue;
+        };
         let time = now();
         let repeat = !fresh;
         if (time < allowed || busy) && !key {

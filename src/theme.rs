@@ -109,8 +109,15 @@ pub fn shape(shape: usize, scale: f64) -> Option<Cursor> {
         images
             .into_iter()
             .min_by_key(|(nominal, _)| (*nominal as i64 - size).abs())
-            .map(|(_, cursor)| cursor)
+            .map(|(_, cursor)| Cursor {
+                name: css_name(SHAPES[shape]),
+                ..cursor
+            })
     })
+}
+
+fn css_name(names: &'static str) -> &'static str {
+    names.split(' ').next().unwrap()
 }
 
 fn roots() -> Vec<PathBuf> {
@@ -156,13 +163,21 @@ impl Theme {
     pub fn load(width: u32) -> Self {
         let mut images = vec![];
         for folder in folders() {
-            for file in std::fs::read_dir(folder.join("cursors")).into_iter().flatten().flatten() {
-                let file = std::fs::read(file.path()).unwrap_or_default();
-                for (_, image) in read(&file, |w, _| w == width) {
-                    if !images.contains(&image) {
-                        images.push(image);
+            let folder = folder.join("cursors");
+            let mut add = |file: PathBuf, name: &'static str| {
+                for (_, image) in read(&std::fs::read(file).unwrap_or_default(), |w, _| w == width) {
+                    let same = |i: &Cursor| (i.width, i.hotspot, &i.pixels) == (image.width, image.hotspot, &image.pixels);
+                    if !images.iter().any(same) {
+                        images.push(Cursor { name, ..image });
                     }
                 }
+            };
+            // Those with a name first, as themes often have the same image under several.
+            for names in SHAPES {
+                names.split(' ').for_each(|name| add(folder.join(name), css_name(names)));
+            }
+            for file in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+                add(file.path(), "");
             }
             if !images.is_empty() {
                 break;
@@ -276,6 +291,7 @@ mod tests {
             pixels: (0..width * height)
                 .flat_map(|i| [255, 255, 255, if inside(i % width, i / width) { 255 } else { 20 }])
                 .collect(),
+            name: "",
         };
         Theme(vec![shape(3, 3, &|x, y| x <= y), shape(1, 5, &|_, _| true), shape(5, 1, &|_, _| true)])
     }
@@ -309,6 +325,7 @@ mod tests {
             height: 4,
             hotspot: (0, 0),
             pixels: vec![255; 64],
+            name: "",
         };
         assert_eq!(theme.find(&draw(&other, (5, 5), &under), &under), Found::Unknown);
         assert_eq!(theme.find(&under, &Area { width: 16, pixels: vec![] }), Found::Unknown);
