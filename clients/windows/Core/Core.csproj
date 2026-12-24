@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Skylight.Core</RootNamespace>
+    <AssemblyName>Skylight.Core</AssemblyName>
+  </PropertyGroup>
+</Project>

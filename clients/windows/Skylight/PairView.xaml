@@ -1,0 +1,13 @@
+<UserControl x:Class="Skylight.PairView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel Spacing="16" MinWidth="380">
+    <StackPanel x:Name="Contacting" Orientation="Horizontal" Spacing="12" Margin="0,12">
+      <ProgressRing Width="20" Height="20" />
+      <TextBlock Text="Contacting the host…" VerticalAlignment="Center" />
+    </StackPanel>
+    <TextBlock x:Name="Asking" Visibility="Collapsed" Text="Enter the six digits that the host shows on its screen." TextWrapping="Wrap" />
+    <TextBox
+      x:Name="Code" Visibility="Collapsed" AutomationProperties.LabeledBy="{x:Bind Asking}" PlaceholderText="000000" MaxLength="7" FontSize="28" CharacterSpacing="200"
+      TextAlignment="Center" InputScope="Number" IsSpellCheckEnabled="False" TextChanged="OnCode" />
+    <InfoBar x:Name="Problem" Severity="Error" IsClosable="False" />
+  </StackPanel>
+</UserControl>

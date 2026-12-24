@@ -1,0 +1,8 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="Core/Core.csproj" />
+  <Project Path="Skylight/Skylight.csproj" />
+  <Project Path="Tests/Tests.csproj" />
+</Solution>

@@ -1,0 +1,49 @@
+---
+name: Windows client
+permissions: {}
+
+on:
+  push:
+    paths:
+      - clients/windows/**
+      - .github/workflows/windows-client.yml
+  workflow_dispatch:
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test
+    permissions:
+      contents: read
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: clients/windows
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test
+        run: dotnet run --project Tests
+
+      - name: Build for testing
+        run: dotnet build Skylight -c Debug -p:Platform=x64 -p:Testing=true
+
+      - name: Build
+        run: dotnet publish Skylight -c Release -p:Platform=x64 -o app
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: skylight-windows
+          path: clients/windows/app
+          if-no-files-found: error

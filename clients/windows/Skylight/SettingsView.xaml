@@ -1,0 +1,54 @@
+<UserControl x:Class="Skylight.SettingsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:Skylight">
+  <UserControl.Resources>
+    <Style x:Key="Section" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+      <Setter Property="Margin" Value="0,20,0,4" />
+      <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+    </Style>
+    <Style x:Key="Switch" TargetType="ToggleSwitch" BasedOn="{StaticResource DefaultToggleSwitchStyle}">
+      <!-- The switch says enough, and its text would push it away from the edge. -->
+      <Setter Property="OnContent" Value="" />
+      <Setter Property="OffContent" Value="" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Margin" Value="0,0,-8,0" />
+    </Style>
+  </UserControl.Resources>
+  <ScrollViewer>
+    <StackPanel Padding="36,12,36,36" Spacing="4" MaxWidth="1000">
+      <TextBlock Text="Settings" Style="{ThemeResource TitleTextBlockStyle}" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level1" />
+
+      <local:SettingRow Glyph="&#xE740;" Title="Auto fullscreen" Detail="Fullscreen has the least delay.">
+        <ToggleSwitch x:Name="Fullscreen" Style="{StaticResource Switch}" Toggled="Change" />
+      </local:SettingRow>
+      <local:SettingRow Glyph="&#xE8A3;" Title="Window scaling" Detail="For hosts that stream a virtual screen.">
+        <ComboBox x:Name="Scaling" MinWidth="176" SelectionChanged="Change" />
+      </local:SettingRow>
+      <local:SettingRow Glyph="&#xE9E9;" Title="Data limit" Detail="Lower limits make moving pictures less sharp. The “…” menu of a host can set another one for that host.">
+        <ComboBox x:Name="Limit" MinWidth="176" SelectionChanged="Change" />
+      </local:SettingRow>
+      <local:SettingRow Glyph="&#xE767;" Title="Sound">
+        <ToggleSwitch x:Name="Sound" Style="{StaticResource Switch}" Toggled="Change" />
+      </local:SettingRow>
+      <local:SettingRow Glyph="&#xE8C8;" Title="Shared clipboard">
+        <ToggleSwitch x:Name="Copying" Style="{StaticResource Switch}" Toggled="Change" />
+      </local:SettingRow>
+      <local:SettingRow Glyph="&#xEFA5;" Title="Touchpad scrolling speed" Detail="Does not change the mouse wheel.">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <TextBlock x:Name="ScrollText" VerticalAlignment="Center" MinWidth="44" TextAlignment="Right" />
+          <Slider x:Name="Scroll" Width="160" StepFrequency="5" SmallChange="5" LargeChange="25" IsThumbToolTipEnabled="False" ValueChanged="ChangeScroll" AutomationProperties.Name="Touchpad scrolling speed in percent" />
+        </StackPanel>
+      </local:SettingRow>
+      <local:SettingRow Glyph="&#xE706;" Title="Keep the display on" Detail="While a stream is open and not minimized.">
+        <ToggleSwitch x:Name="Awake" Style="{StaticResource Switch}" Toggled="Change" />
+      </local:SettingRow>
+      <local:SettingRow Glyph="&#xE9D9;" Title="Statistics and info" Detail="Frame rate, bitrate and delay over the picture.">
+        <ToggleSwitch x:Name="Statistics" Style="{StaticResource Switch}" Toggled="Change" />
+      </local:SettingRow>
+
+      <TextBlock Text="Shortcuts during a stream" Style="{StaticResource Section}" />
+      <local:SettingRow Glyph="&#xE7E8;" Title="Disconnect"><TextBlock Text="Ctrl + Alt + Shift + Q" /></local:SettingRow>
+      <local:SettingRow Glyph="&#xE740;" Title="Fullscreen or window"><TextBlock Text="Ctrl + Alt + Shift + F" /></local:SettingRow>
+      <local:SettingRow Glyph="&#xE9D9;" Title="Show or hide statistics"><TextBlock Text="Ctrl + Alt + Shift + S" /></local:SettingRow>
+      <local:SettingRow Glyph="&#xE765;" Title="Release or use the keyboard"><TextBlock Text="Ctrl + Alt + Shift + R" /></local:SettingRow>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
