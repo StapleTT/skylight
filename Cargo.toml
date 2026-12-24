@@ -1,0 +1,17 @@
+[package]
+name = "skylight"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+anyhow = "1"
+ash = "0.38"
+rustix = { version = "1.1", features = ["event", "fs", "mm", "time"] }
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+
+[build-dependencies]
+cc = "1"

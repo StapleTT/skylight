@@ -1,0 +1,26 @@
+#version 450
+// RGB to NV12, BT.709 limited range. One invocation covers a 2x2 block: four luma samples, one chroma sample.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0) uniform sampler2D source;
+layout(binding = 1, r8) uniform writeonly image2D luma;
+layout(binding = 2, rg8) uniform writeonly image2D chroma;
+
+const vec3 Y = vec3(0.2126, 0.7152, 0.0722);
+
+void main() {
+  ivec2 block = ivec2(gl_GlobalInvocationID.xy);
+  if (any(greaterThanEqual(block, imageSize(chroma)))) return;
+  ivec2 last = textureSize(source, 0) - 1;
+  vec3 sum = vec3(0);
+  for (int i = 0; i < 4; i++) {
+    ivec2 at = block * 2 + ivec2(i & 1, i >> 1);
+    // The coded picture is padded to whole macroblocks; repeat the edge there.
+    vec3 rgb = texelFetch(source, min(at, last), 0).rgb;
+    imageStore(luma, at, vec4((16.0 + 219.0 * dot(rgb, Y)) / 255.0));
+    sum += rgb;
+  }
+  vec3 rgb = sum / 4.0;
+  float y = dot(rgb, Y);
+  vec2 cbcr = vec2((rgb.b - y) / 1.8556, (rgb.r - y) / 1.5748);
+  imageStore(chroma, block, vec4((128.0 + 224.0 * cbcr) / 255.0, 0, 0));
+}
