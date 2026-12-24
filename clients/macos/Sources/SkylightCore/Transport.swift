@@ -34,15 +34,19 @@ public final class Transport: @unchecked Sendable {
     options.initialMaxStreamsUnidirectional = 1000  // each frame and sound has its own
     options.initialMaxStreamDataUnidirectional = 1 << 22
     options.initialMaxStreamDataBidirectionalLocal = 1 << 22  // a copied text can be long
+    let refuse = Locked<() -> Void>({})
     sec_protocol_options_set_verify_block(
       options.securityProtocolOptions,
       { _, trust, answer in
         // The first lines have the secret and are only sent after this, so an impostor never sees it.
         let chain = SecTrustCopyCertificateChain(sec_trust_copy_ref(trust).takeRetainedValue()) as? [SecCertificate]
-        answer(chain?.first.map { Array(SHA256.hash(data: SecCertificateCopyData($0) as Data)) == fingerprint } ?? false)
+        let isRight = chain?.first.map { Array(SHA256.hash(data: SecCertificateCopyData($0) as Data)) == fingerprint } ?? false
+        answer(isRight)
+        if !isRight { queue.async(execute: refuse.value) }  // the system would try again and tell nobody
       }, queue)
     let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: UInt16(clamping: port)) ?? 1)
     group = NWConnectionGroup(with: NWMultiplexGroup(to: endpoint), using: NWParameters(quic: options))
+    refuse.value = { [weak self] in self?.end(NWError.tls(errSSLXCertChainInvalid)) }
   }
 
   public func start() {
@@ -98,7 +102,7 @@ public final class Transport: @unchecked Sendable {
     lines.value = nil
     group.stateUpdateHandler = nil
     group.newConnectionHandler = nil
-    for stream in kept + incoming.values.map { $0.stream } { stream.cancel() }
+    for stream in kept + incoming.values.map({ $0.stream }) { stream.cancel() }
     kept = []
     incoming = [:]
     group.cancel()
@@ -112,9 +116,12 @@ public final class Transport: @unchecked Sendable {
 
   /// Open a stream and send its first bytes.
   private func open(_ direction: NWProtocolQUIC.Options.Direction, _ first: Data, sent: @escaping (NWConnection) -> Void = { _ in }) {
-    // macOS 26 refuses streams with options that were not taken from the group. The direction only counts while one is made.
-    let options = group.parameters.defaultProtocolStack.transportProtocol as? NWProtocolQUIC.Options
-    options?.direction = direction
+    var options: NWProtocolQUIC.Options?
+    if direction == .unidirectional {
+      // macOS 26 says that the network is down unless these are the group's own. The direction only counts while a stream is made.
+      options = group.parameters.defaultProtocolStack.transportProtocol as? NWProtocolQUIC.Options
+      options?.direction = .unidirectional
+    }
     let made = NWConnection(from: group, using: options)
     options?.direction = .bidirectional
     guard let stream = made else { return end(nil) }

@@ -10,6 +10,7 @@ final class TransportTests: XCTestCase {
   private var fingerprint: [UInt8] = []
 
   override func setUpWithError() throws {
+    continueAfterFailure = false  // everything after it would only wait
     guard let path = ProcessInfo.processInfo.environment["SKYLIGHT_TEST_HOST_PROGRAM"] else { throw XCTSkip("SKYLIGHT_TEST_HOST_PROGRAM is not set") }
     host = Process()
     host.executableURL = URL(fileURLWithPath: path)

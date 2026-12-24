@@ -23,7 +23,7 @@ final class HostStore {
   private var announced: [FoundHost] = []
   @ObservationIgnored private let browser = HostBrowser()
   /// Where hosts and settings are saved.
-  nonisolated static let defaults = testing ? UserDefaults(suiteName: "skylight.test")! : .standard
+  nonisolated(unsafe) static let defaults = testing ? UserDefaults(suiteName: "skylight.test")! : .standard
 
   /// Hosts found on the network that are not saved.
   var found: [FoundHost] { announced.filter { found in !hosts.contains { found.matches($0.address) } } }
